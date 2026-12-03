@@ -565,6 +565,59 @@ class Collector {
     return { from: from * 60000, now: Date.now(), sessions: out.sort((a, b) => a.start - b.start) };
   }
 
+  // One session for the UI, from its sessions/<pid>.json record (or a stand-in for a sleeping background session).
+  describe(s) {
+    const file = this.findTranscript(s.sessionId, s.cwd);
+    const t = file ? this.transcript(file) : null;
+    const subs = file ? this.subagents(file, s.sessionId) : [];
+    const tot = t ? t.totals() : { usage: emptyUsage(), cost: 0 };
+    for (const sa of subs) {
+      const st = sa.t.totals();
+      addUsage(tot.usage, st.usage);
+      tot.cost += st.cost;
+    }
+    const cwd = s.cwd || '';
+    return {
+      id: s.sessionId,
+      pid: s.pid,
+      name: (t && t.customTitle) || s.name || (t && t.aiTitle) || path.basename(cwd) || s.sessionId.slice(0, 8),
+      title: t ? t.aiTitle : null,
+      cwd,
+      project: path.basename(cwd),
+      status: typeof s.status === 'string' && STATUS_RE.test(s.status) ? s.status : 'idle',
+      waitingFor: s.waitingFor || null,
+      statusSince: s.statusUpdatedAt || s.updatedAt || s.startedAt,
+      startedAt: s.startedAt,
+      entrypoint: s.entrypoint || '',
+      kind: s.kind || 'interactive',
+      jobId: typeof s.jobId === 'string' && ID_RE.test(s.jobId) ? s.jobId : null,
+      version: s.version || '',
+      model: t && t.model ? prettyModel(t.model) : null,
+      tokens: { ...tot.usage, total: totalTokens(tot.usage) },
+      cost: tot.cost,
+      context: t ? t.context : 0,
+      lastPrompt: t ? t.lastPrompt : '',
+      lastText: t ? t.lastText : '',
+      recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],
+      toolCount: t ? t.toolCount : 0,
+      pendingTools: t ? t.pending.size : 0,
+      fileCount: t ? t.files.size : 0,
+      edits: t ? t.recentEdits() : [],
+      subagents: subs.map(({ id, type, desc, active }) => ({ id, type, desc, active })),
+      lastActivity: t ? t.lastActivity : 0,
+    };
+  }
+
+  // A background session whose process is gone (the computer restarted, or Claude Code retired it after a long idle):
+  // shown from its transcript so it can be picked up again; `claude attach <jobId>` wakes it.
+  dormant({ id, jobId, cwd, name, at }) {
+    if (!ID_RE.test(String(id)) || !ID_RE.test(String(jobId))) return null;
+    const s = this.describe({ sessionId: id, pid: null, cwd, name, status: 'sleeping', startedAt: at, kind: 'bg', jobId });
+    s.dormant = true;
+    s.statusSince = s.lastActivity || at;
+    return s;
+  }
+
   snapshot() {
     const now = Date.now();
     if (now - this.lastDayScan > 15_000) {
@@ -583,45 +636,7 @@ class Collector {
       if (!s || !Number.isInteger(s.pid) || s.pid <= 0 || typeof s.sessionId !== 'string' || !ID_RE.test(s.sessionId)) continue;
       const start = procStartTime(s.pid);
       if (start === null || (s.procStart && String(s.procStart) !== start)) continue; // process gone or pid reused
-      const file = this.findTranscript(s.sessionId, s.cwd);
-      const t = file ? this.transcript(file) : null;
-      const subs = file ? this.subagents(file, s.sessionId) : [];
-      const tot = t ? t.totals() : { usage: emptyUsage(), cost: 0 };
-      for (const sa of subs) {
-        const st = sa.t.totals();
-        addUsage(tot.usage, st.usage);
-        tot.cost += st.cost;
-      }
-      const cwd = s.cwd || '';
-      sessions.push({
-        id: s.sessionId,
-        pid: s.pid,
-        name: (t && t.customTitle) || s.name || (t && t.aiTitle) || path.basename(cwd) || s.sessionId.slice(0, 8),
-        title: t ? t.aiTitle : null,
-        cwd,
-        project: path.basename(cwd),
-        status: typeof s.status === 'string' && STATUS_RE.test(s.status) ? s.status : 'idle',
-        waitingFor: s.waitingFor || null,
-        statusSince: s.statusUpdatedAt || s.updatedAt || s.startedAt,
-        startedAt: s.startedAt,
-        entrypoint: s.entrypoint || '',
-        kind: s.kind || 'interactive',
-        jobId: typeof s.jobId === 'string' && ID_RE.test(s.jobId) ? s.jobId : null,
-        version: s.version || '',
-        model: t && t.model ? prettyModel(t.model) : null,
-        tokens: { ...tot.usage, total: totalTokens(tot.usage) },
-        cost: tot.cost,
-        context: t ? t.context : 0,
-        lastPrompt: t ? t.lastPrompt : '',
-        lastText: t ? t.lastText : '',
-        recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],
-        toolCount: t ? t.toolCount : 0,
-        pendingTools: t ? t.pending.size : 0,
-        fileCount: t ? t.files.size : 0,
-        edits: t ? t.recentEdits() : [],
-        subagents: subs.map(({ id, type, desc, active }) => ({ id, type, desc, active })),
-        lastActivity: t ? t.lastActivity : 0,
-      });
+      sessions.push(this.describe(s));
     }
     sessions.sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
 
