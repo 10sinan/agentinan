@@ -21,6 +21,7 @@
         <button class="tab" data-tab="sessions" title="Oturumlar"><i data-icon="grid"></i><span class="tab-label">Oturumlar</span><b class="tbadge" id="badgeSessions" hidden></b></button>
         <button class="tab" data-tab="terminal" title="Terminal"><i data-icon="terminal"></i><span class="tab-label">Terminal</span><b class="tbadge" id="badgeTerminal" hidden></b></button>
         <button class="tab" data-tab="git" title="Git"><i data-icon="branch"></i><span class="tab-label">Git</span></button>
+        <button class="tab xp-tab" data-tab="xp" title="XP · sezon, seviye ve rozetler"><i data-icon="trophy"></i><span class="tab-label">XP</span><b class="xp-tab-lv" id="xpTabLv" hidden></b></button>
         <div class="rail-spacer"></div>
         <button class="tab" data-tab="settings" title="Ayarlar"><i data-icon="sliders"></i><span class="tab-label">Ayarlar</span></button>
       </nav>
@@ -129,6 +130,13 @@
           </div>
         </section>
 
+        <section class="view" data-view="xp">
+          <canvas class="xp-fx" id="xpFx"></canvas>
+          <div class="xp-wrap" id="xpWrap">
+            <div class="xp-loading" id="xpLoading"><i class="xp-spin"></i>Yıldız tozu toplanıyor…</div>
+          </div>
+        </section>
+
         <section class="view" data-view="settings">
           <div class="panel glass-panel settings">
             <div class="set-group">
@@ -155,6 +163,17 @@
               <label class="set-row">
                 <div><b>Terminalleri geri getir</b><span>Alttaki çekmecedeki terminaller aynı klasörlerde yeniden açılır. İçerikleri ve çalışan komutlar geri gelmez.</span></div>
                 <input type="checkbox" class="switch" id="restoreShells" />
+              </label>
+            </div>
+            <div class="set-group">
+              <h3><i data-icon="trophy"></i>XP ve rozetler</h3>
+              <label class="set-row">
+                <div><b>XP sekmesini göster</b><span>Bitirilen görevler, commit'ler, push ve PR'lar, yazılan dosyalar ve hızlı cevaplar XP kazandırır. Her pazartesi yeni sezon başlar; rozetler kalıcıdır. Hepsi Claude Code'un kendi kayıtlarından hesaplanır.</span></div>
+                <input type="checkbox" class="switch" id="xpOn" />
+              </label>
+              <label class="set-row">
+                <div><b>Seviye ve rozet bildirimleri</b><span>Seviye atlayınca ya da yeni bir rozet kazanınca masaüstü bildirimi gelir</span></div>
+                <input type="checkbox" class="switch" id="nXp" />
               </label>
             </div>
             <div class="set-group">
@@ -317,6 +336,7 @@
     <script src="git.js"></script>
     <script src="hog.js"></script>
     <script src="history.js"></script>
+    <script src="xp.js"></script>
     <script type="module" src="orbit3d.js"></script>
   </body>
 </html>

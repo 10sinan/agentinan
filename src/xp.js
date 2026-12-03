@@ -1,0 +1,429 @@
+// XP, levels and badges, worked out from Claude Code's own transcripts (~/.claude/projects/**/<session>.jsonl), so
+// past days count too and nothing has to be recorded while Agentinan runs. The week is a season: XP and the level
+// start again every Monday; badges are for good.
+//   task    a turn Claude finished (an assistant reply that ends with stop_reason "end_turn")       +10
+//   commit  a `git commit` that succeeded                                                          +25
+//   push    a `git push` or `gh pr create` that succeeded                                          +40
+//   file    a file written (Edit / Write / …): each file once a day, at most FILE_CAP a day         +2
+//   reply   a question (AskUserQuestion / ExitPlanMode) answered within a minute                   +5
+// A day's XP grows by 10% for each day of an unbroken run of active days before it (at most +50%).
+const fs = require('fs');
+const path = require('path');
+
+const XP = { task: 10, commit: 25, push: 40, file: 2, reply: 5 };
+const FILE_CAP = 40;
+const REPLY_MS = 60_000;
+const STREAK_STEP = 0.1;
+const STREAK_MAX = 5; // steps: +50%
+const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const ASK_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
+const CHUNK = 4 * 1024 * 1024;
+
+// What a shell command does that earns XP: commit / push / pr, each only once per command.
+function shellKinds(cmd) {
+  if (typeof cmd !== 'string') return [];
+  const parts = cmd.split(/&&|\|\||[;|\n]/);
+  const has = (re) => parts.some((x) => re.test(x));
+  const out = [];
+  if (has(/^\s*git\b(\s+-\S+(\s+\S+)?)*\s+commit\b/)) out.push('commit');
+  if (has(/^\s*git\b(\s+-\S+(\s+\S+)?)*\s+push\b/) || has(/^\s*gh\s+pr\s+create\b/)) out.push('push');
+  return out;
+}
+
+// One transcript, read incrementally (only what was appended since the last update) into XP events.
+class XpFile {
+  constructor(file) {
+    this.file = file;
+    this.reset();
+  }
+
+  reset() {
+    this.offset = 0;
+    this.rest = Buffer.alloc(0);
+    this.ino = null;
+    this.cwd = '';
+    this.events = []; // { id, type, ts, cwd, path? }
+    this.open = new Map(); // tool_use id → { kinds, ts, path? } waiting for its result
+  }
+
+  update() {
+    let st;
+    try {
+      st = fs.statSync(this.file);
+    } catch {
+      return false;
+    }
+    if (this.ino !== null && (st.ino !== this.ino || st.size < this.offset)) this.reset();
+    this.ino = st.ino;
+    if (st.size === this.offset) return false;
+    const fd = fs.openSync(this.file, 'r');
+    try {
+      while (this.offset < st.size) {
+        const len = Math.min(CHUNK, st.size - this.offset);
+        const buf = Buffer.alloc(len);
+        const n = fs.readSync(fd, buf, 0, len, this.offset);
+        if (n <= 0) break;
+        this.offset += n;
+        const data = this.rest.length ? Buffer.concat([this.rest, buf.subarray(0, n)]) : buf.subarray(0, n);
+        const nl = data.lastIndexOf(10);
+        if (nl < 0) {
+          this.rest = Buffer.from(data);
+          continue;
+        }
+        this.rest = Buffer.from(data.subarray(nl + 1));
+        for (const line of data.toString('utf8', 0, nl).split('\n')) this.line(line);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    return true;
+  }
+
+  line(line) {
+    // only the records that can hold XP: skip the big request dumps without parsing them
+    if (!line || !(line.startsWith('{"type":"assistant') || line.startsWith('{"type":"user') || line.includes('"type":"assistant"') || line.includes('"type":"user"'))) return;
+    let j;
+    try {
+      j = JSON.parse(line);
+    } catch {
+      return;
+    }
+    this.record(j);
+  }
+
+  record(j) {
+    if (j.isSidechain) return; // a subagent's work counts through its parent's turn
+    const ts = j.timestamp ? Date.parse(j.timestamp) : 0;
+    if (!ts) return;
+    if (typeof j.cwd === 'string' && j.cwd) this.cwd = j.cwd;
+    const m = j.message || {};
+    const content = Array.isArray(m.content) ? m.content : [];
+    if (j.type === 'assistant') {
+      if (m.stop_reason === 'end_turn' && m.id && m.model !== '<synthetic>') this.events.push({ id: `t:${m.id}`, type: 'task', ts, cwd: this.cwd });
+      for (const c of content) {
+        if (c.type !== 'tool_use' || !c.id) continue;
+        const input = c.input || {};
+        if (c.name === 'Bash') {
+          const kinds = shellKinds(input.command);
+          if (kinds.length) this.open.set(c.id, { kinds, ts });
+        } else if (WRITE_TOOLS.has(c.name)) {
+          const p = input.file_path || input.notebook_path;
+          if (typeof p === 'string') this.open.set(c.id, { kinds: ['file'], ts, path: p });
+        } else if (ASK_TOOLS.has(c.name)) {
+          this.open.set(c.id, { kinds: ['reply'], ts });
+        }
+      }
+    } else if (j.type === 'user') {
+      for (const c of content) {
+        if (c.type !== 'tool_result' || !c.tool_use_id) continue;
+        const o = this.open.get(c.tool_use_id);
+        if (!o) continue;
+        this.open.delete(c.tool_use_id);
+        if (c.is_error === true) continue; // failed, refused or cancelled: no XP
+        for (const kind of o.kinds) {
+          if (kind === 'reply' && ts - o.ts > REPLY_MS) continue;
+          this.events.push({ id: `${kind}:${c.tool_use_id}`, type: kind, ts, cwd: this.cwd, ...(o.path ? { path: o.path } : {}) });
+        }
+      }
+    }
+  }
+}
+
+// ---- time ----
+const pad = (n) => String(n).padStart(2, '0');
+const dayKey = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const dayStart = (ms) => {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+const addDays = (ms, n) => {
+  const d = new Date(ms);
+  d.setDate(d.getDate() + n);
+  return d.getTime();
+};
+// Monday 00:00 of the week `ms` falls in (local time)
+const weekStart = (ms) => {
+  const d = new Date(dayStart(ms));
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+};
+
+// ---- levels ----
+// Reaching level n+1 from n takes need(n) XP; the first levels come quickly, later ones slower.
+const need = (n) => Math.round((60 * Math.pow(n, 1.35)) / 10) * 10;
+const RANKS = [
+  [1, 'Toz Bulutu'],
+  [3, 'Asteroit'],
+  [5, 'Ay'],
+  [8, 'Gezegen'],
+  [12, 'Yıldız'],
+  [16, 'Süpernova'],
+  [20, 'Galaksi'],
+  [25, 'Kara Delik'],
+];
+function rankOf(level) {
+  let r = RANKS[0][1];
+  for (const [l, name] of RANKS) if (level >= l) r = name;
+  return r;
+}
+function levelOf(xp) {
+  let level = 1;
+  let rest = Math.max(0, Math.floor(xp));
+  while (rest >= need(level)) {
+    rest -= need(level);
+    level++;
+  }
+  const next = RANKS.find(([l]) => l > level);
+  return { level, into: rest, need: need(level), rank: rankOf(level), nextRank: next ? { level: next[0], name: next[1] } : null };
+}
+
+// ---- badges ----
+// tier: 1 bronze, 2 silver, 3 gold, 4 legendary. `goal` against a counter, or a custom test on the day / week.
+const BADGES = [
+  { id: 'first-task', name: 'İlk Kıvılcım', desc: 'İlk görevi bitir', icon: 'zap', tier: 1, stat: 'tasks', goal: 1 },
+  { id: 'tasks-100', name: 'Yüz Görev', desc: '100 görev bitir', icon: 'check', tier: 2, stat: 'tasks', goal: 100 },
+  { id: 'tasks-1000', name: 'Bin Görev', desc: '1000 görev bitir', icon: 'target', tier: 4, stat: 'tasks', goal: 1000 },
+  { id: 'first-commit', name: 'İlk İmza', desc: 'İlk commit', icon: 'branch', tier: 1, stat: 'commits', goal: 1 },
+  { id: 'commits-100', name: 'Commit Ustası', desc: '100 commit', icon: 'branch', tier: 3, stat: 'commits', goal: 100 },
+  { id: 'first-push', name: 'Fırlatma', desc: 'İlk push ya da PR', icon: 'up', tier: 1, stat: 'pushes', goal: 1 },
+  { id: 'pushes-25', name: 'Yörünge Trafiği', desc: '25 push ya da PR', icon: 'send', tier: 2, stat: 'pushes', goal: 25 },
+  { id: 'replies-10', name: 'Hızlı Parmaklar', desc: '10 soruya bir dakikada cevap ver', icon: 'bell', tier: 2, stat: 'replies', goal: 10 },
+  { id: 'streak-3', name: 'Isınma Turu', desc: '3 gün üst üste çalış', icon: 'flame', tier: 1, stat: 'bestStreak', goal: 3 },
+  { id: 'streak-7', name: 'Alev Alev', desc: '7 gün üst üste çalış', icon: 'flame', tier: 3, stat: 'bestStreak', goal: 7 },
+  { id: 'marathon', name: 'Maraton', desc: 'Bir günde 50 görev', icon: 'history', tier: 3, stat: 'bestDayTasks', goal: 50 },
+  { id: 'files-40', name: 'Dosya Fırtınası', desc: 'Bir günde 40 farklı dosya yaz', icon: 'file', tier: 2, stat: 'bestDayFiles', goal: 40 },
+  { id: 'multi', name: 'Çok Kollu', desc: 'Bir günde 4 farklı projede görev bitir', icon: 'grid', tier: 2, stat: 'bestDayProjects', goal: 4 },
+  { id: 'night-owl', name: 'Gece Kuşu', desc: 'Gece 00:00 ile 05:00 arasında bir görev bitir', icon: 'orbit', tier: 1, stat: 'nightTasks', goal: 1 },
+  { id: 'early-bird', name: 'Erkenci', desc: 'Sabah 05:00 ile 07:00 arasında bir görev bitir', icon: 'orbit', tier: 1, stat: 'earlyTasks', goal: 1 },
+  { id: 'week-10', name: 'Haftanın Yıldızı', desc: 'Bir sezonda seviye 10', icon: 'target', tier: 3, stat: 'bestWeekLevel', goal: 10 },
+  { id: 'week-20', name: 'Galaktik', desc: 'Bir sezonda seviye 20', icon: 'orbit', tier: 4, stat: 'bestWeekLevel', goal: 20 },
+];
+
+const projectOf = (cwd) => {
+  if (!cwd) return '';
+  const m = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]/.exec(cwd);
+  return path.basename(m ? m[1] : cwd);
+};
+
+// The whole picture from a list of events (duplicates by id are counted once: a resumed conversation copies records).
+function score(allEvents, now = Date.now()) {
+  const byId = new Map();
+  for (const e of allEvents) if (!byId.has(e.id)) byId.set(e.id, e);
+  const events = [...byId.values()].sort((a, b) => a.ts - b.ts);
+
+  // per day: counters and base XP; a file counts once a day, up to FILE_CAP
+  const days = new Map(); // dayKey → day
+  const dayOf = (ts) => {
+    const k = dayKey(ts);
+    let d = days.get(k);
+    if (!d) days.set(k, (d = { key: k, start: dayStart(ts), base: 0, tasks: 0, commits: 0, pushes: 0, files: 0, replies: 0, seen: new Set(), projects: new Set(), events: [] }));
+    return d;
+  };
+  const stats = { tasks: 0, commits: 0, pushes: 0, replies: 0, nightTasks: 0, earlyTasks: 0, bestStreak: 0, bestDayTasks: 0, bestDayFiles: 0, bestDayProjects: 0, bestWeekLevel: 0 };
+  const earned = new Map(); // badge id → time it was earned
+  const check = (ts) => {
+    for (const b of BADGES) if (!earned.has(b.id) && stats[b.stat] >= b.goal) earned.set(b.id, ts);
+  };
+  for (const e of events) {
+    const d = dayOf(e.ts);
+    let xp = 0;
+    if (e.type === 'task') {
+      d.tasks++;
+      stats.tasks++;
+      xp = XP.task;
+      const h = new Date(e.ts).getHours();
+      if (h < 5) stats.nightTasks++;
+      else if (h < 7) stats.earlyTasks++;
+      const p = projectOf(e.cwd);
+      if (p) d.projects.add(p);
+      stats.bestDayTasks = Math.max(stats.bestDayTasks, d.tasks);
+      stats.bestDayProjects = Math.max(stats.bestDayProjects, d.projects.size);
+    } else if (e.type === 'commit') {
+      d.commits++;
+      stats.commits++;
+      xp = XP.commit;
+    } else if (e.type === 'push') {
+      d.pushes++;
+      stats.pushes++;
+      xp = XP.push;
+    } else if (e.type === 'reply') {
+      d.replies++;
+      stats.replies++;
+      xp = XP.reply;
+    } else if (e.type === 'file') {
+      if (d.seen.has(e.path) || d.files >= FILE_CAP) continue;
+      d.seen.add(e.path);
+      d.files++;
+      stats.bestDayFiles = Math.max(stats.bestDayFiles, d.files);
+      xp = XP.file;
+    } else continue;
+    d.base += xp;
+    d.events.push({ type: e.type, ts: e.ts, xp, project: projectOf(e.cwd), file: e.path ? path.basename(e.path) : undefined });
+    check(e.ts);
+  }
+
+  // streaks: a day with at least one finished task is active; each active day before it in a row adds 10%
+  const sorted = [...days.values()].sort((a, b) => a.start - b.start);
+  let run = 0;
+  let prevStart = null;
+  for (const d of sorted) {
+    const active = d.tasks > 0;
+    if (active) run = prevStart !== null && addDays(prevStart, 1) === d.start && run > 0 ? run + 1 : 1;
+    else run = 0;
+    if (active) prevStart = d.start;
+    d.streak = active ? run : 0;
+    d.mult = 1 + STREAK_STEP * Math.min(Math.max(0, d.streak - 1), STREAK_MAX);
+    d.bonus = Math.round(d.base * (d.mult - 1));
+    d.xp = d.base + d.bonus;
+    if (d.streak > stats.bestStreak) {
+      stats.bestStreak = d.streak;
+      check(d.events.length ? d.events[d.events.length - 1].ts : d.start);
+    }
+  }
+
+  // weeks: XP adds up from Monday; the best level a season reached
+  const weeks = new Map(); // week start → xp
+  for (const d of sorted) {
+    const w = weekStart(d.start);
+    const xp = (weeks.get(w) || 0) + d.xp;
+    weeks.set(w, xp);
+    const lv = levelOf(xp).level;
+    if (lv > stats.bestWeekLevel) {
+      stats.bestWeekLevel = lv;
+      check(d.events.length ? d.events[d.events.length - 1].ts : d.start);
+    }
+  }
+
+  // this season
+  const ws = weekStart(now);
+  const weekDays = [];
+  for (let i = 0; i < 7; i++) {
+    const start = addDays(ws, i);
+    const d = days.get(dayKey(start));
+    weekDays.push({
+      start,
+      xp: d ? d.xp : 0,
+      bonus: d ? d.bonus : 0,
+      tasks: d ? d.tasks : 0,
+      commits: d ? d.commits : 0,
+      pushes: d ? d.pushes : 0,
+      files: d ? d.files : 0,
+      replies: d ? d.replies : 0,
+      streak: d ? d.streak : 0,
+      future: start > now,
+    });
+  }
+  const weekXp = weekDays.reduce((s, d) => s + d.xp, 0);
+  const sum = (k) => weekDays.reduce((s, d) => s + d[k], 0);
+  const sources = {
+    task: sum('tasks') * XP.task,
+    commit: sum('commits') * XP.commit,
+    push: sum('pushes') * XP.push,
+    file: sum('files') * XP.file,
+    reply: sum('replies') * XP.reply,
+    streak: sum('bonus'),
+  };
+  const counts = { tasks: sum('tasks'), commits: sum('commits'), pushes: sum('pushes'), files: sum('files'), replies: sum('replies') };
+
+  // the run of active days still alive: it ends today, or yesterday if nothing was finished yet today
+  const today = days.get(dayKey(now));
+  const yesterday = days.get(dayKey(addDays(dayStart(now), -1)));
+  const streak = today && today.streak ? today.streak : yesterday && yesterday.streak ? yesterday.streak : 0;
+  const streakToday = !!(today && today.streak);
+
+  // the latest things that earned XP this season, newest first
+  const feed = [];
+  for (let i = sorted.length - 1; i >= 0 && feed.length < 40; i--) {
+    const d = sorted[i];
+    if (d.start < ws) break;
+    for (let j = d.events.length - 1; j >= 0 && feed.length < 40; j--) feed.push(d.events[j]);
+  }
+
+  const past = [];
+  for (let i = 1; i <= 8; i++) {
+    const w = addDays(ws, -7 * i);
+    const xp = weeks.get(w) || 0;
+    past.push({ start: w, xp, level: levelOf(xp).level });
+  }
+
+  return {
+    at: now,
+    season: { start: ws, end: addDays(ws, 7), xp: weekXp, ...levelOf(weekXp) },
+    days: weekDays,
+    sources,
+    counts,
+    streak: { days: streak, today: streakToday, best: stats.bestStreak, mult: 1 + STREAK_STEP * Math.min(Math.max(0, streak - 1), STREAK_MAX) },
+    feed,
+    past,
+    lifetime: { xp: sorted.reduce((s, d) => s + d.xp, 0), tasks: stats.tasks, commits: stats.commits, pushes: stats.pushes, bestWeekLevel: stats.bestWeekLevel },
+    badges: BADGES.map((b) => ({
+      id: b.id,
+      name: b.name,
+      desc: b.desc,
+      icon: b.icon,
+      tier: b.tier,
+      goal: b.goal,
+      have: Math.min(stats[b.stat], b.goal),
+      earnedAt: earned.get(b.id) || null,
+    })),
+    xpTable: { ...XP, fileCap: FILE_CAP },
+  };
+}
+
+// Keeps an XpFile per transcript and rescans only what changed.
+class XpTracker {
+  constructor(projDir) {
+    this.dir = projDir;
+    this.files = new Map(); // path → XpFile
+    this.last = null;
+    this.lastKey = '';
+  }
+
+  list() {
+    const out = [];
+    const walk = (dir, depth) => {
+      let ents = [];
+      try {
+        ents = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const e of ents) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (depth < 2 && e.name !== 'memory' && e.name !== 'subagents') walk(p, depth + 1);
+        } else if (e.name.endsWith('.jsonl')) out.push(p);
+      }
+    };
+    walk(this.dir, 0);
+    return out;
+  }
+
+  // Returns { data, changed }: `changed` when the XP picture differs from the previous call.
+  compute(now = Date.now()) {
+    const seen = new Set();
+    let grew = false;
+    for (const f of this.list()) {
+      seen.add(f);
+      let x = this.files.get(f);
+      if (!x) this.files.set(f, (x = new XpFile(f)));
+      if (x.update()) grew = true;
+    }
+    for (const f of this.files.keys()) if (!seen.has(f)) this.files.delete(f);
+    const dayNow = dayKey(now);
+    if (!grew && this.last && this.lastDay === dayNow) return { data: this.last, changed: false };
+    const data = score([...this.files.values()].flatMap((x) => x.events), now);
+    const key = JSON.stringify([data.season.xp, data.feed.length && data.feed[0].ts, data.badges.map((b) => b.earnedAt), data.streak.days, dayNow]);
+    const changed = key !== this.lastKey;
+    this.last = data;
+    this.lastKey = key;
+    this.lastDay = dayNow;
+    return { data, changed };
+  }
+}
+
+module.exports = { XpFile, XpTracker, score, levelOf, need, shellKinds, weekStart, BADGES, XP, FILE_CAP };

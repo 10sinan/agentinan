@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('agentinan', {
   refresh: () => ipcRenderer.invoke('refresh'),
   timeline: () => ipcRenderer.invoke('timeline'),
   history: (days) => ipcRenderer.invoke('history', days),
+  xp: () => ipcRenderer.invoke('xp:get'), // → the XP picture (src/xp.js score()) or null when the XP tab is off
+  onXp: (fn) => ipcRenderer.on('xp', (_e, x) => fn(x)),
   onSettingsChanged: (fn) => ipcRenderer.on('settings-changed', () => fn()),
 
   // sessions Agentinan starts and talks to

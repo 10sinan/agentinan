@@ -23,6 +23,8 @@ const PAGE = {
   trayKeep: bool,
   restoreOwn: bool,
   restoreShells: bool,
+  xp: bool,
+  notifyXp: bool,
   quality: (v) => v === 'high' || v === 'low',
   theme: (v) => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v),
   hogCpu: int(1, 1000), // % of one core
