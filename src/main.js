@@ -105,8 +105,8 @@ function showWindow(sessionId) {
 let tray = null;
 let quitting = false;
 let traySig = '';
-const STATE_LABEL = { waiting: 'seni bekliyor', busy: 'çalışıyor', idle: 'boşta' };
-const STATE_DOT = { waiting: '●', busy: '◐', idle: '○' };
+const STATE_LABEL = { waiting: 'seni bekliyor', busy: 'çalışıyor', idle: 'boşta', sleeping: 'uykuda' };
+const STATE_DOT = { waiting: '●', busy: '◐', idle: '○', sleeping: '◌' };
 
 function trayImage(state) {
   const img = nativeImage.createFromBuffer(trayIcon(state, 32));
@@ -140,7 +140,8 @@ function updateTray(snap, force) {
   const parts = [waiting.length && `${waiting.length} bekliyor`, busy.length && `${busy.length} çalışıyor`].filter(Boolean);
   tray.setToolTip(`Agentinan · ${parts.length ? parts.join(' · ') : 'hepsi boşta'}${cost ? ` · bugün ${cost}` : ''}`);
   // waiting sessions first: they are what the tray is for
-  const order = [...waiting, ...busy, ...sessions.filter((s) => s.status !== 'waiting' && s.status !== 'busy')];
+  const rest = sessions.filter((s) => s.status !== 'waiting' && s.status !== 'busy');
+  const order = [...waiting, ...busy, ...rest.filter((s) => !s.dormant), ...rest.filter((s) => s.dormant)]; // sleeping ones last
   const items = order.map((s) => ({
     label: `${STATE_DOT[s.status] || '○'}  ${s.name} — ${STATE_LABEL[s.status] || s.status}`,
     click: () => showWindow(s.id),
