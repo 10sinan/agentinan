@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, Notification, shell, clipboard, Menu, dialo
 const fs = require('fs');
 const path = require('path');
 const { Collector, CLAUDE_DIR } = require('./collector');
+const { XpTracker } = require('./xp');
 const { Terminals } = require('./terminals');
 const { Shells } = require('./shells');
 const { findLinks } = require('./links');
@@ -38,6 +39,8 @@ const DEFAULTS = {
   trayKeep: true, // closing the window leaves Agentinan running in the tray
   restoreOwn: true, // resume the sessions Agentinan ran itself when it starts again
   restoreShells: true, // reopen the drawer's terminals (same folders, fresh shells) when it starts again
+  xp: true, // the XP tab: weekly seasons, levels and badges worked out from the transcripts
+  notifyXp: true, // a notification on a level-up or a new badge
   keys: { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' }, // keyboard shortcuts, changeable in Settings
 };
 
@@ -325,6 +328,33 @@ let hogs = [];
 let limits = null; // created once the app knows its data folder
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
 
+// XP: recomputed at most every few seconds (only appended transcript lines are read); the page gets it when it changed.
+const xpTracker = new XpTracker(path.join(CLAUDE_DIR, 'projects'));
+let xpAt = 0;
+function pollXp(force) {
+  if (settings.xp === false) return null;
+  const now = Date.now();
+  if (!force && now - xpAt < 4000) return xpTracker.last;
+  xpAt = now;
+  const prev = xpTracker.last;
+  let r;
+  try {
+    r = xpTracker.compute(now);
+  } catch (e) {
+    console.error('xp failed', e);
+    return prev;
+  }
+  if (!r.changed) return r.data;
+  const x = r.data;
+  if (prev && settings.notifyXp !== false) {
+    if (prev.season.start === x.season.start && x.season.level > prev.season.level) notify(`Seviye ${x.season.level}! ${x.season.rank}`, `Bu sezon ${x.season.xp.toLocaleString('tr-TR')} XP`, null);
+    const had = new Set(prev.badges.filter((b) => b.earnedAt).map((b) => b.id));
+    for (const b of x.badges) if (b.earnedAt && !had.has(b.id)) notify(`Yeni rozet: ${b.name}`, b.desc, null);
+  }
+  if (win && !win.isDestroyed()) win.webContents.send('xp', x);
+  return x;
+}
+
 function poll() {
   let snap;
   try {
@@ -389,6 +419,7 @@ function poll() {
   }
   lastSnap = snap;
   persistOwnSessions();
+  pollXp();
   updateTray(snap);
   if (win && !win.isDestroyed()) win.webContents.send('snapshot', snap);
 }
@@ -415,6 +446,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('copy', (_e, text) => clipboard.writeText(String(text)));
     ipcMain.handle('refresh', () => poll());
     ipcMain.handle('timeline', () => collector.timeline());
+    ipcMain.handle('xp:get', () => pollXp(true) || null);
     ipcMain.handle('history', (_e, days) => collector.history(Math.max(1, Math.min(90, days | 0 || 30))));
     ipcMain.handle('pick-folder', async () => {
       const r = await dialog.showOpenDialog(win, { title: 'Claude hangi klasörde çalışsın?', properties: ['openDirectory'] });

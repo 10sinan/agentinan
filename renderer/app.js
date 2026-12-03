@@ -9,7 +9,7 @@ const statusColors = () => {
   return { busy: t.busy, waiting: t.waiting, idle: t.idle };
 };
 const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', sleeping: 'Uykuda' };
-const TITLES = { map: 'Harita', sessions: 'Oturumlar', terminal: 'Terminal', git: 'Git', settings: 'Ayarlar' };
+const TITLES = { map: 'Harita', sessions: 'Oturumlar', terminal: 'Terminal', git: 'Git', xp: 'XP', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
 let selected = null;
@@ -638,6 +638,10 @@ function applySettings() {
   $('trayKeep').checked = settings.trayKeep !== false;
   $('restoreOwn').checked = settings.restoreOwn !== false;
   $('restoreShells').checked = settings.restoreShells !== false;
+  $('xpOn').checked = settings.xp !== false;
+  $('nXp').checked = settings.notifyXp !== false;
+  document.body.classList.toggle('no-xp', settings.xp === false);
+  if (settings.xp === false && tab === 'xp') setTab('map');
   renderKeys();
   for (const b of document.querySelectorAll('#quality button')) b.classList.toggle('active', b.dataset.q === settings.quality);
   document.body.classList.toggle('low', settings.quality === 'low');
@@ -679,6 +683,8 @@ window.addEventListener('dash:settings-reload', async () => {
 api.onSettingsChanged(() => window.dispatchEvent(new Event('dash:settings-reload'))); // changed from the tray menu
 $('restoreOwn').onchange = () => saveSettings({ restoreOwn: $('restoreOwn').checked });
 $('restoreShells').onchange = () => saveSettings({ restoreShells: $('restoreShells').checked });
+$('xpOn').onchange = () => saveSettings({ xp: $('xpOn').checked });
+$('nXp').onchange = () => saveSettings({ notifyXp: $('nXp').checked });
 
 // ---------- keyboard shortcuts ----------
 const KEY_DEFAULTS = { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' };
