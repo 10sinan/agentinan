@@ -497,6 +497,47 @@ if (!app.requestSingleInstanceLock()) {
         return true;
       }),
     );
+    // Moves a session opened outside Agentinan (VS Code, another terminal) here: its process is ended, then the
+    // same conversation continues as a background session Agentinan can send commands to.
+    ipcMain.handle(
+      'session:adopt',
+      wrap(async (id) => {
+        const s = liveSession(String(id));
+        if (s.control) throw new Error("Bu oturum zaten Agentinan'da");
+        if (!s.pid) throw new Error('Oturumun süreci bulunamadı');
+        const where = s.entrypoint === 'claude-vscode' ? "VS Code'daki" : 'Dışarıda açılan';
+        const { response } = await dialog.showMessageBox(win, {
+          type: s.status === 'busy' ? 'warning' : 'question',
+          title: "Agentinan'a al",
+          message: `${where} oturum kapatılıp sohbet Agentinan'da devam edecek`,
+          detail:
+            `Oturum: ${s.name}\nKlasör: ${s.cwd}\n\n` +
+            (s.status === 'busy' ? 'Bu oturum şu an çalışıyor; yaptığı iş yarıda kalır.\n\n' : '') +
+            "Konuşma kaybolmaz; Agentinan'da kaldığı yerden sürer ve Agentinan kapansa da arka planda çalışır.\n" +
+            "Sonrasında bu sohbete VS Code'dan yazma: orada yeniden açılırsa sohbet ikiye ayrılır.",
+          buttons: ['Vazgeç', "Agentinan'a al"],
+          defaultId: 1,
+          cancelId: 0,
+        });
+        if (response !== 1) return { cancelled: true };
+        const alive = () => {
+          try {
+            process.kill(s.pid, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        };
+        try {
+          process.kill(s.pid, 'SIGTERM');
+        } catch {}
+        for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 200));
+        if (alive()) throw new Error('Oturum kapanmadı; taşınmadı');
+        const r = await terminals.adopt(s.id, s.cwd);
+        setTimeout(poll, 800);
+        return r;
+      }),
+    );
     ipcMain.handle('term:attach', (_e, key) => {
       try {
         return terminals.attach(String(key));
