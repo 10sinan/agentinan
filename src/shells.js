@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const pty = require('@lydell/node-pty');
+const { withoutParentVars } = require('./childenv');
 
 // Where a new shell starts: the asked-for folder if it exists, otherwise the home directory.
 function resolveCwd(cwd) {
@@ -21,9 +22,7 @@ function shellBin() {
 
 // Variables inherited from VS Code or a parent Claude Code would leak into the user's shell.
 function shellEnv() {
-  const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' };
-  for (const k of ['ELECTRON_RUN_AS_NODE', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'VSCODE_PID']) delete env[k];
-  return env;
+  return { ...withoutParentVars(process.env), TERM: 'xterm-256color', COLORTERM: 'truecolor' };
 }
 
 class Shells {

@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const pty = require('@lydell/node-pty');
+const { withoutParentVars } = require('./childenv');
 
 const MAX_BUFFER = 400 * 1024; // scrollback kept per terminal, replayed when the page reloads
 
@@ -25,8 +26,7 @@ function claudeBin() {
 // Environment for child processes: a desktop launcher may lack ~/.local/bin on PATH, and variables inherited from
 // VS Code or a parent Claude Code would change how claude starts.
 function childEnv() {
-  const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' };
-  for (const k of ['ELECTRON_RUN_AS_NODE', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'VSCODE_PID']) delete env[k];
+  const env = { ...withoutParentVars(process.env), TERM: 'xterm-256color', COLORTERM: 'truecolor' };
   const local = path.join(os.homedir(), '.local', 'bin');
   if (!(env.PATH || '').split(':').includes(local)) env.PATH = `${local}:${env.PATH || '/usr/bin:/bin'}`;
   return env;
