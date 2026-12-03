@@ -1735,15 +1735,15 @@ function animate(now = 0) {
     const target = p.hot ? HOT.copy(HOT_A).lerp(HOT_B, 0.5 + 0.5 * Math.sin(t * 13)) : STATUS[p.status] || STATUS.idle;
     p.color.lerp(target, Math.min(1, dt * (p.hot ? 12 : 4)));
     p.mesh.material.color.copy(p.color);
-    p.mesh.material.emissive.copy(p.color).multiplyScalar(p.hot ? 0.95 : p.status === 'idle' ? 0.12 : 0.32);
+    p.mesh.material.emissive.copy(p.color).multiplyScalar(p.hot ? 0.95 : p.status === 'idle' ? 0.12 : p.status === 'sleeping' ? 0.04 : 0.32);
     if (boost) p.mesh.material.emissive.lerp(GOLD, boost * 0.8);
     p.halo.material.color.copy(p.color);
     p.atmo.visible = !low;
     p.atmo.scale.setScalar(p.mesh.scale.x * 1.17);
     p.atmo.material.uniforms.uColor.value.copy(p.color).lerp(WHITE, 0.25);
-    p.atmo.material.uniforms.uAlpha.value = p.hot ? 1.4 : p.status === 'idle' ? 0.55 : 1;
-    p.halo.scale.setScalar(p.size * grow * (1 + boost * 0.9) * (p.hot ? 8 + Math.sin(t * 7) * 1.4 : p.status === 'idle' ? 3.2 : 4.4 + Math.sin(t * 3) * 0.3));
-    p.halo.material.opacity = Math.min(1, (p.hot ? 0.9 : p.status === 'idle' ? 0.35 : 0.6) + boost * 0.4);
+    p.atmo.material.uniforms.uAlpha.value = p.hot ? 1.4 : p.status === 'idle' ? 0.55 : p.status === 'sleeping' ? 0.25 : 1;
+    p.halo.scale.setScalar(p.size * grow * (1 + boost * 0.9) * (p.hot ? 8 + Math.sin(t * 7) * 1.4 : p.status === 'idle' || p.status === 'sleeping' ? 3.2 : 4.4 + Math.sin(t * 3) * 0.3));
+    p.halo.material.opacity = Math.min(1, (p.hot ? 0.9 : p.status === 'idle' ? 0.35 : p.status === 'sleeping' ? 0.12 : 0.6) + boost * 0.4);
 
     p.label.position.set(0, 0, 0);
 

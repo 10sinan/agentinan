@@ -1,6 +1,7 @@
 // Sessions Agentinan can talk to, each behind a pseudo-terminal (PTY):
 //   bg:<jobId>   a Claude Code background session (`claude --bg`), shown through `claude attach <jobId>`.
 //                Killing the attach process only detaches: the session keeps running after Agentinan quits.
+//                `claude attach` also wakes a session whose process is gone (after a restart, or retired when idle).
 //   own:<pid>    a plain interactive `claude` that Agentinan runs itself, used for a folder that hasn't been
 //                trusted yet (background sessions refuse those). It ends when Agentinan quits; main.js
 //                remembers those and resumes them (`claude --resume`) at the next start.
@@ -83,8 +84,19 @@ class Terminals {
   }
 
   // Typed text, then Enter a moment later so Claude Code reads it as typing and not as a pasted line.
+  // A background session that isn't open yet (it may be asleep) is attached first and gets the text once it is ready.
   sendLine(key, text) {
-    const t = this.terms.get(key);
+    let t = this.terms.get(key);
+    if (!t && String(key).startsWith('bg:')) {
+      try {
+        this.attach(key);
+      } catch {
+        return false;
+      }
+      t = this.terms.get(key);
+      if (t) this.queuePrompt(t, String(text), false);
+      return !!t;
+    }
     if (!t) return false;
     t.proc.write(String(text));
     setTimeout(() => {

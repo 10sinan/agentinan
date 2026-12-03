@@ -67,3 +67,18 @@ test('an unknown status in a session file falls back to idle', () => {
   sessionFile(process.pid, { status: 'rm -rf /' });
   assert.strictEqual(new Collector().snapshot().sessions[0].status, 'idle');
 });
+
+test('a background session whose process is gone is described as sleeping, from its transcript', () => {
+  const c = new Collector();
+  const d = c.dormant({ id: SID, jobId: 'aaaaaaaa', cwd, name: 'uyuyan', at: 1 });
+  assert.strictEqual(d.status, 'sleeping');
+  assert.strictEqual(d.dormant, true);
+  assert.strictEqual(d.pid, null);
+  assert.strictEqual(d.kind, 'bg');
+  assert.strictEqual(d.jobId, 'aaaaaaaa');
+  assert.strictEqual(d.tokens.output, 50);
+  assert.strictEqual(d.lastText, 'tamam');
+  // ids end up in file paths and in `claude attach <jobId>`
+  assert.strictEqual(c.dormant({ id: '../x', jobId: 'aaaaaaaa', cwd }), null);
+  assert.strictEqual(c.dormant({ id: SID, jobId: 'a;rm -rf', cwd }), null);
+});

@@ -8,7 +8,7 @@ const statusColors = () => {
   const t = window.themes.current();
   return { busy: t.busy, waiting: t.waiting, idle: t.idle };
 };
-const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta' };
+const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', sleeping: 'Uykuda' };
 const TITLES = { map: 'Harita', sessions: 'Oturumlar', terminal: 'Terminal', git: 'Git', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
@@ -252,7 +252,7 @@ const FILTERS = [
   ['waiting', 'bekleyen', (s) => s.status === 'waiting'],
   ['control', 'komut verilebilir', (s) => !!s.control],
 ];
-const STATUS_WORD = { busy: 'çalışıyor', waiting: 'bekliyor', idle: 'boşta' };
+const STATUS_WORD = { busy: 'çalışıyor', waiting: 'bekliyor', idle: 'boşta', sleeping: 'uykuda' };
 
 function renderFilters() {
   $('filters').innerHTML = FILTERS.map(([key, label, fn]) => {
@@ -414,7 +414,7 @@ function renderMapCard() {
     <div class="mc-model"><span>Model</span>${modelPicker(s)}</div>
     ${
       s.control
-        ? `<form class="mc-send"><input maxlength="4000" placeholder="Claude'a komut ver…" autocomplete="off" /><button class="btn primary sm" title="Gönder">${icon('send')}</button></form>`
+        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}<form class="mc-send"><input maxlength="4000" placeholder="${s.dormant ? 'Uyandırıp komut ver…' : "Claude'a komut ver…"}" autocomplete="off" /><button class="btn primary sm" title="Gönder">${icon('send')}</button></form>`
         : ''
     }
     <div class="mc-actions">
