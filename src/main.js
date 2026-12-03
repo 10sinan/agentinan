@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, Notification, shell, clipboard, Menu, dialog, Tray, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { Collector } = require('./collector');
+const { Collector, CLAUDE_DIR } = require('./collector');
 const { Terminals } = require('./terminals');
 const { Shells } = require('./shells');
 const { findLinks } = require('./links');
@@ -198,6 +198,83 @@ function annotate(snap) {
   return snap;
 }
 // Sessions Agentinan runs itself end with the app; remember them so the next start can resume them.
+// Background sessions seen so far. Their process ends when the computer shuts down, and Claude Code retires one
+// that sat idle for a long time; Agentinan keeps showing those as sleeping (`dormant`), and `claude attach <jobId>`
+// wakes one up when its terminal is opened or a command is sent to it. Closing or deleting a session forgets it.
+const BG_KEEP = 30;
+const bgFile = () => path.join(app.getPath('userData'), 'bg-sessions.json');
+let bgKnown = null; // jobId → { id, jobId, cwd, name, at }
+let bgSaved = '';
+const bgForgotten = new Set(); // closed or deleted in this run: not remembered again while its process winds down
+function loadBgKnown() {
+  bgKnown = new Map();
+  try {
+    for (const e of JSON.parse(fs.readFileSync(bgFile(), 'utf8'))) if (e && typeof e.jobId === 'string' && typeof e.id === 'string') bgKnown.set(e.jobId, e);
+  } catch (e) {
+    if (e.code === 'ENOENT') seedBgKnown(); // first run with this list: pick up the recent ones Claude Code still has
+  }
+  bgSaved = JSON.stringify([...bgKnown.values()]);
+}
+// Background sessions of the last few days from Claude Code's own records (~/.claude/jobs/<jobId>/state.json).
+function seedBgKnown() {
+  const since = Date.now() - 3 * 86400_000;
+  let dirs = [];
+  try {
+    dirs = fs.readdirSync(path.join(CLAUDE_DIR, 'jobs'));
+  } catch {}
+  for (const jobId of dirs) {
+    try {
+      if (!/^[A-Za-z0-9_-]+$/.test(jobId)) continue;
+      const st = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'jobs', jobId, 'state.json'), 'utf8'));
+      const at = Date.parse(st.updatedAt);
+      if (st.state === 'failed' || !(at > since) || typeof st.sessionId !== 'string' || typeof st.cwd !== 'string') continue;
+      bgKnown.set(jobId, { id: st.sessionId, jobId, cwd: st.cwd, name: typeof st.name === 'string' ? st.name : '', at });
+    } catch {}
+  }
+}
+function forgetBg(jobId) {
+  bgForgotten.add(jobId);
+  if (bgKnown?.delete(jobId)) saveBgKnown();
+}
+function saveBgKnown() {
+  const list = [...bgKnown.values()].sort((a, b) => b.at - a.at).slice(0, BG_KEEP);
+  const text = JSON.stringify(list);
+  if (text === bgSaved) return;
+  try {
+    writeFileAtomic(bgFile(), text, { json: true });
+    bgSaved = text;
+  } catch (e) {
+    console.error('background sessions not saved', e);
+  }
+}
+const jobExists = (jobId) => /^[A-Za-z0-9_-]+$/.test(jobId) && fs.existsSync(path.join(CLAUDE_DIR, 'jobs', jobId, 'state.json'));
+// Remembers the live background sessions and adds the sleeping ones to the snapshot.
+function addDormant(snap) {
+  if (!bgKnown) loadBgKnown();
+  const now = Date.now();
+  const live = new Set();
+  for (const s of snap.sessions) {
+    if (s.kind !== 'bg' || !s.jobId || bgForgotten.has(s.jobId)) continue;
+    live.add(s.jobId);
+    live.add(s.id);
+    const prev = bgKnown.get(s.jobId);
+    // `at` moves at most once a minute so the file isn't rewritten on every poll
+    if (!prev || prev.id !== s.id || prev.cwd !== s.cwd || prev.name !== s.name || now - prev.at > 60_000) bgKnown.set(s.jobId, { id: s.id, jobId: s.jobId, cwd: s.cwd, name: s.name, at: now });
+  }
+  for (const [jobId, e] of bgKnown) {
+    if (live.has(jobId) || live.has(e.id)) continue;
+    if (!jobExists(jobId)) {
+      bgKnown.delete(jobId); // removed with `claude rm`: nothing left to wake
+      continue;
+    }
+    const d = collector.dormant(e);
+    if (!d) continue;
+    d.control = `bg:${jobId}`;
+    snap.sessions.push(d);
+  }
+  saveBgKnown();
+  return snap;
+}
 const ownFile = () => path.join(app.getPath('userData'), 'own-sessions.json');
 const shellsFile = () => path.join(app.getPath('userData'), 'shells.json');
 let pendingShells = []; // folders of the drawer's terminals from last time; the page asks for them once
@@ -250,7 +327,7 @@ const limitNotified = new Map(); // window → { resetsAt, level } already annou
 function poll() {
   let snap;
   try {
-    snap = annotate(collector.snapshot());
+    snap = addDormant(annotate(collector.snapshot()));
     snap.links = findLinks(snap.sessions);
   } catch (e) {
     console.error('snapshot failed', e);
@@ -273,7 +350,7 @@ function poll() {
 
   // Processes straining the computer, each tied to the session that started it when there is one.
   try {
-    const byPid = new Map(snap.sessions.map((s) => [s.pid, s]));
+    const byPid = new Map(snap.sessions.filter((s) => s.pid).map((s) => [s.pid, s]));
     hogs = settings.hogAlert && byPid.size // hogs only count when a session started them: no sessions, nothing to scan
       ? monitor.sample(new Set(byPid.keys()), { cpu: settings.hogCpu, cpuSecs: settings.hogSecs, memPct: settings.hogMem, ignore: settings.hogIgnore })
       : [];
@@ -359,7 +436,12 @@ if (!app.requestSingleInstanceLock()) {
         return { error: e.message || String(e) };
       }
     };
-    ipcMain.handle('session:stop', (_e, key) => terminals.stop(String(key)));
+    ipcMain.handle('session:stop', (_e, key) => {
+      key = String(key);
+      if (key.startsWith('bg:')) forgetBg(key.slice(3)); // closed on purpose: don't keep it as sleeping
+      terminals.stop(key);
+      setTimeout(poll, 500);
+    });
     const liveSession = (id) => {
       const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
       if (!s) throw new Error('Oturum bulunamadı');
@@ -391,6 +473,7 @@ if (!app.requestSingleInstanceLock()) {
           cancelId: 0,
         });
         if (response !== 1) return { cancelled: true };
+        if (s.jobId) forgetBg(s.jobId);
         if (s.control) terminals.stop(s.control);
         else {
           try {
@@ -398,6 +481,7 @@ if (!app.requestSingleInstanceLock()) {
           } catch {}
         }
         const alive = () => {
+          if (!s.pid) return false; // a sleeping session has no process
           try {
             process.kill(s.pid, 0);
             return true;

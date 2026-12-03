@@ -102,7 +102,8 @@
     const sel = list.find((s) => s.id === D.selected());
     if (sel) return sel.control;
     if (current && (list.some((s) => s.control === current) || current === pendingKey)) return current;
-    return list[0]?.control || pendingKey || null;
+    // a sleeping session is only woken when it is chosen, never as the default
+    return list.find((s) => !s.dormant)?.control || pendingKey || null;
   }
 
   function renderList(list) {
