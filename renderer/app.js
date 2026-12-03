@@ -332,7 +332,7 @@ function detail(s, hog) {
       <div class="sd-actions">
         <button class="btn sm" data-act="map">haritada</button>
         <button class="btn sm" data-act="galaxy" title="Bu oturumun deposundaki branch'ler, haritada">galaksi</button>
-        ${s.control ? `<button class="btn sm" data-act="term">terminal</button>` : ''}
+        ${s.control ? `<button class="btn sm" data-act="term">terminal</button>` : adoptButton(s)}
         <button class="btn sm" data-act="open">klasör</button>
         <button class="btn sm" data-act="resume" title="claude --resume komutunu kopyala">--resume</button>
         <button class="btn sm" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}ad</button>
@@ -364,6 +364,7 @@ $('grid').addEventListener('click', (e) => {
   if (act === 'rename') return void openRename(s);
   if (act === 'delete') return void askDelete(s);
   if (act === 'open') return void api.openFolder(s.cwd);
+  if (act === 'adopt') return void adopt(s);
   if (act === 'resume') {
     api.copy(`cd ${shq(s.cwd)} && claude --resume ${s.id}`);
     return toast('Devam komutu kopyalandı');
@@ -418,7 +419,7 @@ function renderMapCard() {
         : ''
     }
     <div class="mc-actions">
-      ${s.control ? `<button class="btn sm" data-act="term">${icon('terminal')}Terminal</button>` : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>`}
+      ${s.control ? `<button class="btn sm" data-act="term">${icon('terminal')}Terminal</button>` : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>${adoptButton(s)}`}
       <button class="btn sm" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
       <button class="btn sm" data-act="details">Ayrıntılar</button>
       ${delButton(s)}
@@ -490,6 +491,20 @@ async function askDelete(s) {
     if (selected === s.id) select(null);
   }
   api.refresh();
+}
+
+// A session opened in VS Code or another terminal: end it there and continue the same conversation here.
+function adoptButton(s) {
+  if (s.control || !s.pid) return '';
+  const from = s.entrypoint === 'claude-vscode' ? "VS Code'daki bu sohbeti" : 'Bu sohbeti';
+  return `<button class="btn sm" data-act="adopt" title="${from} kapatıp Agentinan'da devam ettir">${icon('terminal')}Agentinan'a al</button>`;
+}
+async function adopt(s) {
+  const r = await api.adoptSession(s.id); // the main process asks first
+  if (!r || r.error) return void toast('Alınamadı: ' + ((r && r.error) || 'bilinmeyen hata'));
+  if (r.data && r.data.cancelled) return void toast('Vazgeçildi');
+  toast(r.data.note === 'copy' ? "Sohbet başka bir yerde yeniden açılmış; Agentinan'da bir kopyası başlatıldı" : "Sohbet Agentinan'a alındı");
+  window.dispatchEvent(new CustomEvent('dash:opened', { detail: r.data.key }));
 }
 
 // ---------- drag & drop on the map: nothing happens without a button press here ----------
@@ -594,6 +609,7 @@ $('mapCard').addEventListener('click', (e) => {
   if (act === 'close') select(null);
   if (act === 'rename' && s) openRename(s);
   if (act === 'delete' && s) askDelete(s);
+  if (act === 'adopt' && s) adopt(s);
 });
 // a command typed on the planet's card goes straight to that session
 $('mapCard').addEventListener('submit', (e) => {

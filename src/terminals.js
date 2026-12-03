@@ -155,6 +155,29 @@ class Terminals {
     });
   }
 
+  // Takes over a conversation that was running elsewhere (VS Code, another terminal) once that process has ended:
+  // `claude --bg --resume <id>` continues it in the background under the same id. A folder that isn't trusted yet
+  // gets a plain interactive `claude --resume` instead, like a new session there. Resolves to { key, kind, note }.
+  adopt(id, cwd) {
+    if (!/^[A-Za-z0-9_-]+$/.test(String(id)) || typeof cwd !== 'string' || !path.isAbsolute(cwd)) return Promise.reject(new Error('Geçersiz oturum'));
+    if (!fs.statSync(cwd).isDirectory()) return Promise.reject(new Error('Klasör bulunamadı'));
+    if (!isTrusted(cwd)) {
+      const key = this.resume(id, cwd);
+      return key ? Promise.resolve({ key, kind: 'own', note: null }) : Promise.reject(new Error('Oturum açılamadı'));
+    }
+    return new Promise((resolve, reject) => {
+      execFile(this.bin, ['--bg', '--resume', String(id)], { cwd, env: childEnv(), timeout: 60_000 }, (err, stdout, stderr) => {
+        const out = `${stdout}\n${stderr}`;
+        const m = out.match(/backgrounded\s*·\s*([A-Za-z0-9_-]+)/);
+        if (!m) return reject(new Error(out.trim().split('\n').pop() || String(err)));
+        const key = `bg:${m[1]}`;
+        if (!this.terms.has(key)) this.spawn(key, ['attach', m[1]], os.homedir(), 'bg');
+        // still running somewhere (e.g. VS Code started it again): Claude Code made a copy under a new id
+        resolve({ key, kind: 'bg', note: /started a copy/i.test(out) ? 'copy' : null });
+      });
+    });
+  }
+
   // Re-opens a session Agentinan ran itself in an earlier run: `claude --resume <id>` in its folder.
   resume(id, cwd) {
     if (!/^[A-Za-z0-9_-]+$/.test(String(id)) || typeof cwd !== 'string' || !path.isAbsolute(cwd)) return null;

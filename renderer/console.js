@@ -237,6 +237,14 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('newForm').requestSubmit();
   });
 
+  // a session that was just moved here (Agentinan'a al): show its terminal as soon as it exists
+  window.addEventListener('dash:opened', (e) => {
+    pendingKey = e.detail;
+    current = e.detail;
+    D.select(null);
+    D.setTab('terminal');
+  });
+
   $('newForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!cwd.value) {
