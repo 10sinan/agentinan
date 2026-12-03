@@ -96,6 +96,24 @@
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
     term.onData((d) => api.shellInput(r.id, d));
+    // copy: Ctrl+Shift+C, Ctrl+C on a selection (termcopy.js), or a right click on a selection
+    const copySelection = () => {
+      const sel = term.getSelection();
+      if (!sel) return false;
+      api.copy(sel);
+      term.clearSelection();
+      D.toast('Kopyalandı');
+      return true;
+    };
+    term.attachCustomKeyEventHandler((e) => {
+      if (!window.termCopyKey(e, term.hasSelection())) return true;
+      e.preventDefault();
+      copySelection();
+      return false;
+    });
+    el.addEventListener('contextmenu', (e) => {
+      if (copySelection()) e.preventDefault();
+    });
     shells.set(r.id, { term, fit, el, name: r.name, cwd: r.cwd, dead: false, opened: false }); // opened by show(), once visible
     if (early.has(r.id)) term.write(early.get(r.id).join('')), early.delete(r.id);
     show(r.id);
