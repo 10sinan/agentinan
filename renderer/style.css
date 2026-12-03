@@ -1455,20 +1455,6 @@ textarea:focus {
 .term .xterm-viewport {
   background: transparent !important;
 }
-.con-input {
-  display: flex;
-  gap: 8px;
-  padding: 12px 14px;
-  border-top: 1px solid var(--edge);
-}
-.con-input input {
-  flex: 1;
-  height: 40px;
-  font-size: 13.5px;
-}
-.con-input .btn {
-  height: 40px;
-}
 .tempty {
   flex: 1;
   display: flex;

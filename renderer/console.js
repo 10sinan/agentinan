@@ -1,12 +1,11 @@
 'use strict';
 // The Terminal tab: a list of the sessions Agentinan can drive (s.control set), the chosen one's terminal
-// (xterm.js) and a box to type to Claude; plus the "new session" dialog.
+// (xterm.js), typed into directly; plus the "new session" dialog.
 (() => {
   const api = window.agentinan;
   const D = window.dash;
   const $ = (id) => document.getElementById(id);
   const termHost = document.querySelector('.term');
-  const text = $('conText');
 
   const terms = new Map(); // control key → { term, fit, el, ready, dead }
   let current = null;
@@ -156,7 +155,7 @@
       : `${s ? s.cwd + ' · ' : ''}Agentinan'ı kapatsan da arka planda çalışmaya devam eder.`;
     if (changed) {
       requestAnimationFrame(fitNow);
-      if (D.tab() === 'terminal') text.focus();
+      if (D.tab() === 'terminal') t.term.focus();
     }
   }
 
@@ -168,7 +167,7 @@
     requestAnimationFrame(() => {
       fitNow();
       applyDockShift(); // the drawer may have been opened while another tab was showing
-      if (current) text.focus();
+      if (current) terms.get(current)?.term.focus();
     });
   });
 
@@ -178,17 +177,7 @@
     if (it) D.select(it.dataset.id);
   });
 
-  // ---------- command box and buttons ----------
-  $('conForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = text.value;
-    if (!current || !v.trim()) return;
-    api.sendLine(current, v);
-    text.value = '';
-  });
-  text.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && current) api.input(current, '\x1b');
-  });
+  // ---------- buttons ----------
   $('conApprove').onclick = () => current && api.input(current, '\r');
   $('conReject').onclick = () => current && api.input(current, '\x1b');
 
