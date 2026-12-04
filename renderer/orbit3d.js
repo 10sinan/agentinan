@@ -163,6 +163,34 @@ sunHalo.scale.setScalar(190);
 sunGroup.add(sunHalo);
 scene.add(sunGroup);
 
+// The sun is you: it grows with your Sezon level (up to almost twice its size) and its light follows the rank,
+// from a deep orange dust cloud to a white-hot star, then blue-white and violet. A level-up flares it.
+const SUN_TONES = ['#ff8a3a', '#ff9d3a', '#ffb340', '#ffc357', '#ffd77a', '#ffeab0', '#aec6ff', '#b394ff'];
+const sunGrow = { scale: 1, target: 1, tone: new THREE.Color('#ffb340'), now: new THREE.Color('#ffb340'), level: 0, rank: '' };
+const HALO_BASE = new THREE.Color('#ff9a2e');
+const tmpColor = new THREE.Color();
+const hsl = {};
+function onXp(x) {
+  if (!x) {
+    sunGrow.target = 1;
+    sunGrow.tone.set('#ffb340');
+    sunGrow.level = 0;
+    sunGrow.rank = '';
+    return;
+  }
+  const lv = x.season.level;
+  const ranks = x.ranks || [];
+  let idx = 0;
+  ranks.forEach((r, i) => lv >= r.level && (idx = i));
+  if (sunGrow.level && lv > sunGrow.level) sunFlash = 1;
+  sunGrow.level = lv;
+  sunGrow.rank = x.season.rank;
+  sunGrow.target = 1 + Math.min(0.6, 0.03 * (lv - 1)); // level 21 and up: 1.6× (the first orbit stays clear)
+  sunGrow.tone.set(SUN_TONES[Math.min(idx, SUN_TONES.length - 1)]);
+}
+window.addEventListener('dash:xp', (e) => onXp(e.detail));
+if (window.xpLast !== undefined) onXp(window.xpLast); // it may have come before this module ran
+
 const sunLabelEl = document.createElement('div');
 sunLabelEl.className = 'sun-label';
 const sunLabel = new CSS2DObject(sunLabelEl);
@@ -534,7 +562,7 @@ function layout(sessions) {
   const snap = D.snap();
   sunLabelEl.innerHTML = replay
     ? `<b>${sessions.length}</b> oturum · saat ${hhmm(replay.T)}`
-    : `<b>${sessions.length}</b> oturum · bugün ${D.fmtCost(snap.today.cost)}`;
+    : `<b>${sessions.length}</b> oturum · bugün ${D.fmtCost(snap.today.cost)}${sunGrow.level ? ` · <em title="Sezon seviyen: güneş seninle büyür">Sv ${sunGrow.level} ${sunGrow.rank}</em>` : ''}`;
   document.getElementById('empty3d').hidden = sessions.length > 0 || !!replay;
   firstLayout = false;
 }
@@ -1703,15 +1731,25 @@ function animate(now = 0) {
   renderPass.scene = scene;
 
   sunMesh.rotation.y += dt * 0.05;
+  sunGrow.scale += (sunGrow.target - sunGrow.scale) * Math.min(1, dt * 1.2);
+  sunMesh.scale.setScalar(sunGrow.scale); // the body grows; the glow only a little, or it would swallow the planets
+  const glowK = 1 + (sunGrow.scale - 1) * 0.35;
+  sunLabel.position.y = -14 - 30 * sunGrow.scale;
+  sunGrow.now.lerp(sunGrow.tone, Math.min(1, dt * 1.5));
+  const light = sunGrow.now.getHSL(hsl).l; // pale tones are already bright: less boost
+  sunMesh.material.color.copy(sunGrow.now).multiplyScalar(Math.max(1.05, Math.min(1.6, 1.6 - (light - 0.62) * 2.2)));
+  tmpColor.copy(HALO_BASE).lerp(sunGrow.now, 0.6);
+  sunHalo.material.color.copy(tmpColor);
+  corona.material.color.copy(sunGrow.now);
   const busy = [...planets.values()].some((p) => p.status === 'busy');
   sunFlash = Math.max(0, sunFlash - dt * 1.2);
-  sunHalo.scale.setScalar((dropHover === 'sun' ? 260 : 190) + sunFlash * 140 + Math.sin(t * (busy ? 2.4 : 0.9)) * (busy ? 14 : 5));
+  sunHalo.scale.setScalar(((dropHover === 'sun' ? 260 : 190) + sunFlash * 140 + Math.sin(t * (busy ? 2.4 : 0.9)) * (busy ? 14 : 5)) * glowK);
   sunHalo.material.opacity += ((dropHover === 'sun' ? 0.95 : 0.55) + sunFlash * 0.45 - sunHalo.material.opacity) * Math.min(1, dt * 8);
   stars.rotation.y += dt * 0.004;
   corona.material.rotation += dt * 0.025;
   corona.material.opacity = (busy ? 0.42 : 0.3) + Math.sin(t * 1.3) * 0.04;
-  corona.scale.setScalar(230 + Math.sin(t * (busy ? 2 : 0.8)) * 8);
-  sunHalo2.scale.setScalar(80 + Math.sin(t * 1.7) * 4);
+  corona.scale.setScalar((230 + Math.sin(t * (busy ? 2 : 0.8)) * 8) * glowK);
+  sunHalo2.scale.setScalar((80 + Math.sin(t * 1.7) * 4) * sunGrow.scale);
   dust.rotation.y += dt * 0.006;
   if (!low) updateShooters(t, dt);
 

@@ -6,7 +6,7 @@ Bir oturum onay ya da cevap beklediğinde, ya da işini bitirdiğinde masaüstü
 
 Arayüz **Harita**, **Terminal**, **Git**, **Sezon** ve **Ayarlar** sekmelerinden oluşur. Her yerde JetBrains Mono kullanılır; paneller haritanın üzerinde yüzen buzlu cam görünümündedir. Haritada bir gezegene tıklayınca o oturumun kartı açılır: durum, model, bağlam, maliyet, son araç, komut kutusu, Terminal ve Galaksi düğmeleri; **Ayrıntılar** altında son cevap, son araçlar ve token dökümü; altta Klasör, `--resume` ve Sil.
 
-- **Yörünge haritası:** Ortadaki güneş sizsiniz, her oturum bir gezegen.
+- **Yörünge haritası:** Ortadaki güneş sizsiniz, her oturum bir gezegen. Güneş Sezon seviyenizle büyür ve rengi unvanınızla değişir (koyu turuncudan beyaza, sonra mavi-beyaz ve mora); seviye atlayınca parlar, altındaki yazıda seviyeniz görünür.
   - Turuncu: çalışıyor (arkasında kuyruk izi bırakır).
   - Kırmızı ve nabız gibi atan: sizi bekliyor.
   - Mavi: boşta.

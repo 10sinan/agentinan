@@ -4100,3 +4100,9 @@ body.low .sz-bdg.tier4.on .sz-emblem {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* the sun's caption: your Sezon level */
+.sun-label em {
+  font-style: normal;
+  color: var(--busy);
+}

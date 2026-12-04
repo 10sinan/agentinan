@@ -1152,10 +1152,14 @@
     const lv = $('xpTabLv');
     if (!x) {
       lv.hidden = true;
+      window.xpLast = null;
+      window.dispatchEvent(new CustomEvent('dash:xp', { detail: null }));
       return;
     }
     lv.hidden = false;
     lv.textContent = x.season.level;
+    window.xpLast = x;
+    window.dispatchEvent(new CustomEvent('dash:xp', { detail: x })); // the map's sun grows with the level
 
     if (!seen || typeof seen !== 'object') {
       // first run: what was earned before counts as already announced (the badge wall still marks it new)
