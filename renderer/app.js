@@ -9,12 +9,11 @@ const statusColors = () => {
   return { busy: t.busy, waiting: t.waiting, idle: t.idle };
 };
 const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', sleeping: 'Uykuda' };
-const TITLES = { map: 'Harita', sessions: 'Oturumlar', terminal: 'Terminal', git: 'Git', xp: 'XP', settings: 'Ayarlar' };
+const TITLES = { map: 'Harita', terminal: 'Terminal', git: 'Git', xp: 'XP', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
 let selected = null;
 let tab = 'map';
-let filter = 'all';
 let settings = { notifyWaiting: true, notifyDone: true, quality: 'high', theme: 'agentinan' };
 
 // ---------- helpers ----------
@@ -172,7 +171,6 @@ function renderBadges() {
     el.hidden = !n;
     el.textContent = n;
   };
-  set($('badgeSessions'), waiting.length);
   set($('badgeTerminal'), waiting.filter((s) => s.control).length);
 }
 
@@ -244,143 +242,6 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => e.key === 'Escape' && waitOpen && toggleWait(false));
 
-// ---------- sessions table ----------
-// One row per session (like htop); the selected row opens a detail panel under it.
-const FILTERS = [
-  ['all', 'tümü', () => true],
-  ['busy', 'çalışan', (s) => s.status === 'busy'],
-  ['waiting', 'bekleyen', (s) => s.status === 'waiting'],
-  ['control', 'komut verilebilir', (s) => !!s.control],
-];
-const STATUS_WORD = { busy: 'çalışıyor', waiting: 'bekliyor', idle: 'boşta', sleeping: 'uykuda' };
-
-function renderFilters() {
-  $('filters').innerHTML = FILTERS.map(([key, label, fn]) => {
-    const n = snap.sessions.filter(fn).length;
-    return `<button class="filter${filter === key ? ' active' : ''}" data-f="${key}">${label} <em>${n}</em></button>`;
-  }).join('');
-}
-$('filters').addEventListener('click', (e) => {
-  const b = e.target.closest('.filter');
-  if (!b) return;
-  filter = b.dataset.f;
-  renderFilters();
-  renderGrid();
-});
-
-function row(s) {
-  const pct = Math.min(100, (s.context / ctxLimit(s)) * 100);
-  const lt = s.recentTools[s.recentTools.length - 1];
-  const hog = (snap.hogs || []).find((x) => x.sessionId === s.id);
-  return `
-  <div class="srow ${esc(s.status)}${s.id === selected ? ' sel' : ''}" data-id="${esc(s.id)}">
-    <span class="c-st"><i class="sdot ${esc(s.status)}"></i>${STATUS_WORD[s.status] || esc(s.status)}</span>
-    <span class="c-nm">${esc(s.name)}${s.control ? ' <em class="tag">ctl</em>' : ''}${hog ? ' <em class="tag hot">yoruyor</em>' : ''}</span>
-    <span class="c-pj" title="${esc(s.cwd)}">${esc(s.project)}</span>
-    <span class="c-md">${esc(s.model || '—')}</span>
-    <span class="c-ctx" title="Bağlam: şu an ${s.context.toLocaleString('tr-TR')} / ${fmtTok(ctxLimit(s))} token dolu"><em>${fmtTok(s.context)}</em><i><b style="width:${pct.toFixed(1)}%"></b></i>${Math.round(pct)}%</span>
-    <span class="c-num" title="Claude'un bu oturumda yazdığı token'lar">${fmtTok(s.tokens.output)}</span>
-    <span class="c-num">${fmtCost(s.cost)}</span>
-    <span class="c-tl">${lt ? `${esc(lt.name)} <small>${esc(lt.brief)}</small>` : '—'}</span>
-    <span class="c-num dim">${ago(s.statusSince)}</span>
-  </div>
-  ${s.id === selected ? detail(s, hog) : ''}`;
-}
-
-// share of the prompt served from the cache: high is good (cheaper, faster)
-function cacheHit(s) {
-  const t = s.tokens;
-  const prompt = t.input + t.cacheRead + t.cacheWrite5m + t.cacheWrite1h;
-  return prompt ? Math.round((t.cacheRead / prompt) * 100) + '%' : '—';
-}
-
-function detail(s, hog) {
-  const tools = s.recentTools
-    .slice(-8)
-    .reverse()
-    .map((t) => `<div><b>${esc(t.name)}</b> ${esc(t.brief)} <small>${ago(t.ts)}</small></div>`)
-    .join('');
-  const agents = s.subagents.filter((a) => a.active);
-  return `
-  <div class="sdetail" data-id="${esc(s.id)}">
-    <div class="sd-main">
-      ${hog ? `<div class="sd-hog">${esc(hog.name)} bilgisayarı yoruyor · %${hog.cpu} işlemci</div>` : ''}
-      ${s.status === 'waiting' && s.waitingFor ? `<div class="sd-wait">bekliyor: ${esc(s.waitingFor)}</div>` : ''}
-      <div class="sd-k">son istek</div>
-      <div class="sd-v">${esc(s.lastPrompt) || '—'}</div>
-      <div class="sd-k">son cevap</div>
-      <div class="sd-v dim">${esc(s.lastText) || '—'}</div>
-      ${agents.length ? `<div class="sd-k">çalışan alt ajanlar</div><div class="sd-v">${agents.map((a) => esc(a.desc || a.type)).join(', ')}</div>` : ''}
-    </div>
-    <div class="sd-side">
-      <div class="sd-k">son araçlar</div>
-      <div class="sd-tools">${tools || '—'}</div>
-      <div class="sd-k">token</div>
-      <div class="sd-kv">
-        <span>bağlam (şu an)</span><b>${fmtTok(s.context)} / ${fmtTok(ctxLimit(s))}</b>
-        <span>giriş</span><b>${fmtTok(s.tokens.input)}</b>
-        <span>çıkış</span><b>${fmtTok(s.tokens.output)}</b>
-        <span>önbellek yazma</span><b>${fmtTok(s.tokens.cacheWrite5m + s.tokens.cacheWrite1h)}</b>
-        <span>önbellek okuma</span><b>${fmtTok(s.tokens.cacheRead)}</b>
-        <span>önbellek isabeti</span><b>${cacheHit(s)}</b>
-        <span>toplam (önbellek dahil)</span><b>${fmtTok(s.tokens.total)}</b>
-        <span>araç çağrısı</span><b>${s.toolCount}</b>
-        <span>model</span><b class="model-cell">${modelPicker(s)}</b>
-        <span>pid</span><b>${esc(s.pid)}</b>
-      </div>
-      <div class="sd-path" title="${esc(s.cwd)}">${esc(s.cwd)}</div>
-      <div class="sd-actions">
-        <button class="btn sm" data-act="map">haritada</button>
-        <button class="btn sm" data-act="galaxy" title="Bu oturumun deposundaki branch'ler, haritada">galaksi</button>
-        ${s.control ? `<button class="btn sm" data-act="term">terminal</button>` : adoptButton(s)}
-        <button class="btn sm" data-act="open">klasör</button>
-        <button class="btn sm" data-act="resume" title="claude --resume komutunu kopyala">--resume</button>
-        <button class="btn sm" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}ad</button>
-        ${delButton(s)}
-      </div>
-    </div>
-  </div>`;
-}
-
-function renderGrid() {
-  const grid = $('grid');
-  if (pickerOpen(grid)) return;
-  const fn = FILTERS.find((f) => f[0] === filter)[2];
-  const list = snap.sessions.filter(fn);
-  const scroll = grid.scrollTop;
-  const head = `<div class="srow shead"><span>durum</span><span>oturum</span><span>proje</span><span>model</span><span>bağlam</span><span class="c-num">çıkış</span><span class="c-num">maliyet*</span><span>son araç</span><span class="c-num">süre</span></div>`;
-  grid.innerHTML = list.length
-    ? head + list.map(row).join('') + `<div class="sfoot">* API liste fiyatıyla tahmin. Satıra tıkla: ayrıntı.</div>`
-    : `<div class="grid-empty">${snap.sessions.length ? 'bu filtreye uyan oturum yok' : 'çalışan Claude Code oturumu yok'}</div>`;
-  grid.scrollTop = scroll;
-}
-
-$('grid').addEventListener('click', (e) => {
-  const el = e.target.closest('.srow[data-id], .sdetail');
-  if (!el) return;
-  const s = snap.sessions.find((x) => x.id === el.dataset.id);
-  const act = e.target.closest('button')?.dataset.act;
-  if (!s) return;
-  if (act === 'rename') return void openRename(s);
-  if (act === 'delete') return void askDelete(s);
-  if (act === 'open') return void api.openFolder(s.cwd);
-  if (act === 'adopt') return void adopt(s);
-  if (act === 'resume') {
-    api.copy(`cd ${shq(s.cwd)} && claude --resume ${s.id}`);
-    return toast('Devam komutu kopyalandı');
-  }
-  if (act === 'map') {
-    select(s.id);
-    return setTab('map');
-  }
-  if (act === 'galaxy') return void openGalaxy(s);
-  if (act === 'term') {
-    select(s.id);
-    return setTab('terminal');
-  }
-  if (el.classList.contains('srow')) select(selected === s.id ? null : s.id);
-});
-
 // The session's branch galaxy, on the map (orbit3d.js draws it).
 function openGalaxy(s) {
   select(s.id);
@@ -389,6 +250,47 @@ function openGalaxy(s) {
 }
 
 // ---------- map info card ----------
+let moreOpen = false; // the card's "Ayrıntılar" stays open across redraws and sessions
+document.addEventListener(
+  'toggle',
+  (e) => {
+    if (e.target.matches?.('.mc-more')) moreOpen = e.target.open;
+  },
+  true,
+);
+
+// share of the prompt served from the cache: high is good (cheaper, faster)
+function cacheHit(s) {
+  const t = s.tokens;
+  const prompt = t.input + t.cacheRead + t.cacheWrite5m + t.cacheWrite1h;
+  return prompt ? Math.round((t.cacheRead / prompt) * 100) + '%' : '—';
+}
+
+// What the old Oturumlar tab showed under a row: last answer, recent tools, sub-agents, the token breakdown.
+function cardDetail(s) {
+  const tools = s.recentTools
+    .slice(-6)
+    .reverse()
+    .map((t) => `<div><b>${esc(t.name)}</b><span>${esc(t.brief)}</span><small>${ago(t.ts)}</small></div>`)
+    .join('');
+  const agents = s.subagents.filter((a) => a.active);
+  const t = s.tokens;
+  return `
+    ${s.lastText ? `<div class="md-k">Son cevap</div><div class="md-text">${esc(s.lastText)}</div>` : ''}
+    ${agents.length ? `<div class="md-k">Çalışan alt ajanlar</div><div class="md-text">${agents.map((a) => esc(a.desc || a.type)).join(', ')}</div>` : ''}
+    ${tools ? `<div class="md-k">Son araçlar</div><div class="md-tools">${tools}</div>` : ''}
+    <div class="md-k">Token</div>
+    <div class="md-kv">
+      <span>Giriş</span><b>${fmtTok(t.input)}</b>
+      <span>Önbellek yazma</span><b>${fmtTok(t.cacheWrite5m + t.cacheWrite1h)}</b>
+      <span>Önbellek okuma</span><b>${fmtTok(t.cacheRead)}</b>
+      <span>Önbellek isabeti</span><b>${cacheHit(s)}</b>
+      <span>Toplam</span><b>${fmtTok(t.total)}</b>
+      <span>PID</span><b>${esc(s.pid) || '—'}</b>
+    </div>
+    <div class="md-path" title="${esc(s.cwd)}">${esc(s.cwd)}</div>`;
+}
+
 function renderMapCard() {
   const el = $('mapCard');
   const s = snap.sessions.find((x) => x.id === selected);
@@ -402,29 +304,50 @@ function renderMapCard() {
   const typed = box && el.dataset.id === s.id ? { v: box.value, focus: document.activeElement === box } : null;
   el.dataset.id = s.id;
   el.hidden = false;
+  const hog = (snap.hogs || []).find((x) => x.sessionId === s.id);
+  const pct = Math.min(100, (s.context / ctxLimit(s)) * 100);
+  const lt = s.recentTools[s.recentTools.length - 1];
+  const scroll = el.querySelector('.mc-more-body')?.scrollTop || 0;
   el.innerHTML = `
-    <div class="mc-top"><i class="sdot ${esc(s.status)}"></i><span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span><button class="btn sm ghost icon-only" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button>${statusPill(s)}</div>
-    <div class="mc-meta">${esc(s.project)} · ${ago(s.statusSince)}${s.waitingFor && s.status === 'waiting' ? ' · ' + esc(s.waitingFor) : ''}</div>
+    <div class="mc-head">
+      <i class="sdot ${esc(s.status)}"></i>
+      <div class="mc-title">
+        <div class="mc-name-row"><span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span><button class="btn sm ghost icon-only mc-rename" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button></div>
+        <div class="mc-meta" title="${esc(s.cwd)}">${esc(s.project)} · ${ago(s.statusSince)}</div>
+      </div>
+      <button class="btn sm ghost icon-only" data-act="close" title="Kapat">${icon('x')}</button>
+    </div>
+    <div class="mc-chips">${statusPill(s)}${modelPicker(s)}${s.control ? '' : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>`}${hog ? `<span class="pill hot" title="${esc(hog.name)} · %${hog.cpu} işlemci">${icon('flame')}Yoruyor</span>` : ''}</div>
+    ${s.status === 'waiting' && s.waitingFor ? `<div class="mc-wait">${icon('bell')}${esc(s.waitingFor)}</div>` : ''}
     ${s.lastPrompt ? `<div class="mc-prompt">› ${esc(s.lastPrompt)}</div>` : ''}
     <div class="mc-stats">
-      <div><span>Bağlam</span><b>${fmtTok(s.context)}</b></div>
-      <div><span>Çıkış</span><b>${fmtTok(s.tokens.output)}</b></div>
-      <div><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
+      <div class="mc-ctx" title="Bağlam: ${fmtTok(s.context)} / ${fmtTok(ctxLimit(s))} token dolu"><span>Bağlam</span><b>${fmtTok(s.context)}</b><i><em style="width:${pct.toFixed(1)}%"></em></i></div>
+      <div title="Claude'un bu oturumda yazdığı token'lar"><span>Çıkış</span><b>${fmtTok(s.tokens.output)}</b></div>
+      <div title="API liste fiyatıyla tahmin"><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
       <div><span>Araç</span><b>${s.toolCount}</b></div>
     </div>
-    <div class="mc-model"><span>Model</span>${modelPicker(s)}</div>
+    ${lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
     ${
       s.control
-        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}<form class="mc-send"><input maxlength="4000" placeholder="${s.dormant ? 'Uyandırıp komut ver…' : "Claude'a komut ver…"}" autocomplete="off" /><button class="btn primary sm" title="Gönder">${icon('send')}</button></form>`
+        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}<form class="mc-send"><input maxlength="4000" placeholder="${s.dormant ? 'Uyandırıp komut ver…' : "Claude'a komut ver…"}" autocomplete="off" /><button class="btn primary sm icon-only" title="Gönder (Enter)">${icon('send')}</button></form>`
         : ''
     }
-    <div class="mc-actions">
-      ${s.control ? `<button class="btn sm" data-act="term">${icon('terminal')}Terminal</button>` : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>${adoptButton(s)}`}
-      <button class="btn sm" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
-      <button class="btn sm" data-act="details">Ayrıntılar</button>
+    <div class="mc-main">
+      ${s.control ? `<button class="btn primary" data-act="term">${icon('terminal')}Terminal</button>` : adoptButton(s, true) || `<span></span>`}
+      <button class="btn" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
+    </div>
+    <details class="mc-more"${moreOpen ? ' open' : ''}>
+      <summary>${icon('chevron')}Ayrıntılar</summary>
+      <div class="mc-more-body">${cardDetail(s)}</div>
+    </details>
+    <div class="mc-foot">
+      <button class="btn sm ghost" data-act="open" title="${esc(s.cwd)}">${icon('folder')}Klasör</button>
+      <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
+      <span class="spacer"></span>
       ${delButton(s)}
-      <button class="btn sm ghost" data-act="close" title="Seçimi kaldır">${icon('x')}</button>
     </div>`;
+  const body = el.querySelector('.mc-more-body');
+  if (body) body.scrollTop = scroll;
   if (typed) {
     const nb = el.querySelector('.mc-send input');
     if (nb) {
@@ -466,7 +389,7 @@ let delArmed = null;
 let delTimer = null;
 function delButton(s) {
   const on = delArmed === s.id;
-  return `<button class="btn sm ${on ? 'danger' : ''}" data-act="delete" title="Oturumu kapatır ve sohbeti çöp kutusuna taşır">${icon('trash')}${on ? 'Emin misin? Tekrar bas' : 'sil'}</button>`;
+  return `<button class="btn sm ${on ? 'danger' : 'ghost mc-del'}" data-act="delete" title="Oturumu kapatır ve sohbeti çöp kutusuna taşır">${icon('trash')}${on ? 'Emin misin? Tekrar bas' : 'Sil'}</button>`;
 }
 async function askDelete(s) {
   if (delArmed !== s.id) {
@@ -474,10 +397,8 @@ async function askDelete(s) {
     clearTimeout(delTimer);
     delTimer = setTimeout(() => {
       delArmed = null;
-      renderGrid();
       renderMapCard();
     }, 3500);
-    renderGrid();
     renderMapCard();
     return;
   }
@@ -494,10 +415,10 @@ async function askDelete(s) {
 }
 
 // A session opened in VS Code or another terminal: end it there and continue the same conversation here.
-function adoptButton(s) {
+function adoptButton(s, big) {
   if (s.control || !s.pid) return '';
   const from = s.entrypoint === 'claude-vscode' ? "VS Code'daki bu sohbeti" : 'Bu sohbeti';
-  return `<button class="btn sm" data-act="adopt" title="${from} kapatıp Agentinan'da devam ettir">${icon('terminal')}Agentinan'a al</button>`;
+  return `<button class="btn ${big ? 'primary' : 'sm'}" data-act="adopt" title="${from} kapatıp Agentinan'da devam ettir">${icon('terminal')}Agentinan'a al</button>`;
 }
 async function adopt(s) {
   const r = await api.adoptSession(s.id); // the main process asks first
@@ -604,7 +525,11 @@ $('mapCard').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   const s = snap.sessions.find((x) => x.id === selected);
   if (act === 'term') setTab('terminal');
-  if (act === 'details') setTab('sessions');
+  if (act === 'open' && s) api.openFolder(s.cwd);
+  if (act === 'resume' && s) {
+    api.copy(`cd ${shq(s.cwd)} && claude --resume ${s.id}`);
+    toast('Devam komutu kopyalandı');
+  }
   if (act === 'galaxy' && s) openGalaxy(s);
   if (act === 'close') select(null);
   if (act === 'rename' && s) openRename(s);
@@ -623,12 +548,10 @@ $('mapCard').addEventListener('submit', (e) => {
 });
 
 // ---------- selection ----------
-function select(id, reveal) {
+function select(id) {
   selected = id;
-  renderGrid();
   renderMapCard();
   window.dispatchEvent(new CustomEvent('dash:select', { detail: id }));
-  if (id && reveal) $('grid').querySelector(`.srow[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // ---------- settings ----------
@@ -867,8 +790,6 @@ api.onSnapshot((s) => {
   renderSub();
   renderBadges();
   renderWaitQueue();
-  renderFilters();
-  renderGrid();
   renderMapCard();
   $('claudeDir').textContent = s.claudeDir || '—';
   window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: s }));
@@ -888,4 +809,5 @@ let startTab = 'map';
 try {
   startTab = localStorage.getItem('tab') || 'map';
 } catch {}
+if (!TITLES[startTab]) startTab = 'map'; // e.g. the Oturumlar tab, which is gone
 setTab(startTab);
