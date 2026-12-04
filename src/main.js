@@ -15,6 +15,7 @@ const { isDirectory } = require('./safepath');
 const { sanitize } = require('./settings-schema');
 const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
+const { CommandQueue } = require('./cmdqueue');
 
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto'); // native Wayland when available (Fedora's default session)
 // One data folder (~/.config/agentinan) for both `npm start` and the packaged app, whose name is "Agentinan":
@@ -334,6 +335,7 @@ const gitApi = new Git();
 const monitor = new Monitor();
 let hogs = [];
 let limits = null; // created once the app knows its data folder
+let cmdQueue = null; // "Bitince gönder" commands (src/cmdqueue.js), created with the data folder too
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
 
 // XP: recomputed at most every few seconds (only appended transcript lines are read); the page gets it when it changed.
@@ -363,6 +365,13 @@ function pollXp(force) {
   return x;
 }
 
+// the page sees a queue change at once, without waiting for the next snapshot
+function resendQueue() {
+  if (!lastSnap || !cmdQueue || !win || win.isDestroyed()) return;
+  lastSnap.queue = cmdQueue.toJSON();
+  win.webContents.send('snapshot', lastSnap);
+}
+
 function poll() {
   let snap;
   try {
@@ -386,6 +395,16 @@ function poll() {
     }
   }
   prev = now;
+
+  // "Bitince gönder": a session that has just finished gets the next command waiting for it
+  if (cmdQueue) {
+    for (const c of cmdQueue.due(snap.sessions)) {
+      terminals.sendLine(c.control, c.text);
+      const s = snap.sessions.find((x) => x.id === c.id);
+      if (settings.notifyDone) notify(`${s ? s.name : 'Oturum'}: sıradaki komut gönderildi`, c.text, c.id);
+    }
+    snap.queue = cmdQueue.toJSON();
+  }
 
   // Processes straining the computer, each tied to the session that started it when there is one.
   try {
@@ -441,6 +460,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     loadSettings();
     limits = new Limits(app.getPath('userData'));
+    cmdQueue = new CommandQueue(path.join(app.getPath('userData'), 'queue.json'));
     // every handler registered below (and later) only answers the app's own page
     guardIpc(ipcMain, path.join(__dirname, '..', 'renderer', 'index.html'), (ch, url) => console.error(`ipc '${ch}' refused from ${url}`));
     ipcMain.handle('settings:get', () => settings);
@@ -478,6 +498,29 @@ if (!app.requestSingleInstanceLock()) {
         return { error: e.message || String(e) };
       }
     };
+    // Queue a command for when the session finishes; one that is already idle gets it right away.
+    ipcMain.handle(
+      'queue:add',
+      wrap((id, text) => {
+        const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
+        if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
+        if (s.status === 'idle' && !s.dormant && !cmdQueue.list(id).length) {
+          terminals.sendLine(s.control, String(text));
+          return { sent: true };
+        }
+        if (!cmdQueue.add(id, text)) throw new Error('Sıra dolu ya da komut boş');
+        resendQueue();
+        return { queued: cmdQueue.list(id).length };
+      }),
+    );
+    ipcMain.handle(
+      'queue:remove',
+      wrap((id, index) => {
+        cmdQueue.remove(String(id), index);
+        resendQueue();
+        return true;
+      }),
+    );
     ipcMain.handle('session:stop', (_e, key) => {
       key = String(key);
       if (key.startsWith('bg:')) forgetBg(key.slice(3)); // closed on purpose: don't keep it as sleeping

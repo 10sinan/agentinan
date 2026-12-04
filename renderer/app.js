@@ -250,6 +250,29 @@ function openGalaxy(s) {
 }
 
 // ---------- map info card ----------
+// The command box. While Claude is working, Enter puts the command in the queue ("Bitince gönder"): it goes out by
+// itself when this turn is over. The arrow button still sends it right away.
+const working = (s) => s.status === 'busy' || s.status === 'waiting';
+function sendForm(s) {
+  const later = working(s) && !s.dormant;
+  const ph = s.dormant ? 'Uyandırıp komut ver…' : later ? 'Sıradaki komut…' : "Claude'a komut ver…";
+  return `<form class="mc-send${later ? ' later' : ''}"><input maxlength="4000" placeholder="${ph}" autocomplete="off" />${
+    later ? `<button class="btn primary sm" data-mode="queue" title="Claude bu işi bitirince gönder (Enter)">${icon('history')}Bitince</button><button class="btn sm icon-only" type="button" data-mode="now" title="Hemen gönder">${icon('send')}</button>` : `<button class="btn primary sm icon-only" title="Gönder (Enter)">${icon('send')}</button>`
+  }</form>`;
+}
+// what waits for this session, in the order it will be sent
+function queueList(s) {
+  const q = (snap.queue && snap.queue[s.id]) || [];
+  if (!q.length) return '';
+  return `<div class="mc-queue" title="Claude her işini bitirdiğinde sıradaki gönderilir"><span>${icon('history')}Sırada ${q.length}</span><ol>${q
+    .map((t, i) => `<li><em>${i + 1}</em><span title="${esc(t)}">${esc(t)}</span><button class="btn sm ghost icon-only" data-unqueue="${i}" title="Sıradan çıkar">${icon('x')}</button></li>`)
+    .join('')}</ol></div>`;
+}
+async function queueCommand(s, text) {
+  const r = await api.queueAdd(s.id, text);
+  if (r && r.error) return void toast('Sıraya eklenemedi: ' + r.error);
+  toast(r.data.sent ? 'Komut gönderildi' : `Sıraya eklendi · Claude bitirince gönderilecek (${r.data.queued}. sırada)`);
+}
 let moreOpen = false; // the card's "Ayrıntılar" stays open across redraws and sessions
 document.addEventListener(
   'toggle',
@@ -329,7 +352,7 @@ function renderMapCard() {
     ${lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
     ${
       s.control
-        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}<form class="mc-send"><input maxlength="4000" placeholder="${s.dormant ? 'Uyandırıp komut ver…' : "Claude'a komut ver…"}" autocomplete="off" /><button class="btn primary sm icon-only" title="Gönder (Enter)">${icon('send')}</button></form>`
+        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}${sendForm(s)}${queueList(s)}`
         : ''
     }
     <div class="mc-main">
@@ -542,9 +565,27 @@ $('mapCard').addEventListener('submit', (e) => {
   const s = snap.sessions.find((x) => x.id === selected);
   const input = e.target.querySelector('input');
   if (!s || !s.control || !input || !input.value.trim()) return;
-  api.sendLine(s.control, input.value);
+  const now = e.submitter?.dataset.mode === 'now';
+  if (e.target.classList.contains('later') && !now) queueCommand(s, input.value);
+  else {
+    api.sendLine(s.control, input.value);
+    toast('Komut gönderildi');
+  }
   input.value = '';
-  toast('Komut gönderildi');
+});
+$('mapCard').addEventListener('click', (e) => {
+  const now = e.target.closest('[data-mode="now"]');
+  const un = e.target.closest('[data-unqueue]');
+  const s = snap.sessions.find((x) => x.id === selected);
+  if (!s) return;
+  if (now) {
+    const input = now.form.querySelector('input');
+    if (!input.value.trim()) return;
+    api.sendLine(s.control, input.value);
+    input.value = '';
+    toast('Komut hemen gönderildi');
+  }
+  if (un) api.queueRemove(s.id, Number(un.dataset.unqueue));
 });
 
 // ---------- selection ----------
