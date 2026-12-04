@@ -654,6 +654,7 @@ function applySettings() {
   $('nLimits').checked = settings.notifyLimits !== false;
   for (const seg of document.querySelectorAll('.seg[data-setting]'))
     for (const b of seg.querySelectorAll('button')) b.classList.toggle('active', Number(b.dataset.v) === settings[seg.dataset.setting]);
+  renderSteppers();
   const ign = settings.hogIgnore || [];
   $('hogIgnoreList').innerHTML = ign.length
     ? ign.map((n) => `<button class="ign-chip" data-n="${esc(n)}" title="Tekrar uyar">${esc(n)} ${icon('x')}</button>`).join('')
@@ -662,6 +663,7 @@ function applySettings() {
 }
 async function saveSettings(patch) {
   settings = await api.setSettings(patch);
+  if (termPending !== null) settings = { ...settings, termFont: termPending }; // a terminal font not saved yet stays
   applySettings();
 }
 $('nWaiting').onchange = () => saveSettings({ notifyWaiting: $('nWaiting').checked });
@@ -681,6 +683,61 @@ window.addEventListener('dash:settings-reload', async () => {
   applySettings();
 });
 api.onSettingsChanged(() => window.dispatchEvent(new Event('dash:settings-reload'))); // changed from the tray menu
+// ---------- text size (fontsize.js) ----------
+const FS = window.fontSize;
+const uiScale = () => settings.uiScale || FS.UI_DEFAULT;
+const termFont = () => settings.termFont || FS.TERM_DEFAULT;
+function renderSteppers() {
+  const vals = {
+    uiScale: [uiScale(), '%' + uiScale(), uiScale() <= FS.UI_SCALES[0], uiScale() >= FS.UI_SCALES.at(-1)],
+    termFont: [termFont(), termFont() + ' px', termFont() <= FS.TERM_MIN, termFont() >= FS.TERM_MAX],
+  };
+  for (const st of document.querySelectorAll('.stepper[data-step]')) {
+    const [, label, atMin, atMax] = vals[st.dataset.step];
+    st.querySelector('output').textContent = label;
+    st.querySelector('[data-d="-1"]').disabled = atMin;
+    st.querySelector('[data-d="1"]').disabled = atMax;
+  }
+}
+// dir: +1 bigger, -1 smaller, 0 back to the default
+function zoomUi(dir) {
+  const v = dir === 0 ? FS.UI_DEFAULT : FS.stepUi(uiScale(), dir);
+  if (v !== uiScale() || dir === 0) saveSettings({ uiScale: v });
+  toast('Yazı boyutu %' + v);
+}
+// The terminal font changes on screen at once (a wheel gives many steps quickly); the save waits for a pause.
+let termSave = null;
+let termPending = null; // the terminal font on screen that isn't saved yet
+function zoomTerm(dir) {
+  const v = dir === 0 ? FS.TERM_DEFAULT : FS.stepTerm(termFont(), dir);
+  if (v === termFont()) return;
+  termPending = v;
+  settings = { ...settings, termFont: v };
+  applySettings();
+  clearTimeout(termSave);
+  termSave = setTimeout(() => {
+    termPending = null;
+    saveSettings({ termFont: v });
+  }, 400);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.stepper[data-step] button');
+  if (!b) return;
+  const d = Number(b.dataset.d);
+  b.closest('.stepper').dataset.step === 'uiScale' ? zoomUi(d) : zoomTerm(d);
+});
+// Ctrl + wheel over a terminal: its font (every terminal's), not a scroll
+document.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.ctrlKey || !e.deltaY || !e.target.closest('.term, #dockTerms')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    zoomTerm(e.deltaY < 0 ? 1 : -1);
+  },
+  { capture: true, passive: false },
+);
+
 $('restoreOwn').onchange = () => saveSettings({ restoreOwn: $('restoreOwn').checked });
 $('restoreShells').onchange = () => saveSettings({ restoreShells: $('restoreShells').checked });
 $('xpOn').onchange = () => saveSettings({ xp: $('xpOn').checked });
@@ -730,7 +787,13 @@ document.addEventListener(
     const c = comboOf(e);
     if (!c) return;
     const n = Object.keys(KEY_ACTIONS).find((x) => keyOf(x) === c);
-    if (!n) return;
+    if (!n) {
+      const z = FS.zoomKey(e); // Ctrl + / Ctrl - / Ctrl 0: the whole window's text size
+      if (z === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      return zoomUi(z);
+    }
     e.preventDefault();
     e.stopPropagation(); // a terminal would otherwise take the key
     KEY_ACTIONS[n]();

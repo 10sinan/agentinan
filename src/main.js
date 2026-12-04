@@ -42,6 +42,8 @@ const DEFAULTS = {
   xp: true, // the XP tab: weekly seasons, levels and badges worked out from the transcripts
   notifyXp: true, // a notification on a level-up or a new badge
   keys: { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' }, // keyboard shortcuts, changeable in Settings
+  uiScale: 100, // the whole window's text size, %
+  termFont: 13, // the terminals' font, px
 };
 
 let win = null;
@@ -61,6 +63,11 @@ function saveSettings() {
   } catch {}
 }
 
+// The whole window's text size (Settings, or Ctrl + / Ctrl -): Chromium's page zoom, so everything scales together.
+function applyZoom() {
+  if (win && !win.isDestroyed()) win.webContents.setZoomFactor((settings.uiScale || 100) / 100);
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400,
@@ -74,6 +81,7 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   // The page never navigates and never opens windows: whatever tries to is refused.
+  win.webContents.on('did-finish-load', applyZoom);
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('will-redirect', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -439,6 +447,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('settings:set', (_e, patch) => {
       settings = { ...settings, ...sanitize(patch) }; // unknown keys and bad values are dropped (settings-schema.js)
       saveSettings();
+      applyZoom();
       updateTray(lastSnap, true);
       return settings;
     });

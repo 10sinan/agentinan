@@ -27,7 +27,7 @@
     termHost.appendChild(el);
     const term = new Terminal({
       fontFamily: "'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace",
-      fontSize: 13,
+      fontSize: D.settings().termFont || window.fontSize.TERM_DEFAULT,
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 5000,
@@ -58,6 +58,18 @@
   window.addEventListener('dash:theme', () => {
     const theme = window.themes.xterm();
     for (const t of terms.values()) t.term.options.theme = theme;
+  });
+
+  // Settings → Terminal yazı boyutu, or Ctrl + wheel over a terminal
+  window.addEventListener('dash:settings', (e) => {
+    const size = e.detail.termFont || window.fontSize.TERM_DEFAULT;
+    let changed = false;
+    for (const t of terms.values())
+      if (t.term.options.fontSize !== size) {
+        t.term.options.fontSize = size;
+        changed = true;
+      }
+    if (changed) requestAnimationFrame(fitNow);
   });
 
   api.onTermData(({ key, data }) => {
