@@ -360,6 +360,9 @@ function pollXp(force) {
     if (prev.season.start === x.season.start && x.season.level > prev.season.level) notify(`Seviye ${x.season.level}! ${x.season.rank}`, `Bu sezon ${x.season.xp.toLocaleString('tr-TR')} XP`, null);
     const had = new Set(prev.badges.filter((b) => b.earnedAt).map((b) => b.id));
     for (const b of x.badges) if (b.earnedAt && !had.has(b.id)) notify(`Yeni rozet: ${b.name}`, b.desc, null);
+    const doneBefore = new Set((prev.quests || []).filter((q) => q.doneAt).map((q) => q.id));
+    if (prev.questsEnd === x.questsEnd)
+      for (const q of x.quests || []) if (q.doneAt && !doneBefore.has(q.id)) notify(`Günlük görev tamam: ${q.text}`, `+${q.xp} XP`, null);
   }
   if (win && !win.isDestroyed()) win.webContents.send('xp', x);
   return x;

@@ -28,6 +28,7 @@
     file: { label: 'Dosya yazıldı', icon: 'file', cls: 't-file', home: 'terminal' },
     reply: { label: 'Hızlı cevap', icon: 'bell', cls: 't-reply', home: 'terminal' },
     streak: { label: 'Seri bonusu', icon: 'flame', cls: 't-streak', home: 'xp' },
+    quest: { label: 'Günlük görev', icon: 'target', cls: 't-quest', home: 'xp' },
   };
   const TIERS = ['', 'Bronz', 'Gümüş', 'Altın', 'Efsane'];
   const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -73,7 +74,7 @@
     const cs = getComputedStyle(document.documentElement);
     const v = (n, d) => cs.getPropertyValue(n).trim() || d;
     C = { accent: v('--accent', '#8b95ff'), accent2: v('--accent-2', '#b4a2ff'), busy: v('--busy', '#f6b860'), idle: v('--idle', '#6cc8e6'), waiting: v('--waiting', '#ff6f86'), green: v('--green', '#6fdc9a'), text: v('--text', '#eef1f8') };
-    C.type = { task: C.idle, commit: C.green, push: C.accent, file: C.accent2, reply: C.waiting, streak: C.busy };
+    C.type = { task: C.idle, commit: C.green, push: C.accent, file: C.accent2, reply: C.waiting, streak: C.busy, quest: '#f5c542' };
   }
   readColors();
   // a project's colour: the same hue its planets have on the map
@@ -465,6 +466,11 @@
         </div>
       </div>
 
+      <div class="sz-card sz-quests-card sz-rise" style="--d:1">
+        <h3>${icon('target')}Bugünün görevleri <small id="szQuestsLeft"></small></h3>
+        <div class="sz-quests" id="szQuests"></div>
+      </div>
+
       <div class="sz-row">
         <div class="sz-card sz-rise" style="--d:1">
           <h3>${icon('orbit')}Bu haftanın yörüngesi</h3>
@@ -604,6 +610,26 @@
     $('szWeek').innerHTML = `<defs>${defs}</defs><path class="sz-path" d="${path}" pathLength="1"/>${planets}`;
   }
 
+  // today's three quests; one just finished flashes
+  function renderQuests(x, prev) {
+    const qs = x.quests || [];
+    const before = new Set(prev && prev.questsEnd === x.questsEnd ? (prev.quests || []).filter((q) => q.doneAt).map((q) => q.id) : qs.filter((q) => q.doneAt).map((q) => q.id));
+    const left = Math.max(0, (x.questsEnd || 0) - Date.now());
+    const done = qs.filter((q) => q.doneAt).length;
+    $('szQuestsLeft').textContent = `${done} / ${qs.length} · yenilerine ${Math.floor(left / 3600000)} sa ${Math.floor((left % 3600000) / 60000)} dk`;
+    $('szQuests').innerHTML = qs
+      .map((q, i) => {
+        const k = q.have / q.goal;
+        return `<div class="sz-quest${q.doneAt ? ' done' : ''}${q.doneAt && !before.has(q.id) ? ' just' : ''}" style="--i:${i}">
+          <i class="sz-orb">${icon(q.doneAt ? 'check' : q.icon)}</i>
+          <div><b>${esc(q.text)}</b><div class="sz-qbar"><u style="width:${(k * 100).toFixed(1)}%"></u></div></div>
+          <span>${fmt(q.have)} / ${fmt(q.goal)}</span>
+          <em>+${q.xp}</em>
+        </div>`;
+      })
+      .join('');
+  }
+
   function renderSources(x) {
     const src = [
       ['task', x.counts.tasks, x.xpTable.task],
@@ -612,16 +638,18 @@
       ['file', x.counts.files, x.xpTable.file],
       ['reply', x.counts.replies, x.xpTable.reply],
       ['streak', null, null],
+      ['quest', null, null],
     ];
     const total = Math.max(1, x.season.xp);
     $('szSources').innerHTML = src
       .map(([k, n, per]) => {
-        const xp = x.sources[k];
+        const xp = x.sources[k] || 0;
         const t = TYPES[k];
-        return `<div class="sz-src ${t.cls}" title="${esc(t.label)}${per ? ` · her biri +${per} XP` : " · seri günlerinde günün XP'sine eklenir"}">
+        const tip = per ? ` · her biri +${per} XP` : k === 'quest' ? ' · her gün üç küçük hedef' : " · seri günlerinde günün XP'sine eklenir";
+        return `<div class="sz-src ${t.cls}" title="${esc(t.label)}${tip}">
           <i class="sz-orb">${icon(t.icon)}</i>
           <b>${esc(t.label)}</b>
-          <span>${n === null ? `×${x.streak.mult.toFixed(1)}` : `${fmt(n)} × ${per}`}</span>
+          <span>${k === 'quest' ? `${(x.quests || []).filter((q) => q.doneAt).length} bugün` : n === null ? `×${x.streak.mult.toFixed(1)}` : `${fmt(n)} × ${per}`}</span>
           <em>+${fmt(xp)}</em>
           <u style="width:${((xp / total) * 100).toFixed(1)}%"></u>
         </div>`;
@@ -641,7 +669,7 @@
             const onMap = e.project && live.has(e.project);
             return `<div class="sz-ev ${t.cls}${prev && !old.has(evKey(e)) ? ' fresh' : ''}${onMap ? ' link' : ''}" data-k="${esc(evKey(e))}" data-project="${esc(e.project || '')}"${onMap ? ' title="Bu projenin gezegenini haritada göster"' : ''}>
               <i class="sz-orb">${icon(t.icon)}</i>
-              <div><b>${esc(t.label)}</b><span>${e.project ? `<i class="pdot" style="--p:${esc(projectColor(e.project))}"></i>${esc(e.project)}` : '—'}${e.file ? ` · ${esc(e.file)}` : ''}</span></div>
+              <div><b>${esc(t.label)}</b><span>${e.quest ? esc(e.quest) : e.project ? `<i class="pdot" style="--p:${esc(projectColor(e.project))}"></i>${esc(e.project)}` : '—'}${e.file ? ` · ${esc(e.file)}` : ''}</span></div>
               <time>${when(e.ts)}</time>
               <em>+${e.xp}</em>
             </div>`;
@@ -750,6 +778,7 @@
     $('szMult').textContent = `×${st.mult.toFixed(1)} XP`;
     $('szStreakNote').textContent = !st.days ? 'Bir görev bitir, seri başlasın' : st.today ? `En iyi seri: ${st.best} gün` : 'Bugün bir görev bitir, seri sönmesin!';
 
+    renderQuests(x, prev);
     renderWeek(x);
     renderSources(x);
     renderLog(x, prev);
@@ -1229,7 +1258,10 @@
     }
   });
   setInterval(() => {
-    if (data && built) $('szSeason').textContent = seasonText(data.season);
+    if (data && built) {
+      $('szSeason').textContent = seasonText(data.season);
+      renderQuests(data, data);
+    }
   }, 60_000);
 
   api.onXp(handle);

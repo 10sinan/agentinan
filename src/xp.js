@@ -203,6 +203,40 @@ const BADGES = [
   { id: 'week-20', name: 'Galaktik', desc: 'Bir sezonda seviye 20', icon: 'orbit', tier: 4, stat: 'bestWeekLevel', goal: 20 },
 ];
 
+// ---- daily quests ----
+// Three small goals a day, picked from this list by the date (the same three all day, on every computer). A quest
+// done gives its XP once, on top of the day's XP (the streak doesn't multiply it). Goals start at 2, so a single
+// event never finishes one by itself.
+const QUESTS = [
+  { id: 'tasks-5', text: '5 görev bitir', stat: 'tasks', goal: 5, xp: 30, icon: 'check' },
+  { id: 'tasks-12', text: '12 görev bitir', stat: 'tasks', goal: 12, xp: 60, icon: 'check' },
+  { id: 'commits-2', text: '2 commit at', stat: 'commits', goal: 2, xp: 40, icon: 'branch' },
+  { id: 'commits-4', text: '4 commit at', stat: 'commits', goal: 4, xp: 70, icon: 'branch' },
+  { id: 'pushes-2', text: '2 push ya da PR', stat: 'pushes', goal: 2, xp: 50, icon: 'up' },
+  { id: 'files-10', text: '10 farklı dosya yaz', stat: 'files', goal: 10, xp: 30, icon: 'file' },
+  { id: 'replies-3', text: '3 soruya bir dakikada cevap ver', stat: 'replies', goal: 3, xp: 35, icon: 'bell' },
+  { id: 'projects-2', text: '2 farklı projede görev bitir', stat: 'projects', goal: 2, xp: 40, icon: 'grid' },
+];
+const hashStr = (str) => {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+};
+// the day's three quests, each on a different counter
+function questsFor(key) {
+  let h = hashStr('quest:' + key);
+  const pool = QUESTS.slice();
+  const out = [];
+  while (out.length < 3 && pool.length) {
+    const q = pool.splice(h % pool.length, 1)[0];
+    h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0;
+    if (out.some((o) => o.stat === q.stat)) continue;
+    out.push(q);
+  }
+  return out;
+}
+const questStat = (d, stat) => (stat === 'projects' ? d.projects.size : d[stat]);
+
 const projectOf = (cwd) => {
   if (!cwd) return '';
   const m = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]/.exec(cwd);
@@ -220,7 +254,7 @@ function score(allEvents, now = Date.now()) {
   const dayOf = (ts) => {
     const k = dayKey(ts);
     let d = days.get(k);
-    if (!d) days.set(k, (d = { key: k, start: dayStart(ts), base: 0, tasks: 0, commits: 0, pushes: 0, files: 0, replies: 0, seen: new Set(), projects: new Set(), events: [] }));
+    if (!d) days.set(k, (d = { key: k, start: dayStart(ts), base: 0, questXp: 0, tasks: 0, commits: 0, pushes: 0, files: 0, replies: 0, seen: new Set(), projects: new Set(), events: [], quests: questsFor(k).map((q) => ({ ...q, doneAt: null })) }));
     return d;
   };
   const stats = { tasks: 0, commits: 0, pushes: 0, replies: 0, nightTasks: 0, earlyTasks: 0, bestStreak: 0, bestDayTasks: 0, bestDayFiles: 0, bestDayProjects: 0, bestWeekLevel: 0 };
@@ -263,6 +297,12 @@ function score(allEvents, now = Date.now()) {
     } else continue;
     d.base += xp;
     d.events.push({ type: e.type, ts: e.ts, xp, project: projectOf(e.cwd), file: e.path ? path.basename(e.path) : undefined });
+    for (const q of d.quests) {
+      if (q.doneAt || questStat(d, q.stat) < q.goal) continue;
+      q.doneAt = e.ts;
+      d.questXp += q.xp;
+      d.events.push({ type: 'quest', ts: e.ts, xp: q.xp, quest: q.text });
+    }
     check(e.ts);
   }
 
@@ -278,7 +318,7 @@ function score(allEvents, now = Date.now()) {
     d.streak = active ? run : 0;
     d.mult = 1 + STREAK_STEP * Math.min(Math.max(0, d.streak - 1), STREAK_MAX);
     d.bonus = Math.round(d.base * (d.mult - 1));
-    d.xp = d.base + d.bonus;
+    d.xp = d.base + d.bonus + d.questXp;
     if (d.streak > stats.bestStreak) {
       stats.bestStreak = d.streak;
       check(d.events.length ? d.events[d.events.length - 1].ts : d.start);
@@ -308,6 +348,7 @@ function score(allEvents, now = Date.now()) {
       start,
       xp: d ? d.xp : 0,
       bonus: d ? d.bonus : 0,
+      questXp: d ? d.questXp : 0,
       tasks: d ? d.tasks : 0,
       commits: d ? d.commits : 0,
       pushes: d ? d.pushes : 0,
@@ -326,6 +367,7 @@ function score(allEvents, now = Date.now()) {
     file: sum('files') * XP.file,
     reply: sum('replies') * XP.reply,
     streak: sum('bonus'),
+    quest: sum('questXp'),
   };
   const counts = { tasks: sum('tasks'), commits: sum('commits'), pushes: sum('pushes'), files: sum('files'), replies: sum('replies') };
 
@@ -372,6 +414,20 @@ function score(allEvents, now = Date.now()) {
     })),
     xpTable: { ...XP, fileCap: FILE_CAP },
     ranks: RANKS.map(([level, name]) => ({ level, name })), // the ladder on the Sezon tab, lowest first
+    // today's quests with their progress
+    quests: (() => {
+      const d = days.get(dayKey(now));
+      return (d ? d.quests : questsFor(dayKey(now)).map((q) => ({ ...q, doneAt: null }))).map((q) => ({
+        id: q.id,
+        text: q.text,
+        icon: q.icon,
+        goal: q.goal,
+        xp: q.xp,
+        have: d ? Math.min(questStat(d, q.stat), q.goal) : 0,
+        doneAt: q.doneAt,
+      }));
+    })(),
+    questsEnd: addDays(dayStart(now), 1),
   };
 }
 
@@ -427,4 +483,4 @@ class XpTracker {
   }
 }
 
-module.exports = { XpFile, XpTracker, score, levelOf, need, shellKinds, weekStart, BADGES, XP, FILE_CAP };
+module.exports = { XpFile, XpTracker, score, levelOf, need, shellKinds, weekStart, BADGES, XP, FILE_CAP, QUESTS, questsFor };

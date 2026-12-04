@@ -2868,6 +2868,9 @@ body.no-xp .tab[data-tab='xp'] {
 .t-streak {
   --c: var(--busy);
 }
+.t-quest {
+  --c: #f5c542;
+}
 
 /* entrance: every block rises in turn when the tab opens */
 .sz-intro .sz-rise {
@@ -3271,6 +3274,80 @@ body.no-xp .tab[data-tab='xp'] {
   inset: 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 70%);
   pointer-events: none;
+}
+
+/* today's quests */
+.sz-quests {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.sz-quest {
+  --c: #f5c542;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+.sz-quest b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.sz-qbar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.sz-qbar u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, transparent), var(--c));
+  box-shadow: 0 0 8px var(--c);
+  transition: width 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.sz-quest > span {
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sz-quest em {
+  font: 700 13px var(--font);
+  font-style: normal;
+  color: var(--c);
+}
+.sz-quest.done {
+  border-color: color-mix(in srgb, var(--c) 45%, transparent);
+  background: radial-gradient(100% 120% at 0% 50%, color-mix(in srgb, var(--c) 14%, transparent), color-mix(in srgb, var(--bg) 40%, transparent));
+}
+.sz-quest.done b {
+  color: var(--text-2);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--c) 70%, transparent);
+}
+.sz-quest.just {
+  animation: szQuestDone 1.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes szQuestDone {
+  0% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 2px var(--c), 0 0 40px -4px var(--c);
+  }
+}
+.sz-intro .sz-quest {
+  animation: szRise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: calc(200ms + var(--i) * 90ms);
+}
+@media (max-width: 1100px) {
+  .sz-quests {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* the log */
