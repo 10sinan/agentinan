@@ -1643,6 +1643,29 @@ function syncLoop() {
   }
 }
 window.addEventListener('dash:tab', syncLoop);
+
+// For the Sezon tab's XP comets: where a session's planet and the sun are on screen (page coordinates), and a flare
+// of the sun when XP lands in it. null while the map isn't showing or the body is behind the camera.
+function toPage(v) {
+  if (D.tab() !== 'map' || document.hidden) return null;
+  proj.copy(v).project(camera);
+  if (proj.z > 1) return null;
+  const r = host.getBoundingClientRect();
+  return { x: r.left + ((proj.x + 1) / 2) * r.width, y: r.top + ((1 - proj.y) / 2) * r.height };
+}
+window.orbitScreen = {
+  planet(id) {
+    const p = planets.get(id);
+    if (!p || galaxy) return null; // the branch galaxy hides the planets
+    const at = toPage(p.group.position);
+    return at && { ...at, color: `hsl(${projectHue(p.s && p.s.cwd)} 70% 62%)` };
+  },
+  sun: () => toPage(new THREE.Vector3(0, 0, 0)),
+  flare() {
+    sunFlash = Math.max(sunFlash, 0.7);
+  },
+  projectColor: (cwd) => `hsl(${projectHue(cwd)} 70% 62%)`,
+};
 document.addEventListener('visibilitychange', syncLoop);
 
 function animate(now = 0) {

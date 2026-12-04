@@ -371,6 +371,7 @@ function score(allEvents, now = Date.now()) {
       earnedAt: earned.get(b.id) || null,
     })),
     xpTable: { ...XP, fileCap: FILE_CAP },
+    ranks: RANKS.map(([level, name]) => ({ level, name })), // the ladder on the Sezon tab, lowest first
   };
 }
 

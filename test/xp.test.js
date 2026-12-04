@@ -146,3 +146,12 @@ test('the tracker reads only what was appended and says when the picture changed
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the rank ladder for the Sezon tab: lowest first, and the season rank is one of its names', () => {
+  const x = score([], at(2026, 12, 3, 20));
+  assert.ok(Array.isArray(x.ranks) && x.ranks.length >= 2);
+  for (let i = 1; i < x.ranks.length; i++) assert.ok(x.ranks[i].level > x.ranks[i - 1].level);
+  assert.strictEqual(x.ranks[0].level, 1);
+  assert.ok(x.ranks.some((r) => r.name === x.season.rank));
+  for (const xp of [0, 500, 5000, 50000]) assert.ok(x.ranks.some((r) => r.name === levelOf(xp).rank));
+});
