@@ -31,6 +31,8 @@ const PAGE = {
   hogSecs: int(1, 3600),
   hogMem: int(1, 100), // % of RAM
   hogIgnore: list(200, str(200)),
+  uiScale: (v) => [80, 90, 100, 110, 125, 150].includes(v), // the whole window's zoom, % (renderer/fontsize.js)
+  termFont: (v) => Number.isInteger(v) && v >= 9 && v <= 24, // terminal font, px
   keys,
 };
 // Only the main process sets these (the Source Control "add repository" dialog).

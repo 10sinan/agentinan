@@ -32,6 +32,18 @@
   }
   new ResizeObserver(() => requestAnimationFrame(fitNow)).observe(host);
 
+  // Settings → Terminal yazı boyutu, or Ctrl + wheel over a terminal
+  window.addEventListener('dash:settings', (e) => {
+    const size = e.detail.termFont || window.fontSize.TERM_DEFAULT;
+    let changed = false;
+    for (const s of shells.values())
+      if (s.term.options.fontSize !== size) {
+        s.term.options.fontSize = size;
+        changed = true;
+      }
+    if (changed) requestAnimationFrame(fitNow);
+  });
+
   function renderTabs() {
     const tabs = [...shells.entries()]
       .map(
@@ -86,7 +98,7 @@
     host.appendChild(el);
     const term = new Terminal({
       fontFamily: "'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace",
-      fontSize: 13,
+      fontSize: D.settings().termFont || window.fontSize.TERM_DEFAULT,
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 5000,
