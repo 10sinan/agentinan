@@ -1692,7 +1692,6 @@ window.orbitScreen = {
   flare() {
     sunFlash = Math.max(sunFlash, 0.7);
   },
-  projectColor: (cwd) => `hsl(${projectHue(cwd)} 70% 62%)`,
 };
 document.addEventListener('visibilitychange', syncLoop);
 
