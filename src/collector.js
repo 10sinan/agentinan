@@ -131,6 +131,7 @@ class Transcript {
     this.aiTitle = null;
     this.customTitle = null;
     this.lastPrompt = '';
+    this.lastPromptAt = 0; // when the latest prompt was typed: the start of the current turn
     this.lastText = '';
     this.context = 0;
     this.recentTools = [];
@@ -258,6 +259,7 @@ class Transcript {
     const t = promptText(m.content);
     if (t && !looksInjected(t)) {
       this.lastPrompt = clip(t, 300);
+      if (ts) this.lastPromptAt = ts;
       if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     }
   }
@@ -597,6 +599,7 @@ class Collector {
       cost: tot.cost,
       context: t ? t.context : 0,
       lastPrompt: t ? t.lastPrompt : '',
+      lastPromptAt: t ? t.lastPromptAt : 0,
       lastText: t ? t.lastText : '',
       recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],
       toolCount: t ? t.toolCount : 0,
