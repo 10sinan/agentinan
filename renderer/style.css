@@ -2927,7 +2927,8 @@ body.overheat .rail .logo {
 }
 
 /* ======================================================================
-   Sezon tab (the "xp" view): the week's season as a sky. Seasons reset every Monday.
+   Sezon tab (the "xp" view). Plain and dense like the Git tab; the hero sky is the only big thing.
+   Glow is kept for rewards only (the level-up notice and a new badge).
    ====================================================================== */
 body.no-xp .tab[data-tab='xp'] {
   display: none;
@@ -2935,28 +2936,17 @@ body.no-xp .tab[data-tab='xp'] {
 .view[data-view='xp'] {
   overflow: hidden;
 }
-.xp-fx {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
 .xp-wrap {
-  position: relative;
-  z-index: 1;
   height: 100%;
   overflow-y: auto;
-  padding: 4px 6px 24px;
+  padding: 0 4px 20px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  --gold: #f5c542;
-  --silver: #c9d3e6;
-  --bronze: #d58a4c;
-  --legend-a: #ff5ec4;
-  --legend-b: #5ee7ff;
+  gap: 18px;
+  --gold: #e8b93a;
+  --silver: #b9c3d6;
+  --bronze: #c98245;
+  --legend: #e05bb8;
 }
 .xp-wrap > * {
   flex-shrink: 0;
@@ -2969,10 +2959,10 @@ body.no-xp .tab[data-tab='xp'] {
   color: var(--text-2);
 }
 .xp-spin {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--accent-soft);
+  border: 2px solid var(--edge-strong);
   border-top-color: var(--accent);
   animation: szSpin 0.8s linear infinite;
 }
@@ -2996,38 +2986,35 @@ body.no-xp .tab[data-tab='xp'] {
 .t-reply {
   --c: var(--waiting);
 }
-.t-streak {
+.t-streak,
+.t-quest {
   --c: var(--busy);
 }
-.t-quest {
-  --c: #f5c542;
-}
 
-/* entrance: every block rises in turn when the tab opens */
-.sz-intro .sz-rise {
-  animation: szRise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-  animation-delay: calc(var(--d) * 90ms);
+/* first open of the tab in this run only: a short fade-up, once */
+.sz-intro > * {
+  animation: szIn 0.25s ease-out both;
 }
-@keyframes szRise {
+.sz-intro > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.sz-intro > :nth-child(n + 3) {
+  animation-delay: 80ms;
+}
+@keyframes szIn {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(6px);
   }
 }
 
-/* ---------- hero: the sky with your body ---------- */
+/* ---------- hero: the one big thing ---------- */
 .sz-hero {
   position: relative;
-  min-height: 300px;
-  border-radius: 16px;
+  min-height: 250px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--edge));
-  background:
-    radial-gradient(60% 90% at 70% 50%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(40% 60% at 15% 100%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--bg) 70%, #000), color-mix(in srgb, var(--surface) 70%, #000));
   display: flex;
-  align-items: stretch;
+  align-items: flex-end;
 }
 .sz-sky {
   position: absolute;
@@ -3035,791 +3022,402 @@ body.no-xp .tab[data-tab='xp'] {
   width: 100%;
   height: 100%;
 }
-.sz-hero-l {
+.sz-hero-tx {
   position: relative;
-  z-index: 1;
-  flex: 1;
-  max-width: 52%;
-  padding: 26px 30px;
+  max-width: 56%;
+  padding: 22px 24px 18px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .sz-season {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11.5px;
-  color: var(--text-3);
-}
-.sz-season span {
-  font-weight: 800;
-  letter-spacing: 3px;
-  color: var(--busy);
-}
-.sz-rank {
-  margin: 4px 0 0;
-  font: 800 44px/1.05 var(--font);
-  letter-spacing: -1px;
-  background: linear-gradient(100deg, var(--text) 10%, var(--accent-2) 55%, var(--busy));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.sz-lv {
-  font-size: 15px;
-  color: var(--text-2);
-}
-.sz-lv b {
-  color: var(--text);
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-}
-.sz-lv i {
-  margin: 0 8px;
-  color: var(--text-3);
-  font-style: normal;
-}
-.sz-next {
   font-size: 12px;
   color: var(--text-3);
 }
-.sz-next b {
-  color: var(--text-2);
+.sz-rank {
+  margin: 0;
+  font: 700 40px/1.1 var(--font);
+  letter-spacing: -0.5px;
+  color: var(--text);
 }
-/* the ranks as a path: passed ones lit, the next ones still dark */
+.sz-line {
+  font-size: 14px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sz-line b {
+  color: var(--text);
+  font-weight: 700;
+}
+.sz-prog {
+  height: 4px;
+  margin: 4px 0 2px;
+  border-radius: 2px;
+  background: var(--edge);
+  overflow: hidden;
+}
+.sz-prog i {
+  display: block;
+  height: 100%;
+  background: var(--busy);
+  transition: width 0.6s ease-out;
+}
+.sz-meta {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.sz-meta b {
+  color: var(--text-2);
+  font-weight: 600;
+}
 .sz-ladder {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: auto;
-  padding-top: 14px;
+  gap: 2px;
+  margin-top: 8px;
 }
 .sz-step {
-  position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  filter: grayscale(0.85) brightness(0.75);
-  opacity: 0.6;
-}
-.sz-step + .sz-step::before {
-  content: '';
-  position: absolute;
-  right: 100%;
-  width: 4px;
-  height: 1px;
-  background: var(--edge-strong);
+  opacity: 0.35;
+  filter: grayscale(1);
 }
 .sz-step.done {
+  opacity: 0.75;
   filter: none;
-  opacity: 0.8;
-}
-.sz-step.done + .sz-step::before {
-  background: var(--busy);
 }
 .sz-step.now {
-  filter: none;
   opacity: 1;
-  background: color-mix(in srgb, var(--busy) 14%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--busy) 55%, transparent), 0 0 18px -2px color-mix(in srgb, var(--busy) 60%, transparent);
-}
-.sz-intro .sz-step {
-  animation: szStep 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
-  animation-delay: calc(300ms + var(--i) * 70ms);
-}
-@keyframes szStep {
-  from {
-    transform: scale(0.2);
-    opacity: 0;
-  }
+  filter: none;
+  box-shadow: inset 0 0 0 1px var(--busy);
 }
 
-/* streak: a pulsar that beats faster with a longer streak */
-.sz-streak {
-  position: relative;
-  z-index: 1;
-  align-self: flex-start;
-  margin: 22px 24px 0 auto;
-  padding: 14px 16px;
-  min-width: 138px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  border: 1px solid var(--edge);
-  backdrop-filter: blur(6px);
+/* ---------- sections below: no boxes, a small heading and the content ---------- */
+.sz-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px 28px;
+  padding: 0 6px;
+}
+.sz-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  --heat: 0;
-}
-.sz-pulsar {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  display: grid;
-  place-items: center;
-}
-.sz-pulsar i {
-  position: absolute;
-  inset: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--text-3);
-  opacity: 0;
-}
-.sz-streak.lit .sz-pulsar i {
-  border-color: var(--busy);
-  animation: szPulse calc(2.6s - var(--heat) * 1.4s) ease-out infinite;
-}
-.sz-pulsar i:nth-child(2) {
-  animation-delay: 0.4s !important;
-}
-.sz-pulsar i:nth-child(3) {
-  animation-delay: 0.8s !important;
-}
-@keyframes szPulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
-.sz-pulsar b {
-  position: relative;
-  font: 800 28px var(--font);
-  color: var(--text-3);
-}
-.sz-streak.lit .sz-pulsar b {
-  color: var(--busy);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--busy) 70%, transparent);
-}
-.sz-streak.cold .sz-pulsar i {
-  border-color: var(--idle);
-}
-.sz-streak.cold .sz-pulsar b {
-  color: var(--idle);
-}
-.sz-streak > span {
-  font-size: 10px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.sz-streak em {
-  font: 700 12px var(--font);
-  font-style: normal;
-  color: var(--busy);
-}
-.sz-streak small {
-  max-width: 150px;
-  text-align: center;
-  font-size: 10.5px;
-  color: var(--text-3);
-}
-
-/* ---------- cards ---------- */
-.sz-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.sz-card {
-  position: relative;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 72%, transparent), color-mix(in srgb, var(--surface) 86%, transparent));
-  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--edge));
+  gap: 18px;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
-.sz-card h3 {
+.sz-sec {
+  min-width: 0;
+}
+.sz-sec > h3 {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-2);
 }
-.sz-card h3 .ico {
-  width: 14px;
-  height: 14px;
-  color: var(--accent-2);
-}
-.sz-card h3 small {
+.sz-sec > h3 span {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text-3);
-}
-.sz-count {
-  margin-left: auto;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--text-3);
-}
-.sz-orb {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  color: var(--c);
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 45%, transparent), color-mix(in srgb, var(--c) 10%, transparent) 70%);
-  box-shadow: 0 0 12px -3px var(--c);
-}
-.sz-orb .ico {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-}
-
-/* the week: seven planets on an arc */
-.sz-week {
-  width: 100%;
-  height: auto;
-  display: block;
-  overflow: visible;
-  margin: auto 0;
-}
-.sz-path {
-  fill: none;
-  stroke: color-mix(in srgb, var(--accent) 40%, transparent);
-  stroke-width: 1.2;
-  stroke-dasharray: 0.006 0.008;
-}
-.sz-intro .sz-path {
-  animation: szDraw 1.1s ease-out both;
-}
-@keyframes szDraw {
-  from {
-    stroke-dasharray: 0 1;
-  }
-}
-.sz-wd {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.sz-intro .sz-wd {
-  animation: szPop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-  animation-delay: calc(200ms + var(--i) * 80ms);
-}
-@keyframes szPop {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-}
-.sz-wd .halo {
-  opacity: 0.18;
-}
-.sz-wd .fut {
-  fill: none;
-  stroke: var(--text-3);
-  stroke-dasharray: 2 3;
-}
-.sz-wd .none {
-  fill: var(--text-3);
-}
-.sz-wd .ring {
-  fill: none;
-  stroke: var(--busy);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: szSpin 12s linear infinite;
-}
-.sz-wd text {
-  text-anchor: middle;
-  font-family: var(--font);
-}
-.sz-wd .v {
-  font-size: 12px;
-  font-weight: 700;
-  fill: var(--text);
-}
-.sz-wd .n {
-  font-size: 12px;
-  fill: var(--text-3);
-}
-.sz-wd.today .n {
-  fill: var(--busy);
-  font-weight: 700;
-}
-
-/* fuel: where the XP came from */
-.sz-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sz-src {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 8px;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.sz-src b {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.sz-src span {
-  font-size: 11px;
-  color: var(--text-3);
-}
-.sz-src em {
-  min-width: 52px;
-  text-align: right;
-  font: 700 13px var(--font);
-  font-style: normal;
-  color: var(--c);
-}
-.sz-src u {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--c);
-  box-shadow: 0 0 8px var(--c);
-  transition: width 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-.sz-src::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 70%);
-  pointer-events: none;
-}
-
-/* today's quests */
-.sz-quests {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.sz-quest {
-  --c: #f5c542;
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--edge);
-  background: color-mix(in srgb, var(--bg) 40%, transparent);
-}
-.sz-quest b {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-.sz-qbar {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.07);
-  overflow: hidden;
-}
-.sz-qbar u {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, transparent), var(--c));
-  box-shadow: 0 0 8px var(--c);
-  transition: width 0.8s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-.sz-quest > span {
-  font-size: 11px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
-.sz-quest em {
-  font: 700 13px var(--font);
-  font-style: normal;
-  color: var(--c);
-}
-.sz-quest.done {
-  border-color: color-mix(in srgb, var(--c) 45%, transparent);
-  background: radial-gradient(100% 120% at 0% 50%, color-mix(in srgb, var(--c) 14%, transparent), color-mix(in srgb, var(--bg) 40%, transparent));
-}
-.sz-quest.done b {
-  color: var(--text-2);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--c) 70%, transparent);
-}
-.sz-quest.just {
-  animation: szQuestDone 1.4s cubic-bezier(0.3, 1.4, 0.5, 1);
-}
-@keyframes szQuestDone {
-  0% {
-    transform: scale(1.06);
-    box-shadow: 0 0 0 2px var(--c), 0 0 40px -4px var(--c);
-  }
-}
-.sz-intro .sz-quest {
-  animation: szRise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-  animation-delay: calc(200ms + var(--i) * 90ms);
-}
-@media (max-width: 1100px) {
-  .sz-quests {
-    grid-template-columns: 1fr;
-  }
+.sz-badges-sec,
+.sz-life {
+  padding: 0 6px;
 }
 
-/* the log */
-.sz-log {
+/* daily quests: three rings side by side */
+.sz-quests {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.sz-quest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sz-ring {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.sz-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.sz-ring circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+.sz-ring .bg {
+  stroke: var(--edge-strong);
+}
+.sz-ring .fg {
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s ease-out, stroke 0.3s;
+}
+.sz-quest.done .sz-ring .fg {
+  stroke: var(--green);
+}
+.sz-ring b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sz-quest.done .sz-ring b {
+  color: var(--green);
+}
+.sz-quest > div {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.sz-quest > div span {
+  display: block;
+  color: var(--text);
+}
+.sz-quest > div small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.sz-quest.done > div span {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+/* the week: bare bars on the background */
+.sz-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  height: 150px;
+  align-items: end;
+}
+.sz-day {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
   gap: 4px;
-  max-height: 260px;
+  min-width: 0;
+}
+.sz-day em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  min-height: 14px;
+}
+.sz-bar {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: height 0.6s ease-out;
+}
+.sz-day.today .sz-bar {
+  background: var(--busy);
+}
+.sz-day.future .sz-bar {
+  height: 0 !important;
+}
+.sz-day span {
+  padding-top: 4px;
+  width: 100%;
+  text-align: center;
+  border-top: 1px solid var(--edge);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.sz-day.today span {
+  color: var(--busy);
+  font-weight: 600;
+}
+.sz-day.future span {
+  opacity: 0.5;
+}
+
+/* the log: dense rows, a coloured dot for the kind */
+.sz-log {
+  max-height: 340px;
   overflow-y: auto;
-  padding-right: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .sz-ev {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: 8px 42px 9.5em minmax(0, 1fr) 4em;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  border-left: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
-  background: color-mix(in srgb, var(--c) 5%, transparent);
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.sz-ev:hover {
+  background: var(--glass-hover);
 }
 .sz-ev.link {
   cursor: pointer;
 }
-.sz-ev.link:hover {
-  background: color-mix(in srgb, var(--c) 12%, transparent);
-}
-.sz-ev > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.sz-ev b {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.sz-ev span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--text-3);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.pdot {
-  flex: none;
-  width: 7px;
-  height: 7px;
+.sz-ev > i {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--p);
-  box-shadow: 0 0 6px var(--p);
+  background: var(--c);
 }
 .sz-ev time {
-  font-size: 11px;
   color: var(--text-3);
 }
-.sz-ev em {
-  min-width: 40px;
+.sz-ev .k {
+  color: var(--text-2);
+}
+.sz-ev .w {
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sz-ev b {
   text-align: right;
-  font: 700 13px var(--font);
-  font-style: normal;
-  color: var(--c);
+  font-weight: 600;
+  color: var(--text);
 }
 .sz-ev.fresh {
-  animation: szFresh 1.2s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: szFresh 0.8s ease-out;
 }
 @keyframes szFresh {
-  0% {
-    transform: translateX(-24px);
+  from {
+    background: var(--glass-hover);
     opacity: 0;
-    background: color-mix(in srgb, var(--c) 40%, transparent);
   }
-  40% {
-    transform: none;
+  30% {
     opacity: 1;
   }
 }
 .sz-empty {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 18px 6px;
+  padding: 10px 6px;
   color: var(--text-3);
-  font-size: 12.5px;
-}
-
-/* past seasons: a constellation */
-.sz-const {
-  width: 100%;
-  height: auto;
-  display: block;
-  overflow: visible;
-}
-.sz-const .ln line {
-  stroke: color-mix(in srgb, var(--accent-2) 55%, transparent);
-  stroke-width: 1.2;
-}
-.sz-intro .sz-const .ln line {
-  stroke-dasharray: 1;
-  animation: szLine 0.5s ease-out both;
-  animation-delay: calc(300ms + var(--i) * 110ms);
-}
-@keyframes szLine {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.sz-const .st {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.sz-intro .sz-const .st {
-  animation: szPop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
-  animation-delay: calc(250ms + var(--i) * 110ms);
-}
-.sz-const .c {
-  fill: var(--text);
-}
-.sz-const .gl {
-  fill: color-mix(in srgb, var(--accent-2) 22%, transparent);
-}
-.sz-const .none .c {
-  fill: var(--text-3);
-}
-.sz-const .best .c {
-  fill: var(--gold);
-}
-.sz-const .best .gl {
-  fill: color-mix(in srgb, var(--gold) 30%, transparent);
-}
-.sz-const .now .c {
-  fill: var(--busy);
-}
-.sz-const .now .gl {
-  fill: color-mix(in srgb, var(--busy) 35%, transparent);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: szTwinkle 2s ease-in-out infinite;
-}
-@keyframes szTwinkle {
-  50% {
-    transform: scale(1.4);
-    opacity: 0.5;
-  }
-}
-.sz-const text {
-  text-anchor: middle;
-  font-family: var(--font);
-}
-.sz-const .lv {
   font-size: 12px;
-  font-weight: 700;
-  fill: var(--text-2);
-}
-.sz-const .d {
-  font-size: 11px;
-  fill: var(--text-3);
-}
-.sz-const .now .d {
-  fill: var(--busy);
-}
-.sz-life {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--edge);
-}
-.sz-life span {
-  display: block;
-  font-size: 10.5px;
-  color: var(--text-3);
-}
-.sz-life b {
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
 }
 
-/* badges */
+/* badges: a grid; the ones not earned yet are dim */
 .sz-badges {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
 }
 .sz-bdg {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 10px;
   align-items: center;
-  gap: 3px;
-  padding: 14px 10px 12px;
-  border-radius: 12px;
-  text-align: center;
-  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  padding: 8px 10px;
+  border-radius: var(--r-lg);
   border: 1px solid var(--edge);
   --t: var(--text-3);
 }
-.sz-bdg.tier1,
-.sz-unlock.tier1,
-.sz-ghost.tier1 {
-  --t: var(--bronze, #d58a4c);
+.sz-bdg.tier1 {
+  --t: var(--bronze);
 }
-.sz-bdg.tier2,
-.sz-unlock.tier2,
-.sz-ghost.tier2 {
-  --t: var(--silver, #c9d3e6);
+.sz-bdg.tier2 {
+  --t: var(--silver);
 }
-.sz-bdg.tier3,
-.sz-unlock.tier3,
-.sz-ghost.tier3 {
-  --t: var(--gold, #f5c542);
+.sz-bdg.tier3 {
+  --t: var(--gold);
 }
-.sz-bdg.tier4,
-.sz-unlock.tier4,
-.sz-ghost.tier4 {
-  --t: var(--legend-a, #ff5ec4);
+.sz-bdg.tier4 {
+  --t: var(--legend);
 }
-.sz-intro .sz-bdg {
-  animation: szRise 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
-  animation-delay: calc(450ms + var(--i) * 35ms);
-}
-.sz-bdg b {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-.sz-bdg > span:not(.sz-new) {
-  font-size: 11px;
-  color: var(--text-3);
-  line-height: 1.35;
-}
-.sz-bdg small {
-  margin-top: 2px;
-  font-size: 10.5px;
-  color: var(--text-3);
-}
-.sz-bdg:not(.on) b {
-  color: var(--text-2);
-}
-.sz-bdg.on {
-  border-color: color-mix(in srgb, var(--t) 40%, transparent);
-  background: radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--t) 14%, transparent), color-mix(in srgb, var(--bg) 40%, transparent));
-}
-.sz-bdg.on small {
+.sz-bdg > i {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t);
   color: var(--t);
 }
-.sz-emblem {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-}
-.sz-emblem > svg {
-  position: absolute;
-  inset: 0;
-  transform: rotate(-90deg);
-}
-.sz-emblem circle {
-  fill: none;
-  stroke-width: 2.5;
-}
-.sz-emblem .bg {
-  stroke: var(--edge-strong);
-  fill: color-mix(in srgb, var(--bg) 50%, transparent);
-}
-.sz-emblem .pg {
-  stroke: var(--t);
-  stroke-dasharray: 1;
-  stroke-linecap: round;
-}
-.sz-emblem i {
-  position: relative;
-  display: grid;
-  place-items: center;
-  color: var(--text-3);
-}
-.sz-emblem .ico {
-  width: 20px;
-  height: 20px;
+.sz-bdg > i .ico {
+  width: 15px;
+  height: 15px;
   margin: 0;
 }
-.sz-bdg.on .sz-emblem .bg,
-.sz-unlock .sz-emblem .bg,
-.sz-ghost .bg {
-  fill: color-mix(in srgb, var(--t) 22%, transparent);
-  stroke: var(--t);
+.sz-bdg b {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.sz-bdg.on .sz-emblem i,
-.sz-unlock .sz-emblem i,
-.sz-ghost i {
-  color: var(--t);
-  filter: drop-shadow(0 0 6px var(--t));
+.sz-bdg small {
+  font-size: 11px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.sz-bdg.on .sz-emblem {
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--t) 50%, transparent));
+.sz-bdg:not(.on) {
+  opacity: 0.45;
 }
-.sz-bdg.tier4.on .sz-emblem {
-  animation: szLegend 4s linear infinite;
+.sz-bdg:not(.on) > i {
+  border-style: dashed;
+  border-color: var(--text-3);
+  color: var(--text-3);
 }
-@keyframes szLegend {
-  50% {
-    filter: drop-shadow(0 0 14px var(--legend-b, #5ee7ff));
-  }
+.sz-bdg.on {
+  border-color: color-mix(in srgb, var(--t) 45%, var(--edge));
 }
-.sz-new {
+.sz-bdg em {
   position: absolute;
-  top: 8px;
+  top: 6px;
   right: 8px;
-  padding: 1px 6px;
-  border-radius: 6px;
-  font: 800 9px var(--font);
-  letter-spacing: 1px;
-  color: var(--on-accent);
-  background: var(--t);
+  font-style: normal;
+  font-size: 10px;
+  color: var(--t);
 }
+/* a badge just earned: the one place, with the level-up, that glows */
 .sz-bdg.new {
-  animation: szNewGlow 2.4s ease-in-out infinite;
+  animation: szBadgeNew 1.6s ease-out 2;
 }
-@keyframes szNewGlow {
-  50% {
-    box-shadow: 0 0 0 1px var(--t), 0 0 24px -2px var(--t);
-  }
-}
-/* a badge whose emblem just landed in its place */
-.sz-bdg.ignite .sz-emblem {
-  animation: szIgnite 1s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-@keyframes szIgnite {
-  0% {
-    transform: scale(1.6);
-    filter: drop-shadow(0 0 30px var(--t)) brightness(2);
+@keyframes szBadgeNew {
+  30% {
+    box-shadow: 0 0 0 1px var(--t), 0 0 18px -2px var(--t);
   }
 }
 
-/* ---------- overlays: comets, level up, new badge ---------- */
+.sz-life {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sz-life b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ---------- comets (XP coming in) ---------- */
 .sz-fly {
   position: fixed;
   inset: 0;
@@ -3828,144 +3426,60 @@ body.no-xp .tab[data-tab='xp'] {
   pointer-events: none;
   z-index: 9000;
 }
-.sz-lvlup {
+
+/* ---------- level up: a notice at the top, never covering the screen ---------- */
+.sz-lvl {
   position: fixed;
-  inset: 0;
-  z-index: 8000;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 92%, #000) 70%);
-  opacity: 0;
-  transition: opacity 0.45s;
-}
-.sz-lvlup[hidden] {
-  display: none;
-}
-.sz-lvlup.go {
-  opacity: 1;
-}
-.sz-lvlup.out {
-  opacity: 0;
-}
-.sz-lu-stage {
-  position: relative;
-  width: 420px;
-  height: 420px;
-  margin-bottom: -60px;
-}
-.sz-lu-stage canvas {
-  width: 420px;
-  height: 420px;
-}
-.sz-shock {
-  position: absolute;
+  top: 84px;
   left: 50%;
-  top: 50%;
-  width: 40px;
-  height: 40px;
-  margin: -20px;
-  border-radius: 50%;
-  border: 3px solid var(--busy);
-  opacity: 0;
-}
-.sz-lvlup.swap .sz-shock {
-  animation: szShock 0.9s ease-out;
-}
-@keyframes szShock {
-  0% {
-    transform: scale(0.5);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(14);
-    opacity: 0;
-  }
-}
-.sz-lu-tx {
-  position: relative;
+  z-index: 8500;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  transition: opacity 0.4s;
+  gap: 12px;
+  padding: 10px 18px 10px 10px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--busy) 60%, var(--edge));
+  box-shadow: 0 10px 30px -12px #000, 0 0 26px -6px var(--busy);
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: szLvlIn 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both;
 }
-.sz-lvlup.out .sz-lu-tx {
-  opacity: 0;
+.sz-lvl.out {
+  animation: szLvlOut 0.3s ease-in both;
 }
-.sz-lu-tx > span {
-  font: 800 13px var(--font);
-  letter-spacing: 6px;
-  color: var(--busy);
+@keyframes szLvlIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.96);
+  }
 }
-/* the old number and rank slide away when the body changes, the new ones come in */
-.sz-lu-num,
-.sz-lu-rank {
-  position: relative;
-  display: grid;
-  place-items: center;
+@keyframes szLvlOut {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
 }
-.sz-lu-num > *,
-.sz-lu-rank > * {
-  grid-area: 1 / 1;
-  transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.35s;
+.sz-lvl canvas {
+  width: 52px;
+  height: 52px;
 }
-.sz-lu-num s,
-.sz-lu-num b {
-  font: 800 76px/1 var(--font);
-  text-decoration: none;
-}
-.sz-lu-num s {
-  color: var(--text-3);
-}
-.sz-lu-num b {
+.sz-lvl b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--text);
-  text-shadow: 0 0 30px color-mix(in srgb, var(--busy) 70%, transparent);
-  opacity: 0;
-  transform: translateY(40px) scale(0.6);
 }
-.sz-lvlup.swap .sz-lu-num s {
-  opacity: 0;
-  transform: translateY(-40px) scale(0.6);
+.sz-lvl span {
+  font-size: 12px;
+  color: var(--text-2);
 }
-.sz-lvlup.swap .sz-lu-num b {
-  opacity: 1;
-  transform: none;
-}
-.sz-lu-rank s,
-.sz-lu-rank em {
-  font: 700 20px var(--font);
-  font-style: normal;
+.sz-lvl s {
   text-decoration: none;
-}
-.sz-lu-rank s {
-  color: var(--text-3);
-}
-.sz-lu-rank em {
-  color: var(--accent-2);
-}
-.sz-lvlup.morph .sz-lu-rank em {
-  opacity: 0;
-  transform: translateY(20px);
-}
-.sz-lvlup.morph.swap .sz-lu-rank s {
-  opacity: 0;
-  transform: translateY(-20px);
-}
-.sz-lvlup.morph.swap .sz-lu-rank em {
-  opacity: 1;
-  transform: none;
-  transition-delay: 0.15s;
-}
-.sz-lu-tx small {
-  margin-top: 10px;
-  font-size: 11px;
   color: var(--text-3);
 }
 
+/* ---------- new badge: a card, then the emblem flies to its place ---------- */
 .sz-unlock {
   position: fixed;
   right: 24px;
@@ -3973,49 +3487,80 @@ body.no-xp .tab[data-tab='xp'] {
   z-index: 8500;
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-width: 300px;
-  padding: 14px 18px;
-  border-radius: 14px;
+  gap: 12px;
+  min-width: 260px;
+  padding: 10px 16px 10px 10px;
+  border-radius: var(--r-lg);
   cursor: pointer;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  border: 1px solid color-mix(in srgb, var(--t) 55%, transparent);
-  box-shadow: 0 18px 40px -16px #000, 0 0 30px -10px var(--t);
-  animation: szUnlockIn 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-  transition: opacity 0.45s, transform 0.45s;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t) 55%, var(--edge));
+  box-shadow: 0 10px 30px -12px #000, 0 0 24px -8px var(--t);
+  animation: szLvlIn2 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  transition: opacity 0.4s, transform 0.4s;
+  --t: var(--text-3);
 }
-@keyframes szUnlockIn {
+@keyframes szLvlIn2 {
   from {
-    transform: translateY(30px) scale(0.9);
     opacity: 0;
+    transform: translateY(14px);
   }
+}
+.sz-unlock.tier1,
+.sz-ghost.tier1 {
+  --t: #c98245;
+}
+.sz-unlock.tier2,
+.sz-ghost.tier2 {
+  --t: #b9c3d6;
+}
+.sz-unlock.tier3,
+.sz-ghost.tier3 {
+  --t: #e8b93a;
+}
+.sz-unlock.tier4,
+.sz-ghost.tier4 {
+  --t: #e05bb8;
 }
 .sz-unlock.out {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(8px);
 }
-.sz-unlock .sz-emblem {
-  animation: szIgnite 1.1s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+.sz-emb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t);
+  color: var(--t);
+  background: color-mix(in srgb, var(--t) 14%, transparent);
+}
+.sz-emb .ico {
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 .sz-unlock span {
   display: block;
-  font: 800 10px var(--font);
-  letter-spacing: 2px;
+  font-size: 11.5px;
   color: var(--t);
 }
 .sz-unlock b {
   display: block;
-  font: 800 16px var(--font);
+  font-size: 14px;
+  font-weight: 700;
   color: var(--text);
 }
 .sz-unlock small {
+  font-size: 11.5px;
   color: var(--text-3);
 }
 .sz-ghost {
   position: fixed;
   z-index: 9001;
   pointer-events: none;
-  filter: drop-shadow(0 0 14px var(--t));
+  box-shadow: 0 0 16px var(--t);
 }
 
 /* ---------- rail tab: level chip and "+XP" ---------- */
@@ -4027,23 +3572,18 @@ body.no-xp .tab[data-tab='xp'] {
   height: 17px;
   padding: 0 4px;
   border-radius: 9px;
-  font: 800 10px/17px var(--font);
+  font: 700 10px/17px var(--font);
   text-align: center;
   color: var(--on-accent);
-  background: linear-gradient(135deg, var(--busy), var(--accent-2));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--busy) 50%, transparent);
+  background: var(--busy);
 }
-.tab.xp-ping .ico {
-  animation: szTabPing 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
-  color: var(--busy);
-}
+.tab.xp-ping .ico,
 .tab.xp-ping .xp-tab-lv {
-  animation: szTabPing 0.9s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: szTabPing 0.6s ease-out;
 }
 @keyframes szTabPing {
   30% {
-    transform: scale(1.45);
-    filter: drop-shadow(0 0 8px var(--busy));
+    transform: scale(1.3);
   }
 }
 .xp-gain {
@@ -4053,48 +3593,42 @@ body.no-xp .tab[data-tab='xp'] {
   z-index: 50;
   white-space: nowrap;
   pointer-events: none;
-  font: 800 12px var(--font);
+  font: 700 12px var(--font);
   color: var(--busy);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--busy) 80%, transparent), 0 1px 2px #000;
-  animation: szGain 1.8s ease-out forwards;
+  animation: szGain 1.4s ease-out forwards;
 }
 @keyframes szGain {
   0% {
     opacity: 0;
-    transform: translate(-10%, 10px) scale(0.6);
+    transform: translate(0, 6px);
   }
-  15% {
+  20% {
     opacity: 1;
-    transform: translate(10%, -6px) scale(1.15);
   }
   100% {
     opacity: 0;
-    transform: translate(40%, -46px) scale(1);
+    transform: translate(20%, -30px);
   }
 }
 
 @media (max-width: 1100px) {
-  .sz-row {
-    grid-template-columns: 1fr;
+  .sz-cols {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .sz-hero-l {
-    max-width: 60%;
+  .sz-hero-tx {
+    max-width: 70%;
   }
 }
 
-/* calm modes: low quality and reduced motion keep the screen still */
-body.low .sz-pulsar i,
-body.low .sz-wd .ring,
-body.low .sz-const .now .gl,
-body.low .sz-bdg.new,
-body.low .sz-bdg.tier4.on .sz-emblem {
-  animation: none;
-}
+/* calm modes */
 @media (prefers-reduced-motion: reduce) {
   .xp-wrap *,
-  .sz-lvlup *,
+  .xp-wrap,
+  .sz-lvl,
   .sz-unlock,
-  .xp-gain {
+  .xp-gain,
+  .tab.xp-ping .ico,
+  .tab.xp-ping .xp-tab-lv {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
