@@ -943,6 +943,56 @@ textarea:focus {
   flex: 1;
   min-width: 0;
 }
+/* the session's note */
+.mc-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-note textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 70px;
+  max-height: 260px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 35%, var(--edge));
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  font: 12.5px/1.5 var(--font);
+  outline: none;
+}
+.mc-note textarea:focus {
+  border-color: var(--accent-2);
+}
+.mc-note-act {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mc-note-act span {
+  flex: 1;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.mc-foot .btn.on {
+  color: var(--accent-2);
+}
+.mc-foot .btn.has-note {
+  position: relative;
+}
+.mc-foot .btn.has-note::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 20px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 6px var(--accent-2);
+}
+
 /* "Bitince gönder": what waits for this session */
 .mc-send.later input {
   border-color: color-mix(in srgb, var(--busy) 45%, var(--edge));

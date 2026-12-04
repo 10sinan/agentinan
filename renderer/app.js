@@ -250,6 +250,55 @@ function openGalaxy(s) {
 }
 
 // ---------- map info card ----------
+// Notes: one per session, kept on this computer. Jot down the next steps while Claude works, then send a line
+// (or all of it) as a command, or queue it for when Claude finishes.
+let noteOpen = false;
+const NOTES = 'notes';
+function notes() {
+  try {
+    const n = JSON.parse(localStorage.getItem(NOTES));
+    return n && typeof n === 'object' && !Array.isArray(n) ? n : {};
+  } catch {
+    return {};
+  }
+}
+const noteOf = (id) => notes()[id] || '';
+function setNote(id, text) {
+  const n = notes();
+  if (text.trim()) n[id] = text.slice(0, 20000);
+  else delete n[id];
+  try {
+    localStorage.setItem(NOTES, JSON.stringify(n));
+  } catch {}
+}
+function noteBox(s) {
+  const can = !!s.control;
+  return `<div class="mc-note">
+    <textarea rows="4" maxlength="20000" placeholder="Sonraki adımlar, fikirler… (kendiliğinden kaydedilir)">${esc(noteOf(s.id))}</textarea>
+    ${
+      can
+        ? `<div class="mc-note-act"><span>Seçim ya da imlecin satırı:</span><button class="btn sm" data-note="send" title="Seçili metni (seçim yoksa imlecin olduğu satırı) hemen gönder">${icon('send')}Gönder</button>${
+            working(s) ? `<button class="btn sm" data-note="queue" title="Claude bitirince gönder">${icon('history')}Sıraya</button>` : ''
+          }</div>`
+        : ''
+    }
+  </div>`;
+}
+// the selected text, else the line the cursor is on; it leaves the note once sent
+function takeNoteText(ta) {
+  let a = ta.selectionStart;
+  let b = ta.selectionEnd;
+  const v = ta.value;
+  if (a === b) {
+    a = v.lastIndexOf('\n', a - 1) + 1;
+    b = v.indexOf('\n', b);
+    if (b < 0) b = v.length;
+  }
+  const text = v.slice(a, b).trim();
+  if (!text) return '';
+  ta.value = (v.slice(0, a) + v.slice(b)).replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
+  return text;
+}
 // The command box. While Claude is working, Enter puts the command in the queue ("Bitince gönder"): it goes out by
 // itself when this turn is over. The arrow button still sends it right away.
 const working = (s) => s.status === 'busy' || s.status === 'waiting';
@@ -322,6 +371,7 @@ function renderMapCard() {
     return;
   }
   if (pickerOpen(el) && el.dataset.id === s.id) return;
+  if (el.dataset.id === s.id && document.activeElement?.matches?.('.mc-note textarea')) return; // typing a note: no redraw
   // the card is redrawn on every snapshot: keep what is being typed in the command box
   const box = el.querySelector('.mc-send input');
   const typed = box && el.dataset.id === s.id ? { v: box.value, focus: document.activeElement === box } : null;
@@ -359,12 +409,14 @@ function renderMapCard() {
       ${s.control ? `<button class="btn primary" data-act="term">${icon('terminal')}Terminal</button>` : adoptButton(s, true) || `<span></span>`}
       <button class="btn" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
     </div>
+    ${noteOpen ? noteBox(s) : ''}
     <details class="mc-more"${moreOpen ? ' open' : ''}>
       <summary>${icon('chevron')}Ayrıntılar</summary>
       <div class="mc-more-body">${cardDetail(s)}</div>
     </details>
     <div class="mc-foot">
       <button class="btn sm ghost" data-act="open" title="${esc(s.cwd)}">${icon('folder')}Klasör</button>
+      <button class="btn sm ghost${noteOpen ? ' on' : ''}${noteOf(s.id) ? ' has-note' : ''}" data-act="note" title="Bu oturum için not: aklına gelen sonraki adımlar">${icon('pencil')}Not</button>
       <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
       <span class="spacer"></span>
       ${delButton(s)}
@@ -549,6 +601,11 @@ $('mapCard').addEventListener('click', (e) => {
   const s = snap.sessions.find((x) => x.id === selected);
   if (act === 'term') setTab('terminal');
   if (act === 'open' && s) api.openFolder(s.cwd);
+  if (act === 'note') {
+    noteOpen = !noteOpen;
+    renderMapCard();
+    if (noteOpen) $('mapCard').querySelector('.mc-note textarea')?.focus();
+  }
   if (act === 'resume' && s) {
     api.copy(`cd ${shq(s.cwd)} && claude --resume ${s.id}`);
     toast('Devam komutu kopyalandı');
@@ -586,6 +643,29 @@ $('mapCard').addEventListener('click', (e) => {
     toast('Komut hemen gönderildi');
   }
   if (un) api.queueRemove(s.id, Number(un.dataset.unqueue));
+});
+
+$('mapCard').addEventListener('input', (e) => {
+  if (!e.target.matches('.mc-note textarea')) return;
+  setNote($('mapCard').dataset.id, e.target.value);
+});
+$('mapCard').addEventListener('focusout', (e) => {
+  if (e.target.matches?.('.mc-note textarea')) setTimeout(renderMapCard, 0); // catch up with what changed meanwhile
+});
+$('mapCard').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-note]');
+  const s = snap.sessions.find((x) => x.id === selected);
+  if (!b || !s || !s.control) return;
+  const ta = $('mapCard').querySelector('.mc-note textarea');
+  const text = takeNoteText(ta);
+  if (!text) return void toast('Göndermek için bir satır seç ya da imleci bir satıra koy');
+  setNote(s.id, ta.value);
+  if (b.dataset.note === 'queue') queueCommand(s, text);
+  else {
+    api.sendLine(s.control, text);
+    toast('Nottan gönderildi');
+  }
+  ta.focus();
 });
 
 // ---------- selection ----------
