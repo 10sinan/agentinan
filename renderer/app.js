@@ -250,6 +250,91 @@ function openGalaxy(s) {
 }
 
 // ---------- map info card ----------
+// While Claude works: how long this turn has been running, what it has done so far and the step it is on now.
+// The clock ticks every second; a new step slides in at the top.
+const shownTools = new Map(); // session id → ids of the tool calls already on screen
+function turnStart(s) {
+  const t = s.lastPromptAt || 0;
+  return t && t <= Date.now() ? t : s.statusSince || Date.now();
+}
+const clock = (ms) => {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const r = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+};
+function liveStrip(s) {
+  const start = turnStart(s);
+  const tools = s.recentTools.filter((t) => t.ts >= start - 1000);
+  const files = (s.edits || []).filter((e) => e.ts >= start - 1000).length;
+  const agents = s.subagents.filter((a) => a.active).length;
+  const seen = shownTools.get(s.id) || new Set();
+  const steps = tools
+    .slice(-4)
+    .reverse()
+    .map((t, i) => `<li class="${i === 0 ? 'now' : ''}${seen.size && !seen.has(t.id) ? ' new' : ''}"><i></i><b>${esc(t.name)}</b><span title="${esc(t.brief)}">${esc(t.brief)}</span><small>${ago(t.ts)}</small></li>`)
+    .join('');
+  shownTools.set(s.id, new Set(tools.map((t) => t.id)));
+  const facts = [`${s.toolCount && tools.length ? tools.length + (tools.length >= 8 ? '+' : '') : 0} adım`, files && `${files} dosya`, agents && `${agents} alt ajan`].filter(Boolean).join(' · ');
+  return `<div class="mc-live">
+    <div class="ml-head"><i class="ml-pulse"></i><b>Çalışıyor</b><time data-since="${start}">${clock(Date.now() - start)}</time><span>${facts}</span></div>
+    <div class="ml-bar"><u></u></div>
+    ${steps ? `<ol class="ml-steps">${steps}</ol>` : `<div class="ml-wait">Düşünüyor…</div>`}
+  </div>`;
+}
+setInterval(() => {
+  for (const t of document.querySelectorAll('.mc-live time[data-since]')) t.textContent = clock(Date.now() - Number(t.dataset.since));
+}, 1000);
+// Notes: one per session, kept on this computer. Jot down the next steps while Claude works, then send a line
+// (or all of it) as a command, or queue it for when Claude finishes.
+let noteOpen = false;
+const NOTES = 'notes';
+function notes() {
+  try {
+    const n = JSON.parse(localStorage.getItem(NOTES));
+    return n && typeof n === 'object' && !Array.isArray(n) ? n : {};
+  } catch {
+    return {};
+  }
+}
+const noteOf = (id) => notes()[id] || '';
+function setNote(id, text) {
+  const n = notes();
+  if (text.trim()) n[id] = text.slice(0, 20000);
+  else delete n[id];
+  try {
+    localStorage.setItem(NOTES, JSON.stringify(n));
+  } catch {}
+}
+function noteBox(s) {
+  const can = !!s.control;
+  return `<div class="mc-note">
+    <textarea rows="4" maxlength="20000" placeholder="Sonraki adımlar, fikirler… (kendiliğinden kaydedilir)">${esc(noteOf(s.id))}</textarea>
+    ${
+      can
+        ? `<div class="mc-note-act"><span>Seçim ya da imlecin satırı:</span><button class="btn sm" data-note="send" title="Seçili metni (seçim yoksa imlecin olduğu satırı) hemen gönder">${icon('send')}Gönder</button>${
+            working(s) ? `<button class="btn sm" data-note="queue" title="Claude bitirince gönder">${icon('history')}Sıraya</button>` : ''
+          }</div>`
+        : ''
+    }
+  </div>`;
+}
+// the selected text, else the line the cursor is on; it leaves the note once sent
+function takeNoteText(ta) {
+  let a = ta.selectionStart;
+  let b = ta.selectionEnd;
+  const v = ta.value;
+  if (a === b) {
+    a = v.lastIndexOf('\n', a - 1) + 1;
+    b = v.indexOf('\n', b);
+    if (b < 0) b = v.length;
+  }
+  const text = v.slice(a, b).trim();
+  if (!text) return '';
+  ta.value = (v.slice(0, a) + v.slice(b)).replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
+  return text;
+}
 // The command box. While Claude is working, Enter puts the command in the queue ("Bitince gönder"): it goes out by
 // itself when this turn is over. The arrow button still sends it right away.
 const working = (s) => s.status === 'busy' || s.status === 'waiting';
@@ -322,6 +407,7 @@ function renderMapCard() {
     return;
   }
   if (pickerOpen(el) && el.dataset.id === s.id) return;
+  if (el.dataset.id === s.id && document.activeElement?.matches?.('.mc-note textarea')) return; // typing a note: no redraw
   // the card is redrawn on every snapshot: keep what is being typed in the command box
   const box = el.querySelector('.mc-send input');
   const typed = box && el.dataset.id === s.id ? { v: box.value, focus: document.activeElement === box } : null;
@@ -349,7 +435,7 @@ function renderMapCard() {
       <div title="API liste fiyatıyla tahmin"><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
       <div><span>Araç</span><b>${s.toolCount}</b></div>
     </div>
-    ${lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
+    ${s.status === 'busy' ? liveStrip(s) : lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
     ${
       s.control
         ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}${sendForm(s)}${queueList(s)}`
@@ -359,12 +445,14 @@ function renderMapCard() {
       ${s.control ? `<button class="btn primary" data-act="term">${icon('terminal')}Terminal</button>` : adoptButton(s, true) || `<span></span>`}
       <button class="btn" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
     </div>
+    ${noteOpen ? noteBox(s) : ''}
     <details class="mc-more"${moreOpen ? ' open' : ''}>
       <summary>${icon('chevron')}Ayrıntılar</summary>
       <div class="mc-more-body">${cardDetail(s)}</div>
     </details>
     <div class="mc-foot">
       <button class="btn sm ghost" data-act="open" title="${esc(s.cwd)}">${icon('folder')}Klasör</button>
+      <button class="btn sm ghost${noteOpen ? ' on' : ''}${noteOf(s.id) ? ' has-note' : ''}" data-act="note" title="Bu oturum için not: aklına gelen sonraki adımlar">${icon('pencil')}Not</button>
       <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
       <span class="spacer"></span>
       ${delButton(s)}
@@ -549,6 +637,11 @@ $('mapCard').addEventListener('click', (e) => {
   const s = snap.sessions.find((x) => x.id === selected);
   if (act === 'term') setTab('terminal');
   if (act === 'open' && s) api.openFolder(s.cwd);
+  if (act === 'note') {
+    noteOpen = !noteOpen;
+    renderMapCard();
+    if (noteOpen) $('mapCard').querySelector('.mc-note textarea')?.focus();
+  }
   if (act === 'resume' && s) {
     api.copy(`cd ${shq(s.cwd)} && claude --resume ${s.id}`);
     toast('Devam komutu kopyalandı');
@@ -586,6 +679,29 @@ $('mapCard').addEventListener('click', (e) => {
     toast('Komut hemen gönderildi');
   }
   if (un) api.queueRemove(s.id, Number(un.dataset.unqueue));
+});
+
+$('mapCard').addEventListener('input', (e) => {
+  if (!e.target.matches('.mc-note textarea')) return;
+  setNote($('mapCard').dataset.id, e.target.value);
+});
+$('mapCard').addEventListener('focusout', (e) => {
+  if (e.target.matches?.('.mc-note textarea')) setTimeout(renderMapCard, 0); // catch up with what changed meanwhile
+});
+$('mapCard').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-note]');
+  const s = snap.sessions.find((x) => x.id === selected);
+  if (!b || !s || !s.control) return;
+  const ta = $('mapCard').querySelector('.mc-note textarea');
+  const text = takeNoteText(ta);
+  if (!text) return void toast('Göndermek için bir satır seç ya da imleci bir satıra koy');
+  setNote(s.id, ta.value);
+  if (b.dataset.note === 'queue') queueCommand(s, text);
+  else {
+    api.sendLine(s.control, text);
+    toast('Nottan gönderildi');
+  }
+  ta.focus();
 });
 
 // ---------- selection ----------

@@ -62,7 +62,7 @@ test('a file counts once a day and at most FILE_CAP files a day', () => {
   events.push({ id: 'next-day', type: 'file', ts: at(2026, 12, 3, 10), cwd: '/w/p', path: '/w/p/f0.js' });
   const x = score(events, at(2026, 12, 3, 20));
   assert.strictEqual(x.counts.files, FILE_CAP + 1);
-  assert.strictEqual(x.season.xp, (FILE_CAP + 1) * XP.file);
+  assert.strictEqual(x.season.xp - x.sources.quest, (FILE_CAP + 1) * XP.file);
 });
 
 test('duplicate events (a resumed conversation copies records) count once', () => {
@@ -154,4 +154,32 @@ test('the rank ladder for the Sezon tab: lowest first, and the season rank is on
   assert.strictEqual(x.ranks[0].level, 1);
   assert.ok(x.ranks.some((r) => r.name === x.season.rank));
   for (const xp of [0, 500, 5000, 50000]) assert.ok(x.ranks.some((r) => r.name === levelOf(xp).rank));
+});
+
+test('daily quests: three a day on different counters, the same all day; done once, XP on top of the day', () => {
+  const { questsFor, QUESTS } = require('../src/xp');
+  const a = questsFor('2026-12-02');
+  assert.strictEqual(a.length, 3);
+  assert.strictEqual(new Set(a.map((q) => q.stat)).size, 3);
+  assert.deepStrictEqual(questsFor('2026-12-02'), a);
+  assert.ok(QUESTS.every((q) => q.goal >= 2), 'a single event never finishes a quest');
+  // a day with plenty of everything finishes all three
+  const t = at(2026, 12, 2, 10);
+  const ev = [];
+  for (let i = 0; i < 15; i++) ev.push({ id: `t${i}`, type: 'task', ts: t + i, cwd: i % 2 ? '/w/a' : '/w/b' });
+  for (let i = 0; i < 5; i++) ev.push({ id: `c${i}`, type: 'commit', ts: t + 100 + i, cwd: '/w/a' });
+  for (let i = 0; i < 3; i++) ev.push({ id: `p${i}`, type: 'push', ts: t + 200 + i, cwd: '/w/a' });
+  for (let i = 0; i < 12; i++) ev.push({ id: `f${i}`, type: 'file', ts: t + 300 + i, cwd: '/w/a', path: `/w/a/${i}` });
+  for (let i = 0; i < 4; i++) ev.push({ id: `r${i}`, type: 'reply', ts: t + 400 + i, cwd: '/w/a' });
+  const x = score(ev, at(2026, 12, 2, 20));
+  assert.strictEqual(x.quests.length, 3);
+  assert.ok(x.quests.every((q) => q.doneAt && q.have === q.goal));
+  const questXp = x.quests.reduce((s, q) => s + q.xp, 0);
+  assert.strictEqual(x.sources.quest, questXp);
+  const base = 15 * XP.task + 5 * XP.commit + 3 * XP.push + 12 * XP.file + 4 * XP.reply;
+  assert.strictEqual(x.season.xp, base + questXp);
+  assert.strictEqual(x.feed.filter((e) => e.type === 'quest').length, 3);
+  // a new day: fresh quests, nothing done
+  const y = score(ev, at(2026, 12, 3, 9));
+  assert.ok(y.quests.every((q) => !q.doneAt && q.have === 0));
 });
