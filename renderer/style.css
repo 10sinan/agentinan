@@ -661,6 +661,9 @@ textarea:focus {
   flex-direction: column;
   gap: 10px;
 }
+.map-card[hidden] {
+  display: none;
+}
 .mc-head {
   display: flex;
   align-items: flex-start;
