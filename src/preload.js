@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('agentinan', {
   attach: (key) => ipcRenderer.invoke('term:attach', key),
   input: (key, data) => ipcRenderer.send('term:input', { key, data }),
   sendLine: (key, text) => ipcRenderer.send('term:line', { key, text }),
+  queueAdd: (id, text) => ipcRenderer.invoke('queue:add', id, text), // → { data: { sent } | { queued } } or { error }
+  queueRemove: (id, index) => ipcRenderer.invoke('queue:remove', id, index),
   resize: (key, cols, rows) => ipcRenderer.send('term:resize', { key, cols, rows }),
   // plain shells in the bottom drawer
   shellOpen: (cwd) => ipcRenderer.invoke('shell:open', cwd), // → { data: { id, cwd, name } } or { error }

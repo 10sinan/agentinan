@@ -943,6 +943,57 @@ textarea:focus {
   flex: 1;
   min-width: 0;
 }
+/* "Bitince gönder": what waits for this session */
+.mc-send.later input {
+  border-color: color-mix(in srgb, var(--busy) 45%, var(--edge));
+}
+.mc-queue {
+  margin-top: -4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--busy) 7%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--busy) 35%, transparent);
+}
+.mc-queue > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--busy);
+}
+.mc-queue > span .ico {
+  width: 12px;
+  height: 12px;
+}
+.mc-queue ol {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.mc-queue li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.mc-queue li em {
+  font-style: normal;
+  color: var(--text-3);
+  min-width: 1.5ch;
+}
+.mc-queue li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.mc-queue li .btn {
+  height: 22px;
+}
 .btn.icon-only {
   padding: 3px 6px;
 }
