@@ -2935,6 +2935,9 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .view[data-view='xp'] {
   overflow: hidden;
+  /* the sections have no boxes, so the blurred map behind would show through the text: a plain floor instead */
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  border-radius: var(--r-lg);
 }
 .xp-wrap {
   height: 100%;
