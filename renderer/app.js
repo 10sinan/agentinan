@@ -250,6 +250,42 @@ function openGalaxy(s) {
 }
 
 // ---------- map info card ----------
+// While Claude works: how long this turn has been running, what it has done so far and the step it is on now.
+// The clock ticks every second; a new step slides in at the top.
+const shownTools = new Map(); // session id → ids of the tool calls already on screen
+function turnStart(s) {
+  const t = s.lastPromptAt || 0;
+  return t && t <= Date.now() ? t : s.statusSince || Date.now();
+}
+const clock = (ms) => {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const r = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+};
+function liveStrip(s) {
+  const start = turnStart(s);
+  const tools = s.recentTools.filter((t) => t.ts >= start - 1000);
+  const files = (s.edits || []).filter((e) => e.ts >= start - 1000).length;
+  const agents = s.subagents.filter((a) => a.active).length;
+  const seen = shownTools.get(s.id) || new Set();
+  const steps = tools
+    .slice(-4)
+    .reverse()
+    .map((t, i) => `<li class="${i === 0 ? 'now' : ''}${seen.size && !seen.has(t.id) ? ' new' : ''}"><i></i><b>${esc(t.name)}</b><span title="${esc(t.brief)}">${esc(t.brief)}</span><small>${ago(t.ts)}</small></li>`)
+    .join('');
+  shownTools.set(s.id, new Set(tools.map((t) => t.id)));
+  const facts = [`${s.toolCount && tools.length ? tools.length + (tools.length >= 8 ? '+' : '') : 0} adım`, files && `${files} dosya`, agents && `${agents} alt ajan`].filter(Boolean).join(' · ');
+  return `<div class="mc-live">
+    <div class="ml-head"><i class="ml-pulse"></i><b>Çalışıyor</b><time data-since="${start}">${clock(Date.now() - start)}</time><span>${facts}</span></div>
+    <div class="ml-bar"><u></u></div>
+    ${steps ? `<ol class="ml-steps">${steps}</ol>` : `<div class="ml-wait">Düşünüyor…</div>`}
+  </div>`;
+}
+setInterval(() => {
+  for (const t of document.querySelectorAll('.mc-live time[data-since]')) t.textContent = clock(Date.now() - Number(t.dataset.since));
+}, 1000);
 // Notes: one per session, kept on this computer. Jot down the next steps while Claude works, then send a line
 // (or all of it) as a command, or queue it for when Claude finishes.
 let noteOpen = false;
@@ -399,7 +435,7 @@ function renderMapCard() {
       <div title="API liste fiyatıyla tahmin"><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
       <div><span>Araç</span><b>${s.toolCount}</b></div>
     </div>
-    ${lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
+    ${s.status === 'busy' ? liveStrip(s) : lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
     ${
       s.control
         ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}${sendForm(s)}${queueList(s)}`
