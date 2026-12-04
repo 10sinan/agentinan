@@ -4,7 +4,7 @@
 Bir oturum onay ya da cevap beklediğinde, ya da işini bitirdiğinde masaüstü bildirimi gönderir.
 [Orbiterm](https://github.com/atalaykarahan/orbiterm) fikrinden esinlenildi, ama kod sıfırdan yazıldı.
 
-Arayüz beş sekmeden oluşur: **Harita**, **Oturumlar**, **Terminal**, **Git** ve **Ayarlar**. Her yerde JetBrains Mono kullanılır; paneller haritanın üzerinde yüzen buzlu cam görünümündedir. Oturumlar sekmesi `htop` benzeri bir tablodur.
+Arayüz **Harita**, **Terminal**, **Git**, **XP** ve **Ayarlar** sekmelerinden oluşur. Her yerde JetBrains Mono kullanılır; paneller haritanın üzerinde yüzen buzlu cam görünümündedir. Haritada bir gezegene tıklayınca o oturumun kartı açılır: durum, model, bağlam, maliyet, son araç, komut kutusu, Terminal ve Galaksi düğmeleri; **Ayrıntılar** altında son cevap, son araçlar ve token dökümü; altta Klasör, `--resume` ve Sil.
 
 - **Yörünge haritası:** Ortadaki güneş sizsiniz, her oturum bir gezegen.
   - Turuncu: çalışıyor (arkasında kuyruk izi bırakır).
@@ -23,9 +23,9 @@ Arayüz beş sekmeden oluşur: **Harita**, **Oturumlar**, **Terminal**, **Git** 
 - **Bugünün toplamı:** Kapanmış oturumlar da dahil, model bazında token ve maliyet.
 - **Komut verme:** Üst çubuktaki **Yeni oturum** ile bir klasörde Claude başlatırsınız. **Terminal** sekmesinde o oturumun terminali ve bir komut kutusu açılır; haritada bu oturumlar `›_` işaretiyle görünür. Oradan Claude'a yazabilir, onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz.
   Haritada bir gezegene tıklayınca açılan kartta da bir komut kutusu vardır; yazdığınız komut doğrudan o oturuma gider (Agentinan'dan başlatılan oturumlar için).
-- **Model:** Her oturumun kullandığı Claude modeli harita kartında, Oturumlar'daki ayrıntı panelinde ve Terminal sekmesinin başlığında görünür. Agentinan'dan başlatılan oturumlarda bu bir menüdür: seçince oturuma `/model` komutu gönderilir. Dışarıdan açılan oturumlarda sadece gösterilir.
+- **Model:** Her oturumun kullandığı Claude modeli harita kartında ve Terminal sekmesinin başlığında görünür. Agentinan'dan başlatılan oturumlarda bu bir menüdür: seçince oturuma `/model` komutu gönderilir. Dışarıdan açılan oturumlarda sadece gösterilir.
 - **Terminal çekmecesi:** Pencerenin altında, `Ctrl+Q` ya da üst çubuktaki **Terminal** düğmesiyle açılıp kapanan sıradan bir terminal. Projeleri çalıştırmak için (sunucu, test…); seçili oturumun klasöründe açılır, birden çok sekme olur ve çekmece kapalıyken de çalışmaya devam eder. Üst kenarından sürükleyerek boyu ayarlanır.
-- **Sohbet adı ve silme:** Harita kartındaki ✎ ya da Oturumlar'daki ayrıntı panelinden sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi sohbet listesinde (`/resume`) de görünür. **Sil** düğmesi iki kez basılınca oturumu kapatır ve sohbeti (`~/.claude/projects` altındaki dosyasını) kalıcı olarak siler.
+- **Sohbet adı ve silme:** Harita kartındaki ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi sohbet listesinde (`/resume`) de görünür. **Sil** düğmesi iki kez basılınca oturumu kapatır ve sohbeti (`~/.claude/projects` altındaki dosyasını) kalıcı olarak siler.
   Bu oturumlar Claude Code'un arka plan oturumlarıdır (`claude --bg`). Agentinan kapansa da çalışmaya devam ederler ve tekrar açınca yeniden bağlanılır. Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz: haritada ve listede soluk, **Uykuda** olarak kalır; terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
   Daha önce hiç onaylanmamış bir klasör seçerseniz Claude'un "bu klasöre güveniyor musun" sorusu terminalde çıkar. Böyle bir oturum Agentinan kapanınca kapanır.
   VS Code'da ya da başka bir terminalde açılan oturumlar sadece izlenir; onlara dışarıdan komut gönderilemez.
@@ -40,8 +40,6 @@ Arayüz beş sekmeden oluşur: **Harita**, **Oturumlar**, **Terminal**, **Git** 
 ## Ekran görüntüleri
 
 ![Yörünge haritası](docs/screenshots/map.png)
-
-![Oturumlar](docs/screenshots/sessions.png)
 
 ![Terminal sekmesi](docs/screenshots/terminal.png)
 
