@@ -1,8 +1,8 @@
 'use strict';
 // The Sezon tab (the setting and the data are still called "xp"). The hero is a live sky: your level is a celestial
 // body that changes with the rank (dust cloud → … → black hole) and grows with the level; a comet on its orbit shows the
-// way to the next level. Below it, plain and dense like the Git tab: today's quests as rings, the week as bars, the
-// log, the badge grid and the lifetime totals.
+// way to the next level. Below it, in one narrow column: today's quests, the week as small bars, the last five
+// events and the earned badges (the rest behind "tümü"). Details are in tooltips, not on the page.
 // Motion only says that something happened: XP that comes in counts up, flies as a comet from where the work was done
 // (the session's planet on the map, the new log row here, the Git / Terminal tab elsewhere); a quest ring fills; a
 // level-up shows a short notice at the top; a new badge's emblem flies to its place. Glow is kept for those two
@@ -365,27 +365,13 @@
     glow(ctx, p.x, p.y, 16, C.busy, 0.55);
   }
 
-  // stars that twinkle behind a sky
-  function makeStars(n, seed) {
-    const R = rng(seed);
-    return Array.from({ length: n }, () => ({ x: R(), y: R(), s: 0.3 + R() * 1.2, p: R() * 6.28, f: 0.5 + R() * 1.5 }));
-  }
-  function drawStars(ctx, stars, w, h, t) {
-    for (const s of stars) {
-      ctx.fillStyle = withAlpha(C.text, (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * s.f + s.p))) * (s.s > 1 ? 1 : 0.7));
-      ctx.beginPath();
-      ctx.arc(s.x * w, s.y * h, s.s, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
   // ---------- the hero sky ----------
-  const sky = { canvas: null, ctx: null, w: 0, h: 0, frac: 0, target: 0, level: 1, pulse: 0, intro: 1, stars: makeStars(90, 7), raf: 0, last: 0 };
+  const sky = { canvas: null, ctx: null, w: 0, h: 0, frac: 0, target: 0, level: 1, pulse: 0, intro: 1, raf: 0, last: 0 };
   function skyGeom() {
     const r = bodyRadius(sky.level);
-    const x = sky.w * 0.7;
-    const y = sky.h * 0.52;
-    const rx = Math.min(sky.w * 0.26, Math.max(r * 3, 150));
+    const x = sky.w / 2;
+    const y = sky.h / 2;
+    const rx = Math.min(sky.w * 0.42, Math.max(r * 2.6, 120));
     return { r, x, y, orbit: { x, y, rx, ry: rx * 0.3, tilt: -0.16 } };
   }
   function skySize() {
@@ -411,7 +397,6 @@
     sky.intro = Math.min(1, sky.intro + dt * 3.5); // ≈ 300 ms, first open only
     const ctx = sky.ctx;
     ctx.clearRect(0, 0, sky.w, sky.h);
-    drawStars(ctx, sky.stars, sky.w, sky.h, calm() ? 0 : t);
     const g = skyGeom();
     const e = 1 - Math.pow(1 - sky.intro, 3);
     const scale = (0.35 + 0.65 * e) * (1 + 0.12 * Math.sin(sky.pulse * Math.PI));
@@ -438,38 +423,36 @@
   function build() {
     built = true;
     $('xpWrap').innerHTML = `
-      <section class="sz-hero glass-panel">
-        <canvas class="sz-sky" id="szSky"></canvas>
-        <div class="sz-hero-tx">
-          <div class="sz-season" id="szSeason"></div>
+      <div class="sz-page">
+        <section class="sz-hero">
+          <canvas class="sz-sky" id="szSky"></canvas>
           <h2 class="sz-rank" id="szRank"></h2>
           <div class="sz-line" id="szLine"></div>
           <div class="sz-prog"><i id="szBar"></i></div>
           <div class="sz-meta" id="szMeta"></div>
-          <div class="sz-ladder" id="szLadder"></div>
-        </div>
-      </section>
-      <div class="sz-cols">
-        <div class="sz-col">
-          <section class="sz-sec">
-            <h3>Bugünün görevleri <span id="szQuestsLeft"></span></h3>
-            <div class="sz-quests" id="szQuests"></div>
-          </section>
-          <section class="sz-sec">
-            <h3>Bu hafta <span id="szWeekSum"></span></h3>
-            <div class="sz-week" id="szWeek"></div>
-          </section>
-        </div>
+        </section>
         <section class="sz-sec">
-          <h3>Son olaylar <span>satıra tıkla: haritada göster</span></h3>
+          <h3>Bugün <span id="szQuestsLeft"></span></h3>
+          <div class="sz-quests" id="szQuests"></div>
+        </section>
+        <section class="sz-sec">
+          <h3>Bu hafta <span id="szWeekSum"></span></h3>
+          <div class="sz-week" id="szWeek"></div>
+        </section>
+        <section class="sz-sec">
+          <h3>Son olaylar</h3>
           <div class="sz-log" id="szLog"></div>
         </section>
-      </div>
-      <section class="sz-sec sz-badges-sec">
-        <h3>Rozetler <span id="szBadgeCount"></span></h3>
-        <div class="sz-badges" id="szBadges"></div>
-      </section>
-      <div class="sz-life" id="szLife"></div>`;
+        <section class="sz-sec">
+          <h3>Rozetler <span id="szBadgeCount"></span><button class="sz-all" id="szAll"></button></h3>
+          <div class="sz-badges" id="szBadges"></div>
+        </section>
+      </div>`;
+    $('szAll').addEventListener('click', () => {
+      allBadges = !allBadges;
+      badgeSig = '';
+      renderBadges(data);
+    });
     sky.canvas = $('szSky');
     sky.ctx = sky.canvas.getContext('2d');
     new ResizeObserver(() => {
@@ -491,11 +474,10 @@
   }
 
   const day = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-  function seasonText(s) {
+  function seasonLeft(s) {
     const left = Math.max(0, s.end - Date.now());
     const d = Math.floor(left / 86400000);
-    const h = Math.floor((left % 86400000) / 3600000);
-    return `Sezon ${day(s.start)} – ${day(s.end - 1)} · ${d ? `${d} gün ` : ''}${h} saat kaldı`;
+    return d ? `sezon bitimine ${d} gün` : `sezon bitimine ${Math.floor(left / 3600000)} saat`;
   }
 
   function when(ts) {
@@ -508,7 +490,7 @@
     return DAYS[(d.getDay() + 6) % 7];
   }
 
-  // a small still picture of a body, for the rank ladder and the level-up notice
+  // a small still picture of a body, for the level-up notice
   function bodyIcon(kind, size, canvas) {
     const c = canvas || document.createElement('canvas');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -521,61 +503,44 @@
     drawBody(ctx, kind, size / 2, size / 2, r, 1.3);
     return c;
   }
-  let ladderSig = '';
-  function renderLadder(level) {
-    const r = ranks();
-    const cur = rankIndex(level);
-    const sig = JSON.stringify([cur, r.length, C.accent]);
-    if (sig === ladderSig) return;
-    ladderSig = sig;
-    const el = $('szLadder');
-    el.innerHTML = '';
-    r.forEach((x, i) => {
-      const step = document.createElement('div');
-      step.className = `sz-step${i < cur ? ' done' : ''}${i === cur ? ' now' : ''}`;
-      step.title = `${x.name} · seviye ${x.level}${i === cur ? ' (şu an)' : ''}`;
-      step.appendChild(bodyIcon(KINDS[i] || 'blackhole', 26));
-      el.appendChild(step);
-    });
-  }
 
-  // the hero's text: level, XP, what is left, the streak
+  // the hero: rank, level and XP, progress, one grey line
   function renderHero(x, prev) {
     const s = x.season;
     const left = Math.max(0, s.need - s.into);
-    $('szSeason').textContent = seasonText(s);
     $('szRank').textContent = s.rank;
     const line = $('szLine');
-    if (!line.firstChild) line.innerHTML = `Seviye <b id="szLevel"></b> · <b id="szXp"></b> XP · <span id="szLeft"></span>`;
+    if (!line.firstChild) line.innerHTML = `Seviye <b id="szLevel"></b> · <b id="szXp"></b> XP`;
     $('szLevel').textContent = s.level;
     // the number counts up only when XP came in, not every time the tab is opened
     if (prev && prev.season.start === s.start && s.xp > shownXp) countUp($('szXp'), shownXp, s.xp);
     else $('szXp').textContent = fmt(s.xp);
     shownXp = s.xp;
-    $('szLeft').textContent = `sonraki seviyeye ${fmt(left)} XP`;
     $('szBar').style.width = `${((s.need ? s.into / s.need : 0) * 100).toFixed(1)}%`;
     const st = x.streak;
-    const streak = st.days ? `seri <b>${st.days} gün</b>${st.mult > 1 ? ` (×${st.mult.toFixed(1)} XP)` : ''}${st.today ? '' : ', bugün bir görev bitirmezsen biter'}` : 'seri yok';
-    const next = s.nextRank ? `sonraki unvan <b>${esc(s.nextRank.name)}</b>, seviye ${s.nextRank.level}` : 'en yüksek unvan';
-    $('szMeta').innerHTML = `${streak} · ${next}`;
-    renderLadder(s.level);
+    const parts = [`sonraki seviyeye ${fmt(left)} XP`];
+    if (st.days > 1) parts.push(`${st.days} günlük seri`);
+    parts.push(seasonLeft(s));
+    $('szMeta').textContent = parts.join(' · ');
+    $('szMeta').title = `Sezon ${day(s.start)} – ${day(s.end - 1)}${s.nextRank ? ` · sonraki unvan ${s.nextRank.name} (seviye ${s.nextRank.level})` : ''}${st.mult > 1 ? ` · seri XP ×${st.mult.toFixed(1)}` : ''}`;
   }
 
-  // today's three quests as rings; a ring fills (CSS transition) when its count changes
+  // today's three quests, one per line; a small ring fills (CSS transition) when its count changes
   let questSig = '';
   function renderQuests(x) {
     const qs = x.quests || [];
     const left = Math.max(0, (x.questsEnd || 0) - Date.now());
-    $('szQuestsLeft').textContent = `${qs.filter((q) => q.doneAt).length}/${qs.length} · yenileri ${Math.floor(left / 3600000)} sa ${Math.floor((left % 3600000) / 60000)} dk sonra`;
+    $('szQuestsLeft').textContent = `${qs.filter((q) => q.doneAt).length}/${qs.length}`;
+    $('szQuestsLeft').title = `Yeni görevler ${Math.floor(left / 3600000)} sa ${Math.floor((left % 3600000) / 60000)} dk sonra`;
     const box = $('szQuests');
     const sig = qs.map((q) => q.id).join();
     if (sig !== questSig) {
       questSig = sig;
       box.innerHTML = qs
         .map(
-          (q) => `<div class="sz-quest" data-q="${esc(q.id)}">
-            <div class="sz-ring"><svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" pathLength="1" style="stroke-dashoffset:1"/></svg><b></b></div>
-            <div><span>${esc(q.text)}</span><small>+${q.xp} XP</small></div>
+          (q) => `<div class="sz-quest" data-q="${esc(q.id)}" title="+${q.xp} XP">
+            <svg class="sz-ring" viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="8"/><circle class="fg" cx="10" cy="10" r="8" pathLength="1" style="stroke-dashoffset:1"/></svg>
+            <span>${esc(q.text)}</span><b></b>
           </div>`,
         )
         .join('');
@@ -586,72 +551,72 @@
       if (!el) continue;
       el.classList.toggle('done', !!q.doneAt);
       el.querySelector('.fg').style.strokeDashoffset = String(1 - Math.min(1, q.have / q.goal));
-      el.querySelector('b').textContent = q.doneAt ? '✓' : `${q.have}/${q.goal}`;
+      el.querySelector('b').textContent = q.doneAt ? 'tamam' : `${q.have}/${q.goal}`;
     }
   }
 
-  // the week as plain bars; heights change in place, so a bar grows when XP comes in
+  // the week as a small row of bars; heights change in place, so a bar grows when XP comes in
   function renderWeek(x) {
     const max = Math.max(100, ...x.days.map((d) => d.xp));
     const todayIdx = x.days.findIndex((d) => d.start <= Date.now() && Date.now() < d.start + 86400000);
     const box = $('szWeek');
-    if (!box.firstChild) box.innerHTML = DAYS.map((n) => `<div class="sz-day"><em></em><div class="sz-bar" style="height:0"></div><span>${n}</span></div>`).join('');
+    if (!box.firstChild) box.innerHTML = DAYS.map((n) => `<div class="sz-day"><div class="sz-bar" style="height:0"></div><span>${n}</span></div>`).join('');
     [...box.children].forEach((el, i) => {
       const d = x.days[i];
       el.classList.toggle('today', i === todayIdx);
       el.classList.toggle('future', d.future);
-      el.querySelector('em').textContent = d.xp ? fmt(d.xp) : '';
-      el.querySelector('.sz-bar').style.height = d.xp ? `${Math.max(3, (d.xp / max) * 110)}px` : '0';
+      el.classList.toggle('has', d.xp > 0);
+      el.querySelector('.sz-bar').style.height = d.xp ? `${Math.max(2, (d.xp / max) * 40)}px` : '0';
       el.title = d.future
         ? 'Henüz gelmedi'
         : `${new Date(d.start).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}: ${fmt(d.xp)} XP` +
           (d.xp ? `\n${d.tasks} görev · ${d.commits} commit · ${d.pushes} push/PR · ${d.files} dosya · ${d.replies} hızlı cevap${d.bonus ? ` · seri +${fmt(d.bonus)}` : ''}${d.questXp ? ` · görev +${fmt(d.questXp)}` : ''}` : '');
     });
-    const active = x.days.filter((d) => d.xp).length;
-    $('szWeekSum').textContent = `${fmt(x.season.xp)} XP · ${active} aktif gün`;
+    $('szWeekSum').textContent = `${fmt(x.season.xp)} XP`;
   }
 
   const evKey = (e) => `${e.type}:${e.ts}:${e.file || ''}`;
   const KIND = { task: 'görev', commit: 'commit', push: 'push/PR', file: 'dosya', reply: 'hızlı cevap', quest: 'günlük görev', streak: 'seri' };
+  const LOG_ROWS = 5;
   function renderLog(x, prev) {
     const old = new Set(prev && prev.season.start === x.season.start ? prev.feed.map(evKey) : []);
     const live = new Set(D.snap().sessions.map((s) => s.project));
     $('szLog').innerHTML = x.feed.length
       ? x.feed
-          .slice(0, 40)
+          .slice(0, LOG_ROWS)
           .map((e) => {
             const t = TYPES[e.type] || TYPES.task;
             const onMap = e.project && live.has(e.project);
-            const what = e.quest || [e.project, e.file].filter(Boolean).join(' · ') || '—';
-            return `<div class="sz-ev ${t.cls}${prev && !old.has(evKey(e)) ? ' fresh' : ''}${onMap ? ' link' : ''}" data-k="${esc(evKey(e))}" data-project="${esc(e.project || '')}"${onMap ? ' title="Bu projenin gezegenini haritada göster"' : ''}><i></i><time>${when(e.ts)}</time><span class="k">${KIND[e.type] || esc(e.type)}</span><span class="w">${esc(what)}</span><b>+${e.xp}</b></div>`;
+            const what = e.quest || e.project || '—';
+            return `<div class="sz-ev ${t.cls}${prev && !old.has(evKey(e)) ? ' fresh' : ''}${onMap ? ' link' : ''}" data-k="${esc(evKey(e))}" data-project="${esc(e.project || '')}" title="${esc([e.project, e.file].filter(Boolean).join(' · '))}${onMap ? '\nTıkla: haritada göster' : ''}"><i></i><time>${when(e.ts)}</time><span class="k">${KIND[e.type] || esc(e.type)}</span><span class="w">${esc(what)}</span><b>+${e.xp}</b></div>`;
           })
           .join('')
       : `<div class="sz-empty">Bu sezon henüz XP yok.</div>`;
   }
 
+  // badges: the earned ones as small emblems; "tümü" also shows the rest, dim
   let badgeSig = '';
+  let allBadges = false;
   function renderBadges(x) {
     const fresh = new Set(seen && seen.badges ? x.badges.filter((b) => b.earnedAt && !seen.badges.includes(b.id)).map((b) => b.id) : []);
-    const sig = JSON.stringify([x.badges.map((b) => [b.have, b.earnedAt]), [...fresh]]);
+    const sig = JSON.stringify([x.badges.map((b) => [b.have, b.earnedAt]), [...fresh], allBadges]);
     if (sig === badgeSig) return;
     badgeSig = sig;
     const got = x.badges.filter((b) => b.earnedAt).length;
     $('szBadgeCount').textContent = `${got}/${x.badges.length}`;
-    const list = x.badges.slice().sort((a, b) => (b.earnedAt ? 1 : 0) - (a.earnedAt ? 1 : 0) || (b.earnedAt || 0) - (a.earnedAt || 0) || b.have / b.goal - a.have / a.goal);
-    $('szBadges').innerHTML = list
-      .map((b) => {
-        const on = !!b.earnedAt;
-        const info = on ? `${esc(b.desc)} · ${day(b.earnedAt)}` : `${esc(b.desc)} · ${fmt(b.have)}/${fmt(b.goal)}`;
-        return `<div class="sz-bdg tier${b.tier}${on ? ' on' : ''}${fresh.has(b.id) ? ' new' : ''}" data-id="${esc(b.id)}" title="${esc(TIERS[b.tier])} rozet · ${esc(b.desc)}">
-          <i>${icon(b.icon)}</i><b>${esc(b.name)}</b><small>${info}</small>${fresh.has(b.id) ? '<em>yeni</em>' : ''}
-        </div>`;
-      })
-      .join('');
-  }
-
-  function renderLife(x) {
-    const l = x.lifetime;
-    $('szLife').innerHTML = `Toplam: <b>${fmt(l.xp)}</b> XP · <b>${fmt(l.tasks)}</b> görev · <b>${fmt(l.commits)}</b> commit · <b>${fmt(l.pushes)}</b> push/PR · en iyi sezon seviye <b>${l.bestWeekLevel}</b>`;
+    $('szAll').textContent = allBadges ? 'kazanılanlar' : 'tümü';
+    const list = x.badges
+      .filter((b) => allBadges || b.earnedAt)
+      .sort((a, b) => (b.earnedAt ? 1 : 0) - (a.earnedAt ? 1 : 0) || (b.earnedAt || 0) - (a.earnedAt || 0) || b.have / b.goal - a.have / a.goal);
+    $('szBadges').innerHTML = list.length
+      ? list
+          .map((b) => {
+            const on = !!b.earnedAt;
+            const info = on ? `${TIERS[b.tier]} · ${day(b.earnedAt)}` : `${fmt(b.have)}/${fmt(b.goal)}`;
+            return `<div class="sz-bdg tier${b.tier}${on ? ' on' : ''}${fresh.has(b.id) ? ' new' : ''}" data-id="${esc(b.id)}" title="${esc(b.name)}\n${esc(b.desc)}\n${esc(info)}"><i>${icon(b.icon)}</i></div>`;
+          })
+          .join('')
+      : `<div class="sz-empty">Henüz rozet yok.</div>`;
   }
 
   function render(x, prev) {
@@ -681,7 +646,6 @@
     renderWeek(x);
     renderLog(x, prev);
     renderBadges(x);
-    renderLife(x);
   }
 
   // ---------- flights: comets and emblems that travel across the window ----------
@@ -1009,7 +973,6 @@
   window.addEventListener('dash:theme', () => {
     readColors();
     alphaCache.clear();
-    ladderSig = '';
     if (data && built) render(data, null);
   });
   document.addEventListener('visibilitychange', () => {
@@ -1017,7 +980,7 @@
   });
   setInterval(() => {
     if (data && built) {
-      $('szSeason').textContent = seasonText(data.season);
+      renderHero(data, null);
       renderQuests(data);
     }
   }, 60_000);
