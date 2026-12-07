@@ -35,210 +35,214 @@
           <div class="today" id="today"></div>
           <button class="btn waitq-btn" id="waitBtn" hidden title="Onay ya da cevap bekleyen oturumlar"><i data-icon="bell"></i>Bekleyen <b id="waitN">0</b></button>
           <button class="btn" id="bcBtn" title="Aynı komutu birden çok oturuma gönder"><i data-icon="send"></i>Toplu komut</button>
+          <button class="btn icon-only" id="splitBtn" title="Ekranı böl: solda bu sekme, sağda terminal"><i data-icon="columns"></i></button>
           <button class="btn" id="dockBtn" title="Terminal çekmecesi"><i data-icon="terminal"></i>Terminal</button>
           <button class="btn primary" id="newBtn" title="Agentinan'dan başlatılan oturumlara komut verebilirsin"><i data-icon="plus"></i>Yeni oturum</button>
         </header>
         <div class="waitq glass" id="waitPanel" hidden></div>
 
-        <section class="view" data-view="map">
-          <div class="map-card glass" id="mapCard" hidden></div>
-          <div class="legend glass">
-            <span><i class="sdot busy"></i>Çalışıyor</span>
-            <span><i class="sdot waiting"></i>Seni bekliyor</span>
-            <span><i class="sdot idle"></i>Boşta</span>
-            <span><i class="sdot moon"></i>Alt ajan</span>
-          </div>
-          <div class="hint">Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki · G: branch galaksisi</div>
-          <div class="galaxy-bar glass" id="galaxyBar" hidden>
-            <button class="btn sm ghost" id="galaxyBack" title="Haritaya dön (Esc)"><i data-icon="orbit"></i>Harita</button>
-            <span class="gx-title" id="galaxyTitle"></span>
-            <span class="gx-info" id="galaxyInfo"></span>
-            <button class="btn sm ghost icon-only" id="galaxyFetch" title="origin'den getir (git fetch)"><i data-icon="refresh"></i></button>
-          </div>
-          <button class="btn sm replay-btn glass" id="replayBtn" title="Bugünün oturumlarını hızlıca yeniden oynat"><i data-icon="play"></i>Günü oynat</button>
-          <div class="replay-bar glass" id="replayBar" hidden>
-            <button class="btn sm ghost icon-only" id="replayPlay" title="Duraklat (Boşluk)"><i data-icon="pause"></i></button>
-            <input type="range" id="replayRange" min="0" max="1000" value="0" aria-label="Günün saati">
-            <span class="replay-time" id="replayTime">--:--</span>
-            <button class="btn sm ghost icon-only" id="replayClose" title="Canlıya dön (Esc)"><i data-icon="x"></i></button>
-          </div>
-          <div class="empty-map" id="empty3d" hidden>
-            <p>Yörüngede oturum yok</p>
-            <span>VS Code'da Claude'u aç ya da buradan <b>Yeni oturum</b> başlat.</span>
-          </div>
-          <div class="tooltip glass" id="tip" hidden></div>
-        </section>
+        <div class="views" id="views">
+          <section class="view" data-view="map">
+            <div class="map-card glass" id="mapCard" hidden></div>
+            <div class="legend glass">
+              <span><i class="sdot busy"></i>Çalışıyor</span>
+              <span><i class="sdot waiting"></i>Seni bekliyor</span>
+              <span><i class="sdot idle"></i>Boşta</span>
+              <span><i class="sdot moon"></i>Alt ajan</span>
+            </div>
+            <div class="hint">Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki · G: branch galaksisi</div>
+            <div class="galaxy-bar glass" id="galaxyBar" hidden>
+              <button class="btn sm ghost" id="galaxyBack" title="Haritaya dön (Esc)"><i data-icon="orbit"></i>Harita</button>
+              <span class="gx-title" id="galaxyTitle"></span>
+              <span class="gx-info" id="galaxyInfo"></span>
+              <button class="btn sm ghost icon-only" id="galaxyFetch" title="origin'den getir (git fetch)"><i data-icon="refresh"></i></button>
+            </div>
+            <button class="btn sm replay-btn glass" id="replayBtn" title="Bugünün oturumlarını hızlıca yeniden oynat"><i data-icon="play"></i>Günü oynat</button>
+            <div class="replay-bar glass" id="replayBar" hidden>
+              <button class="btn sm ghost icon-only" id="replayPlay" title="Duraklat (Boşluk)"><i data-icon="pause"></i></button>
+              <input type="range" id="replayRange" min="0" max="1000" value="0" aria-label="Günün saati">
+              <span class="replay-time" id="replayTime">--:--</span>
+              <button class="btn sm ghost icon-only" id="replayClose" title="Canlıya dön (Esc)"><i data-icon="x"></i></button>
+            </div>
+            <div class="empty-map" id="empty3d" hidden>
+              <p>Yörüngede oturum yok</p>
+              <span>VS Code'da Claude'u aç ya da buradan <b>Yeni oturum</b> başlat.</span>
+            </div>
+            <div class="tooltip glass" id="tip" hidden></div>
+          </section>
 
-        <section class="view" data-view="terminal">
-          <div class="panel glass-panel term-panel">
-            <aside class="tlist" id="tlist"></aside>
-            <div class="tmain" id="tmain">
-              <div class="con-head">
-                <div class="con-title" id="conTitle"></div>
-                <span class="spacer"></span>
-                <button class="btn" id="conApprove" title="Claude'un sorduğu onayı verir (Enter)"><i data-icon="check"></i>Onayla</button>
-                <button class="btn" id="conReject" title="Soruyu reddeder ya da Claude'u durdurur (Esc)"><i data-icon="x"></i>Reddet / Durdur</button>
-                <button class="btn danger" id="conStop" title="Oturumu tamamen kapatır"><i data-icon="power"></i><span>Oturumu kapat</span></button>
-              </div>
-              <div class="con-note" id="conNote"></div>
-              <div class="term"></div>
-            </div>
-            <div class="tempty" id="tempty" hidden>
-              <div class="tempty-icon"><i data-icon="terminal"></i></div>
-              <h2>Komut verebileceğin oturum yok</h2>
-              <p>Komut vermek için oturumu Agentinan'dan başlatman gerekiyor. VS Code'da açtığın oturumlar sadece izlenebilir.</p>
-              <button class="btn primary" id="temptyNew"><i data-icon="plus"></i>Yeni oturum başlat</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="view" data-view="git">
-          <div class="panel glass-panel git-panel">
-            <div class="gchanges">
-              <div class="g-head" id="gHead"></div>
-              <div class="g-commit">
-                <textarea id="gMsg" rows="2" placeholder="Commit mesajı (Ctrl+Enter)"></textarea>
-                <button class="btn primary" id="gCommit"><i data-icon="check"></i><span>Commit</span></button>
-              </div>
-              <div class="g-files" id="gFiles"></div>
-            </div>
-            <div class="gview">
-              <div class="gview-head">
-                <div class="seg" id="gMode">
-                  <button data-m="diff"><i data-icon="file"></i>Fark</button>
-                  <button data-m="history"><i data-icon="history"></i>Geçmiş</button>
+          <section class="view" data-view="terminal">
+            <div class="panel glass-panel term-panel">
+              <aside class="tlist" id="tlist"></aside>
+              <div class="tmain" id="tmain">
+                <div class="con-head">
+                  <div class="con-title" id="conTitle"></div>
+                  <span class="spacer"></span>
+                  <button class="btn" id="conApprove" title="Claude'un sorduğu onayı verir (Enter)"><i data-icon="check"></i>Onayla</button>
+                  <button class="btn" id="conReject" title="Soruyu reddeder ya da Claude'u durdurur (Esc)"><i data-icon="x"></i>Reddet / Durdur</button>
+                  <button class="btn danger" id="conStop" title="Oturumu tamamen kapatır"><i data-icon="power"></i><span>Oturumu kapat</span></button>
                 </div>
-                <span class="gview-title" id="gTitle"></span>
+                <div class="con-note" id="conNote"></div>
+                <div class="term"></div>
               </div>
-              <div class="gview-body" id="gBody"></div>
+              <div class="tempty" id="tempty" hidden>
+                <div class="tempty-icon"><i data-icon="terminal"></i></div>
+                <h2>Komut verebileceğin oturum yok</h2>
+                <p>Komut vermek için oturumu Agentinan'dan başlatman gerekiyor. VS Code'da açtığın oturumlar sadece izlenebilir.</p>
+                <button class="btn primary" id="temptyNew"><i data-icon="plus"></i>Yeni oturum başlat</button>
+              </div>
             </div>
-            <div class="tempty" id="gEmpty" hidden>
-              <div class="tempty-icon"><i data-icon="branch"></i></div>
-              <h2>Git deposu bulunamadı</h2>
-              <p>Oturumlarının çalıştığı klasörlerde git deposu yok. Bir depoyu elle ekleyebilirsin.</p>
-              <button class="btn primary" id="gEmptyAdd"><i data-icon="plus"></i>Depo ekle</button>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="view" data-view="xp">
-          <div class="xp-wrap" id="xpWrap">
-            <div class="xp-loading" id="xpLoading"><i class="xp-spin"></i>Yükleniyor…</div>
-          </div>
-        </section>
+          <section class="view" data-view="git">
+            <div class="panel glass-panel git-panel">
+              <div class="gchanges">
+                <div class="g-head" id="gHead"></div>
+                <div class="g-commit">
+                  <textarea id="gMsg" rows="2" placeholder="Commit mesajı (Ctrl+Enter)"></textarea>
+                  <button class="btn primary" id="gCommit"><i data-icon="check"></i><span>Commit</span></button>
+                </div>
+                <div class="g-files" id="gFiles"></div>
+              </div>
+              <div class="gview">
+                <div class="gview-head">
+                  <div class="seg" id="gMode">
+                    <button data-m="diff"><i data-icon="file"></i>Fark</button>
+                    <button data-m="history"><i data-icon="history"></i>Geçmiş</button>
+                  </div>
+                  <span class="gview-title" id="gTitle"></span>
+                </div>
+                <div class="gview-body" id="gBody"></div>
+              </div>
+              <div class="tempty" id="gEmpty" hidden>
+                <div class="tempty-icon"><i data-icon="branch"></i></div>
+                <h2>Git deposu bulunamadı</h2>
+                <p>Oturumlarının çalıştığı klasörlerde git deposu yok. Bir depoyu elle ekleyebilirsin.</p>
+                <button class="btn primary" id="gEmptyAdd"><i data-icon="plus"></i>Depo ekle</button>
+              </div>
+            </div>
+          </section>
 
-        <section class="view" data-view="settings">
-          <div class="panel glass-panel settings">
-            <div class="set-group">
-              <h3><i data-icon="bell"></i>Bildirimler</h3>
-              <label class="set-row">
-                <div><b>Seni beklediğinde bildir</b><span>Bir oturum onay ya da cevap beklediğinde</span></div>
-                <input type="checkbox" class="switch" id="nWaiting" />
-              </label>
-              <label class="set-row">
-                <div><b>Bitirdiğinde bildir</b><span>Bir oturum işini bitirdiğinde (pencere öndeyken gelmez)</span></div>
-                <input type="checkbox" class="switch" id="nDone" />
-              </label>
-              <label class="set-row">
-                <div><b>Kapatınca tepside kalsın</b><span>Pencereyi kapatınca Agentinan sistem tepsisinde çalışmaya devam eder, bildirimler gelmeye devam eder. Tamamen çıkmak için tepsi menüsünden Çıkış.</span></div>
-                <input type="checkbox" class="switch" id="trayKeep" />
-              </label>
+          <section class="view" data-view="xp">
+            <div class="xp-wrap" id="xpWrap">
+              <div class="xp-loading" id="xpLoading"><i class="xp-spin"></i>Yükleniyor…</div>
             </div>
-            <div class="set-group">
-              <h3><i data-icon="refresh"></i>Açılışta geri getir</h3>
-              <label class="set-row">
-                <div><b>Oturumları geri getir</b><span>Agentinan'ın kendi çalıştırdığı oturumlar (güvenilmeyen klasörler) uygulama kapanınca biter. Açılışta <code>claude --resume</code> ile kaldıkları yerden yeniden başlar.</span></div>
-                <input type="checkbox" class="switch" id="restoreOwn" />
-              </label>
-              <label class="set-row">
-                <div><b>Terminalleri geri getir</b><span>Alttaki çekmecedeki terminaller aynı klasörlerde yeniden açılır. İçerikleri ve çalışan komutlar geri gelmez.</span></div>
-                <input type="checkbox" class="switch" id="restoreShells" />
-              </label>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="trophy"></i>Sezon ve rozetler</h3>
-              <label class="set-row">
-                <div><b>Sezon sekmesini göster</b><span>Bitirilen görevler, commit'ler, push ve PR'lar, yazılan dosyalar ve hızlı cevaplar XP kazandırır. Her pazartesi yeni sezon başlar; rozetler kalıcıdır. Hepsi Claude Code'un kendi kayıtlarından hesaplanır.</span></div>
-                <input type="checkbox" class="switch" id="xpOn" />
-              </label>
-              <label class="set-row">
-                <div><b>Seviye ve rozet bildirimleri</b><span>Seviye atlayınca ya da yeni bir rozet kazanınca masaüstü bildirimi gelir</span></div>
-                <input type="checkbox" class="switch" id="nXp" />
-              </label>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="terminal"></i>Klavye kısayolları</h3>
-              <div class="set-row">
-                <div><b>Terminal çekmecesini aç / kapat</b><span>Sağ üstteki Terminal düğmesi</span></div>
-                <div class="key-set"><button class="btn sm key-btn" data-key="dock"></button><button class="btn sm ghost" data-key-reset="dock" title="Varsayılana dön">Sıfırla</button></div>
+          </section>
+
+          <section class="view" data-view="settings">
+            <div class="panel glass-panel settings">
+              <div class="set-group">
+                <h3><i data-icon="bell"></i>Bildirimler</h3>
+                <label class="set-row">
+                  <div><b>Seni beklediğinde bildir</b><span>Bir oturum onay ya da cevap beklediğinde</span></div>
+                  <input type="checkbox" class="switch" id="nWaiting" />
+                </label>
+                <label class="set-row">
+                  <div><b>Bitirdiğinde bildir</b><span>Bir oturum işini bitirdiğinde (pencere öndeyken gelmez)</span></div>
+                  <input type="checkbox" class="switch" id="nDone" />
+                </label>
+                <label class="set-row">
+                  <div><b>Kapatınca tepside kalsın</b><span>Pencereyi kapatınca Agentinan sistem tepsisinde çalışmaya devam eder, bildirimler gelmeye devam eder. Tamamen çıkmak için tepsi menüsünden Çıkış.</span></div>
+                  <input type="checkbox" class="switch" id="trayKeep" />
+                </label>
               </div>
-              <div class="set-row">
-                <div><b>Yeni oturum aç</b><span>Sağ üstteki Yeni oturum düğmesi</span></div>
-                <div class="key-set"><button class="btn sm key-btn" data-key="newSession"></button><button class="btn sm ghost" data-key-reset="newSession" title="Varsayılana dön">Sıfırla</button></div>
+              <div class="set-group">
+                <h3><i data-icon="refresh"></i>Açılışta geri getir</h3>
+                <label class="set-row">
+                  <div><b>Oturumları geri getir</b><span>Agentinan'ın kendi çalıştırdığı oturumlar (güvenilmeyen klasörler) uygulama kapanınca biter. Açılışta <code>claude --resume</code> ile kaldıkları yerden yeniden başlar.</span></div>
+                  <input type="checkbox" class="switch" id="restoreOwn" />
+                </label>
+                <label class="set-row">
+                  <div><b>Terminalleri geri getir</b><span>Alttaki çekmecedeki terminaller aynı klasörlerde yeniden açılır. İçerikleri ve çalışan komutlar geri gelmez.</span></div>
+                  <input type="checkbox" class="switch" id="restoreShells" />
+                </label>
               </div>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="zap"></i>Kullanım limitleri</h3>
-              <div class="set-row">
-                <div><b>Plan limitlerini üst çubukta göster</b><span id="limState">—</span></div>
-                <button class="btn sm" id="limToggle">Etkinleştir</button>
+              <div class="set-group">
+                <h3><i data-icon="trophy"></i>Sezon ve rozetler</h3>
+                <label class="set-row">
+                  <div><b>Sezon sekmesini göster</b><span>Bitirilen görevler, commit'ler, push ve PR'lar, yazılan dosyalar ve hızlı cevaplar XP kazandırır. Her pazartesi yeni sezon başlar; rozetler kalıcıdır. Hepsi Claude Code'un kendi kayıtlarından hesaplanır.</span></div>
+                  <input type="checkbox" class="switch" id="xpOn" />
+                </label>
+                <label class="set-row">
+                  <div><b>Seviye ve rozet bildirimleri</b><span>Seviye atlayınca ya da yeni bir rozet kazanınca masaüstü bildirimi gelir</span></div>
+                  <input type="checkbox" class="switch" id="nXp" />
+                </label>
               </div>
-              <label class="set-row">
-                <div><b>Limit dolarken bildir</b><span>5 saatlik ya da haftalık limit %80 ve %95'i geçince</span></div>
-                <input type="checkbox" class="switch" id="nLimits" />
-              </label>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="flame"></i>Zorlanma uyarısı</h3>
-              <label class="set-row">
-                <div><b>Oturumların başlattığı ağır işlemleri göster</b><span>Bir Claude oturumunun başlattığı işlem uzun süre işlemciyi ya da belleği aşırı kullanırsa ekranın kenarları kırmızı yanar</span></div>
-                <input type="checkbox" class="switch" id="hogAlertSw" />
-              </label>
-              <div class="set-row">
-                <div><b>İşlemci sınırı</b><span>Bir işlem bir çekirdeğin yüzde kaçını kullanırsa (%100 = 1 çekirdek, %180 = neredeyse 2 çekirdek)</span></div>
-                <div class="seg" data-setting="hogCpu"><button data-v="60">%60</button><button data-v="90">%90</button><button data-v="180">%180</button></div>
-              </div>
-              <div class="set-row">
-                <div><b>Ne kadar sürerse</b><span>Kısa süreli yükler (derleme, test) uyarı vermesin diye</span></div>
-                <div class="seg" data-setting="hogSecs"><button data-v="8">8 sn</button><button data-v="15">15 sn</button><button data-v="30">30 sn</button></div>
-              </div>
-              <div class="set-row">
-                <div><b>Bellek sınırı</b><span>Bir işlem RAM'in yüzde kaçını kullanırsa</span></div>
-                <div class="seg" data-setting="hogMem"><button data-v="20">%20</button><button data-v="30">%30</button><button data-v="50">%50</button></div>
-              </div>
-              <div class="set-row">
-                <div><b>Yok sayılan programlar</b><span id="hogIgnoreList">—</span></div>
-              </div>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="palette"></i>Tema</h3>
-              <div class="theme-grid" id="themeGrid"></div>
-            </div>
-            <div class="set-group">
-              <h3><i data-icon="zap"></i>Görüntü</h3>
-              <div class="set-row">
-                <div><b>Yazı boyutu</b><span>Tüm pencere birlikte büyür ya da küçülür. Kısayol: <code>Ctrl +</code> / <code>Ctrl -</code>, <code>Ctrl 0</code> sıfırlar</span></div>
-                <div class="stepper" data-step="uiScale"><button data-d="-1" title="Küçült">−</button><output></output><button data-d="1" title="Büyüt">+</button><button class="btn sm ghost" data-d="0" title="Varsayılana dön">Sıfırla</button></div>
-              </div>
-              <div class="set-row">
-                <div><b>Terminal yazı boyutu</b><span>Oturum terminali ve alttaki çekmecedeki terminaller. Kısayol: terminalin üstünde <code>Ctrl</code> + fare tekerleği</span></div>
-                <div class="stepper" data-step="termFont"><button data-d="-1" title="Küçült">−</button><output></output><button data-d="1" title="Büyüt">+</button><button class="btn sm ghost" data-d="0" title="Varsayılana dön">Sıfırla</button></div>
-              </div>
-              <div class="set-row">
-                <div><b>Harita kalitesi</b><span>Bilgisayar ısınırsa ya da fan çalışırsa “Düşük”e al</span></div>
-                <div class="seg" id="quality">
-                  <button data-q="high">Yüksek</button>
-                  <button data-q="low">Düşük</button>
+              <div class="set-group">
+                <h3><i data-icon="terminal"></i>Klavye kısayolları</h3>
+                <div class="set-row">
+                  <div><b>Terminal çekmecesini aç / kapat</b><span>Sağ üstteki Terminal düğmesi</span></div>
+                  <div class="key-set"><button class="btn sm key-btn" data-key="dock"></button><button class="btn sm ghost" data-key-reset="dock" title="Varsayılana dön">Sıfırla</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Yeni oturum aç</b><span>Sağ üstteki Yeni oturum düğmesi</span></div>
+                  <div class="key-set"><button class="btn sm key-btn" data-key="newSession"></button><button class="btn sm ghost" data-key-reset="newSession" title="Varsayılana dön">Sıfırla</button></div>
                 </div>
               </div>
+              <div class="set-group">
+                <h3><i data-icon="zap"></i>Kullanım limitleri</h3>
+                <div class="set-row">
+                  <div><b>Plan limitlerini üst çubukta göster</b><span id="limState">—</span></div>
+                  <button class="btn sm" id="limToggle">Etkinleştir</button>
+                </div>
+                <label class="set-row">
+                  <div><b>Limit dolarken bildir</b><span>5 saatlik ya da haftalık limit %80 ve %95'i geçince</span></div>
+                  <input type="checkbox" class="switch" id="nLimits" />
+                </label>
+              </div>
+              <div class="set-group">
+                <h3><i data-icon="flame"></i>Zorlanma uyarısı</h3>
+                <label class="set-row">
+                  <div><b>Oturumların başlattığı ağır işlemleri göster</b><span>Bir Claude oturumunun başlattığı işlem uzun süre işlemciyi ya da belleği aşırı kullanırsa ekranın kenarları kırmızı yanar</span></div>
+                  <input type="checkbox" class="switch" id="hogAlertSw" />
+                </label>
+                <div class="set-row">
+                  <div><b>İşlemci sınırı</b><span>Bir işlem bir çekirdeğin yüzde kaçını kullanırsa (%100 = 1 çekirdek, %180 = neredeyse 2 çekirdek)</span></div>
+                  <div class="seg" data-setting="hogCpu"><button data-v="60">%60</button><button data-v="90">%90</button><button data-v="180">%180</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Ne kadar sürerse</b><span>Kısa süreli yükler (derleme, test) uyarı vermesin diye</span></div>
+                  <div class="seg" data-setting="hogSecs"><button data-v="8">8 sn</button><button data-v="15">15 sn</button><button data-v="30">30 sn</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Bellek sınırı</b><span>Bir işlem RAM'in yüzde kaçını kullanırsa</span></div>
+                  <div class="seg" data-setting="hogMem"><button data-v="20">%20</button><button data-v="30">%30</button><button data-v="50">%50</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Yok sayılan programlar</b><span id="hogIgnoreList">—</span></div>
+                </div>
+              </div>
+              <div class="set-group">
+                <h3><i data-icon="palette"></i>Tema</h3>
+                <div class="theme-grid" id="themeGrid"></div>
+              </div>
+              <div class="set-group">
+                <h3><i data-icon="zap"></i>Görüntü</h3>
+                <div class="set-row">
+                  <div><b>Yazı boyutu</b><span>Tüm pencere birlikte büyür ya da küçülür. Kısayol: <code>Ctrl +</code> / <code>Ctrl -</code>, <code>Ctrl 0</code> sıfırlar</span></div>
+                  <div class="stepper" data-step="uiScale"><button data-d="-1" title="Küçült">−</button><output></output><button data-d="1" title="Büyüt">+</button><button class="btn sm ghost" data-d="0" title="Varsayılana dön">Sıfırla</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Terminal yazı boyutu</b><span>Oturum terminali ve alttaki çekmecedeki terminaller. Kısayol: terminalin üstünde <code>Ctrl</code> + fare tekerleği</span></div>
+                  <div class="stepper" data-step="termFont"><button data-d="-1" title="Küçült">−</button><output></output><button data-d="1" title="Büyüt">+</button><button class="btn sm ghost" data-d="0" title="Varsayılana dön">Sıfırla</button></div>
+                </div>
+                <div class="set-row">
+                  <div><b>Harita kalitesi</b><span>Bilgisayar ısınırsa ya da fan çalışırsa “Düşük”e al</span></div>
+                  <div class="seg" id="quality">
+                    <button data-q="high">Yüksek</button>
+                    <button data-q="low">Düşük</button>
+                  </div>
+                </div>
+              </div>
+              <div class="set-group">
+                <h3><i data-icon="info"></i>Hakkında</h3>
+                <div class="set-row"><div><b>İzlenen klasör</b><span id="claudeDir">—</span></div></div>
+                <div class="set-row"><div><b>Maliyet</b><span>API liste fiyatlarıyla tahmindir; Pro ve Max aboneliğinde bu tutarı ödemezsin.</span></div></div>
+              </div>
             </div>
-            <div class="set-group">
-              <h3><i data-icon="info"></i>Hakkında</h3>
-              <div class="set-row"><div><b>İzlenen klasör</b><span id="claudeDir">—</span></div></div>
-              <div class="set-row"><div><b>Maliyet</b><span>API liste fiyatlarıyla tahmindir; Pro ve Max aboneliğinde bu tutarı ödemezsin.</span></div></div>
-            </div>
-          </div>
-        </section>
+          </section>
+          <div class="split-grip" id="splitGrip" title="Sürükle: genişlik · çift tık: eşit böl"></div>
+        </div>
 
         <!-- a plain terminal drawer for running projects (dock.js) -->
         <div class="dock glass" id="dock" hidden>

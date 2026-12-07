@@ -70,11 +70,21 @@ const statusPill = (s) =>
 
 
 // ---------- tabs ----------
+// Split screen: the terminal stays on the right while the map, Git, Sezon or settings are on the left. Then "terminal"
+// is never the tab itself: opening it only brings the right side forward (dash:term).
+let split = false;
+let leftTab = 'map';
+const termShown = () => tab === 'terminal' || split;
 function setTab(name) {
   if (!TITLES[name]) return;
+  if (split && name === 'terminal') {
+    window.dispatchEvent(new CustomEvent('dash:term'));
+    return;
+  }
+  if (name !== 'terminal') leftTab = name;
   tab = name;
   document.body.dataset.tab = name;
-  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
+  for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name || (split && b.dataset.tab === 'terminal'));
   $('viewTitle').textContent = TITLES[name];
   renderSub();
   try {
@@ -83,6 +93,60 @@ function setTab(name) {
   window.dispatchEvent(new CustomEvent('dash:tab', { detail: name }));
 }
 for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => setTab(b.dataset.tab));
+
+const SPLIT_MIN = 360; // px, each side
+function splitWidth(frac) {
+  const w = $('views').clientWidth || innerWidth;
+  return Math.round(Math.min(w - SPLIT_MIN, Math.max(SPLIT_MIN, w * frac)));
+}
+let splitFrac = 0.45;
+function applySplitWidth() {
+  if (split) document.body.style.setProperty('--split', splitWidth(splitFrac) + 'px');
+}
+function setSplit(on) {
+  split = on;
+  try {
+    localStorage.setItem('split', on ? '1' : '');
+  } catch {}
+  document.body.classList.toggle('split', on);
+  $('splitBtn').classList.toggle('on', on);
+  applySplitWidth();
+  setTab(tab === 'terminal' ? leftTab : tab); // redraws the rail; the terminal tab on its own makes room for the left one
+  window.dispatchEvent(new CustomEvent('dash:term'));
+}
+$('splitBtn').addEventListener('click', () => setSplit(!split));
+window.addEventListener('resize', applySplitWidth);
+// the grip between the two sides: drag to resize, double click for half and half
+{
+  const grip = $('splitGrip');
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    document.body.classList.add('split-drag');
+    const box = $('views').getBoundingClientRect();
+    const move = (ev) => {
+      splitFrac = (box.right - ev.clientX) / box.width;
+      applySplitWidth();
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      document.body.classList.remove('split-drag');
+      try {
+        localStorage.setItem('splitFrac', String(splitFrac));
+      } catch {}
+      window.dispatchEvent(new CustomEvent('dash:term'));
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up, { once: true });
+  });
+  grip.addEventListener('dblclick', () => {
+    splitFrac = 0.5;
+    applySplitWidth();
+    try {
+      localStorage.setItem('splitFrac', '0.5');
+    } catch {}
+  });
+}
 
 function renderSub() {
   const n = snap.sessions.length;
@@ -934,6 +998,7 @@ window.dash = {
   selected: () => selected,
   select,
   tab: () => tab,
+  termShown,
   setTab,
   settings: () => settings,
 };
@@ -968,3 +1033,7 @@ try {
 } catch {}
 if (!TITLES[startTab]) startTab = 'map'; // e.g. the Oturumlar tab, which is gone
 setTab(startTab);
+try {
+  splitFrac = Math.min(0.8, Math.max(0.2, Number(localStorage.getItem('splitFrac')) || 0.45));
+  if (localStorage.getItem('split') === '1') setSplit(true);
+} catch {}

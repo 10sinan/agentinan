@@ -86,7 +86,7 @@
 
   function fitNow() {
     const t = current && terms.get(current);
-    if (!t || D.tab() !== 'terminal') return;
+    if (!t || !D.termShown()) return;
     try {
       t.fit.fit();
     } catch {}
@@ -167,12 +167,20 @@
       : `${s ? s.cwd + ' · ' : ''}Agentinan'ı kapatsan da arka planda çalışmaya devam eder.`;
     if (changed) {
       requestAnimationFrame(fitNow);
-      if (D.tab() === 'terminal') t.term.focus();
+      if (D.tab() === 'terminal') t.term.focus(); // in split mode the left side keeps the keyboard
     }
   }
 
   window.addEventListener('dash:select', () => update(true));
   window.addEventListener('dash:snapshot', () => update(false));
+  window.addEventListener('dash:term', () => {
+    update(true);
+    requestAnimationFrame(() => {
+      fitNow();
+      applyDockShift();
+      if (current) terms.get(current)?.term.focus();
+    });
+  });
   window.addEventListener('dash:tab', (e) => {
     if (e.detail !== 'terminal') return;
     update(true);
