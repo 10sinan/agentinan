@@ -143,3 +143,29 @@ test('timeline: active minutes of today, closed sessions too, subagents left out
   assert.deepStrictEqual(s.minutes, expect);
   assert.ok(s.start <= now - 60000 && s.end >= now - 60000);
 });
+
+test('chat keeps each prompt with the newest reply text of its turn, line breaks intact', () => {
+  const f = newFile();
+  const user = (text) => L({ type: 'user', timestamp: TS, message: { role: 'user', content: text } });
+  const say = (id, text, extra) => asst(id, { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text }], extra);
+  fs.writeFileSync(
+    f,
+    user('bu proje ne işe yarıyor?') +
+      say('a1', 'Bakıyorum.') +
+      say('a2', 'Bir yardımcı.', { isSidechain: true }) + // a sub-agent's text is not the answer
+      say('a3', 'Bir Electron uygulaması.\n\nOturumları izler.') +
+      user('teşekkürler'),
+  );
+  const t = new Transcript(f);
+  t.update();
+  assert.strictEqual(t.chat.length, 2);
+  assert.strictEqual(t.chat[0].you, 'bu proje ne işe yarıyor?');
+  assert.strictEqual(t.chat[0].claude, 'Bir Electron uygulaması.\n\nOturumları izler.');
+  assert.strictEqual(t.chat[1].you, 'teşekkürler');
+  assert.strictEqual(t.chat[1].claude, '');
+  const rev = t.chatRev;
+  fs.appendFileSync(f, say('a4', 'Rica ederim.'));
+  t.update();
+  assert.ok(t.chatRev > rev);
+  assert.strictEqual(t.chat[1].claude, 'Rica ederim.');
+});
