@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('agentinan', {
   startSession: (opts) => ipcRenderer.invoke('session:start', opts),
   stopSession: (key) => ipcRenderer.invoke('session:stop', key),
   renameSession: (id, title) => ipcRenderer.invoke('session:rename', id, title), // → { data } or { error }
+  chat: (id, n) => ipcRenderer.invoke('session:chat', id, n), // → { data: { rev, turns: [{ you, at, claude, claudeAt }] } } or { error }
   deleteSession: (id) => ipcRenderer.invoke('session:delete', id),
   adoptSession: (id) => ipcRenderer.invoke('session:adopt', id),
   attach: (key) => ipcRenderer.invoke('term:attach', key),

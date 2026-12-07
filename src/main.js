@@ -544,6 +544,14 @@ if (!app.requestSingleInstanceLock()) {
         return name;
       }),
     );
+    // The latest prompt and reply pairs of a session, for the Sohbet view.
+    ipcMain.handle(
+      'session:chat',
+      wrap((id, n) => {
+        const s = liveSession(String(id));
+        return collector.chat(s.id, s.cwd, n);
+      }),
+    );
     // Closes the session (if it is still running) and deletes its conversation for good.
     ipcMain.handle(
       'session:delete',

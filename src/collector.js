@@ -56,6 +56,15 @@ function clip(s, n) {
   s = String(s || '').replace(/\s+/g, ' ').trim();
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
+// the same, but line breaks stay (a reply read as a message)
+function clipText(s, n) {
+  s = String(s || '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return s.length > n ? s.slice(0, n - 1) + '…' : s;
+}
+const CHAT_TURNS = 12; // prompt and reply pairs kept per conversation for the Sohbet view
 
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
@@ -133,6 +142,8 @@ class Transcript {
     this.lastPrompt = '';
     this.lastPromptAt = 0; // when the latest prompt was typed: the start of the current turn
     this.lastText = '';
+    this.chat = []; // { you, at, claude, claudeAt }: the latest turns, for the Sohbet view
+    this.chatRev = 0; // grows whenever chat changes, so the page knows when to ask for it again
     this.context = 0;
     this.recentTools = [];
     this.pending = new Map();
@@ -224,7 +235,17 @@ class Transcript {
       if (!j.isSidechain) this.context = u.input + u.cacheRead + u.cacheWrite5m + u.cacheWrite1h + u.output;
     }
     for (const c of Array.isArray(m.content) ? m.content : []) {
-      if (c.type === 'text' && c.text && c.text.trim()) this.lastText = clip(c.text, 300);
+      if (c.type === 'text' && c.text && c.text.trim()) {
+        this.lastText = clip(c.text, 300);
+        if (!j.isSidechain) {
+          // the turn's newest text block: while Claude works it is the latest note, at the end the answer
+          if (!this.chat.length) this.chat.push({ you: '', at: 0, claude: '', claudeAt: 0 });
+          const turn = this.chat[this.chat.length - 1];
+          turn.claude = clipText(c.text, 8000);
+          turn.claudeAt = ts || Date.now();
+          this.chatRev++;
+        }
+      }
       if (c.type === 'tool_use') {
         const t = { id: c.id, name: c.name, brief: toolBrief(c.name, c.input), ts: ts || Date.now() };
         const g = c.name === 'Bash' && gitAction(c.input && c.input.command);
@@ -259,6 +280,9 @@ class Transcript {
     const t = promptText(m.content);
     if (t && !looksInjected(t)) {
       this.lastPrompt = clip(t, 300);
+      this.chat.push({ you: clipText(t, 2000), at: ts || Date.now(), claude: '', claudeAt: 0 });
+      if (this.chat.length > CHAT_TURNS) this.chat.shift();
+      this.chatRev++;
       if (ts) this.lastPromptAt = ts;
       if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     }
@@ -306,6 +330,12 @@ class Collector {
     if (!t) this.transcripts.set(file, (t = new Transcript(file)));
     t.update();
     return t;
+  }
+
+  // The latest prompt and reply pairs of a conversation, oldest first (the Sohbet view).
+  chat(sid, cwd, n = 6) {
+    const t = this.transcript(this.transcriptFor(sid, cwd));
+    return { rev: t.chatRev, turns: t.chat.slice(-Math.max(1, Math.min(CHAT_TURNS, n | 0 || 6))).map((x) => ({ ...x })) };
   }
 
   // Renames a conversation the way Claude Code's own /rename does: a custom-title record at the end of its transcript.
@@ -601,6 +631,7 @@ class Collector {
       lastPrompt: t ? t.lastPrompt : '',
       lastPromptAt: t ? t.lastPromptAt : 0,
       lastText: t ? t.lastText : '',
+      chatRev: t ? t.chatRev : 0,
       recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],
       toolCount: t ? t.toolCount : 0,
       pendingTools: t ? t.pending.size : 0,

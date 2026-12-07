@@ -9,7 +9,7 @@ const statusColors = () => {
   return { busy: t.busy, waiting: t.waiting, idle: t.idle };
 };
 const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', sleeping: 'Uykuda' };
-const TITLES = { map: 'Harita', terminal: 'Terminal', git: 'Git', xp: 'Sezon', settings: 'Ayarlar' };
+const TITLES = { map: 'Harita', terminal: 'Terminal', chat: 'Sohbet', git: 'Git', xp: 'Sezon', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
 let selected = null;
