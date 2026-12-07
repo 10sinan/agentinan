@@ -2999,6 +2999,83 @@ body.overheat .rail .logo {
   line-height: 1.4;
 }
 
+/* ---------- Toplu komut: one command to several sessions ---------- */
+.bc-box label {
+  display: flex;
+  align-items: baseline;
+}
+.bc-all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.bc-all:hover {
+  color: var(--text);
+}
+.bc-list {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.bc-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bc-row + .bc-row {
+  border-top: 1px solid var(--edge);
+}
+.bc-row:hover {
+  background: var(--glass-hover);
+}
+.bc-row input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.bc-name {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bc-proj {
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bc-st {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.bc-st.st-busy {
+  color: var(--busy);
+}
+.bc-st.st-waiting {
+  color: var(--waiting);
+}
+.bc-empty,
+.bc-note {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.bc-empty {
+  padding: 12px;
+}
+.bc-note:not(:empty) {
+  margin-top: 6px;
+}
+
 /* ======================================================================
    Sezon tab (the "xp" view). Plain and dense like the Git tab; the hero sky is the only big thing.
    Glow is kept for rewards only (the level-up notice and a new badge).
