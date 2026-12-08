@@ -1,0 +1,127 @@
+# Agentinan kullanım kılavuzu
+
+Kısa tanıtım ve ekran görüntüleri [README](../README.md)'de. Bu sayfa her özelliği ayrıntısıyla anlatır.
+
+Arayüz soldaki **Harita**, **Terminal**, **Sohbet**, **Git**, **Sezon** ve **Ayarlar** sekmelerinden oluşur. Her yerde JetBrains Mono kullanılır; paneller haritanın üzerinde yüzen buzlu cam görünümündedir.
+
+- [Harita](#harita)
+- [Gezegen kartı](#gezegen-kartı)
+- [Oturum başlatma ve komut verme](#oturum-başlatma-ve-komut-verme)
+- [Sohbet](#sohbet)
+- [Ekranı böl](#ekranı-böl)
+- [Terminal çekmecesi](#terminal-çekmecesi)
+- [Git](#git)
+- [Sezon](#sezon)
+- [Uyarılar ve bildirimler](#uyarılar-ve-bildirimler)
+- [Görünüm](#görünüm)
+
+## Harita
+
+Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
+
+| Gördüğünüz | Anlamı |
+| --- | --- |
+| Turuncu gezegen, arkasında kuyruk izi | Çalışıyor |
+| Kırmızı, nabız gibi atan halka | Sizi bekliyor (onay ya da cevap) |
+| Mavi gezegen | Boşta |
+| Soluk gezegen | Uykuda (bkz. [uyuyan oturumlar](#oturum-başlatma-ve-komut-verme)) |
+| Etrafında dönen aylar | Çalışan alt ajanlar |
+| Gezegenden uçuşan yazılar | O anda yapılan araç çağrıları |
+| Etiketteki `›_` işareti | Agentinan'dan komut verilebilen oturum |
+
+- **Bağlantılar:** Aynı klasörde çalışan oturumlar aynı rengi paylaşır ve aralarında projenin renginde ince bir ışık hattı olur. Çalışan gezegenlere güneşten enerji ışını akar. İki oturum son 15 dakikada aynı dosyaya yazdıysa aralarında kırmızı, yanıp sönen bir hat ve "olası çakışma" etiketi çıkar (aynı dosyanın farklı worktree'lerdeki kopyaları çakışma sayılmaz).
+- **Sürükle-bırak:** Bir gezegeni **güneşe** bırakırsanız *Durdur* (Claude'a Esc) ya da *Oturumu kapat* seçenekleri çıkar. **Başka bir gezegene** bırakırsanız ilk oturumun son cevabı ikincisine komut olarak gönderilmek üzere bir pencerede açılır; göndermeden önce düzenleyebilirsiniz. Hiçbir şey onaysız yapılmaz.
+- **Fizik:** Gezegenler birbirini hafifçe iter ve çeker; bir gezegeni tutup sürükleyebilirsiniz, bırakınca yaylanarak yörüngesine döner. Bu sadece görseldir, oturumlara dokunmaz.
+- **Güneş:** Sezon seviyenizle büyür, rengi unvanınızla değişir (koyu turuncudan beyaza, sonra mavi-beyaz ve mora); seviye atlayınca parlar.
+- **Aşırı ısınma:** Bilgisayarı yoran bir işlemin sahibi olan gezegen titrer, kızarır, kıvılcım ve kırmızı şok dalgaları saçar (bkz. [zorlanma uyarısı](#uyarılar-ve-bildirimler)).
+- **Günü oynat:** Sağ üstteki düğme bugünün oturumlarını hızlıca yeniden oynatır.
+- **Kısayollar:** Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki gezegen · G: branch galaksisi.
+- **Düşük kalite:** **Ayarlar → Harita kalitesi → Düşük** korona, atmosfer, toz diski, kayan yıldızlar ve gezegenlerin birbirine etkisini kapatır.
+
+## Gezegen kartı
+
+Bir gezegene tıklayınca o oturumun kartı açılır:
+
+- Durum, model, bağlam doluluğu, çıkış token'ı, tahmini maliyet ve araç sayısı.
+- **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
+- **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur.
+- **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir.
+- **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
+- **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.
+- Altta **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
+- **Not:** Her oturum için ayrı bir not alanı; yazdıkça kaydedilir. Seçili metni ya da imlecin olduğu satırı tek tuşla gönderebilir ya da Bitince sırasına ekleyebilirsiniz.
+- **Ad değiştirme:** ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi listesinde (`/resume`) de görünür.
+- **Sil:** Önce onay ister, sonra oturumu kapatır ve sohbet dosyasını çöp kutusuna taşır.
+
+## Oturum başlatma ve komut verme
+
+- **Yeni oturum:** Üst çubuktaki **Yeni oturum** ile bir klasörde Claude başlatırsınız. Bunlar Claude Code'un arka plan oturumlarıdır (`claude --bg`): Agentinan kapansa da çalışmaya devam ederler, tekrar açınca yeniden bağlanılır.
+- **Terminal sekmesi:** Seçili oturumun terminali ve altında bir komut kutusu. Onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz.
+- **Uyuyan oturumlar:** Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz; haritada soluk, **Uykuda** olarak kalır. Terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
+- **Güvenilmeyen klasör:** Daha önce hiç onaylanmamış bir klasör seçerseniz Claude'un "bu klasöre güveniyor musun" sorusu terminalde çıkar. Böyle bir oturum Agentinan kapanınca kapanır.
+- **Dışarıda açılan oturumlar:** VS Code'da ya da başka bir terminalde açılan oturumlar sadece izlenir. Kartlarındaki **Agentinan'a al** düğmesi oturumu orada kapatır ve aynı sohbeti Agentinan'da arka plan oturumu olarak sürdürür.
+
+## Sohbet
+
+Komut verilebilen bütün oturumlar yan yana, birer sohbet kartı olarak görünür.
+
+- Her kartta son mesajlarınız (sağda) ve Claude'un cevapları (solda) vardır; altındaki kutudan o oturuma ayrı cevap yazabilirsiniz.
+- En alttaki kutu yazdığınızı seçili oturumların **hepsine** gönderir (Ctrl+Enter), örneğin "bu proje ne işe yarıyor?" her projeye.
+- Üstteki isimlere tıklayarak oturumları sohbete alıp çıkarırsınız; seçim hatırlanır, yeni açılan oturumlar kendiliğinden katılır.
+- Boştaki oturum mesajı hemen alır, uyuyan oturum mesajla uyanır, çalışan oturum işini bitirince alır (Bitince sırası).
+- Onay bekleyen oturumda **Terminalde cevapla** düğmesi çıkar.
+
+## Ekranı böl
+
+Üst çubuktaki bölme düğmesi ekranı ikiye ayırır: solda Harita, Git, Sezon ya da Ayarlar, sağda Terminal.
+
+- Aradaki çizgiyi sürükleyerek genişliği değiştirebilir, çift tıklayarak yarı yarıya bölebilirsiniz.
+- Haritada bir gezegeni seçmek sağdaki terminalde o oturumu açar.
+- Bölme ve genişlik uygulama yeniden açılınca da korunur.
+
+## Terminal çekmecesi
+
+Pencerenin altında, `Ctrl+Q` ya da üst çubuktaki **Terminal** düğmesiyle açılıp kapanan sıradan bir terminal: sunucu, test gibi işler için.
+
+- Her oturumun kendi klasöründe ayrı bir terminali olur. Çekmeceyi açınca ya da çekmece açıkken başka bir oturum seçince o oturumun terminali gelir (ilk seferde açılır).
+- Terminaller çekmece kapalıyken de çalışmaya devam eder. Üst kenarından sürükleyerek boyu ayarlanır.
+
+## Git
+
+Oturumlarınızın çalıştığı git depoları kendiliğinden listelenir; başka bir depoyu **Depo ekle** ile ekleyebilirsiniz.
+
+- **Fark:** Değişen dosyalar ve farkları; dosyaları commit'e hazırlar ya da çıkarır, commit atarsınız.
+- **Geçmiş:** Bütün dallar bir grafikle; bir commit'e tıklayınca içeriği açılır.
+- **Eşitle:** Pull (sadece ileri sarma) ve Push.
+
+## Sezon
+
+Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesaplanır, geçmiş günler de sayılır.
+
+| Olay | XP |
+| --- | --- |
+| Bitirilen görev | +10 |
+| Commit | +25 |
+| Push ya da PR | +40 |
+| Yazılan dosya (günde en çok 40) | +2 |
+| Bir dakika içinde cevaplanan soru | +5 |
+
+- **Seri:** Üst üste çalışılan her gün o günün XP'sine %10 ekler (en çok %50).
+- **Sezon:** Her pazartesi yenisi başlar: XP ve seviye sıfırlanır, rozetler kalıcıdır.
+- **Gök cismi:** Seviyeniz unvanla birlikte değişen bir gök cismidir (Toz Bulutu → Asteroit → Ay → Gezegen → Yıldız → Süpernova → Galaksi → Kara Delik). Etrafındaki yörüngede dönen kuyruklu yıldız sonraki seviyeye ne kadar kaldığını gösterir.
+- **Günlük görevler:** Her gün üç küçük hedef ("2 commit at", "5 görev bitir" gibi); biten görev ek XP verir ve bildirim gelir.
+- **Sayfa:** Solda gök cismi, seviye ve kısa bir bilgi listesi; sağda bugünün görevleri, haftanın XP çubukları, son olaylar ve rozetler (**tümü** ile kazanılmayanlar da sönük görünür). Son olaylarda bir satıra tıklayınca o projenin gezegeni haritada açılır.
+- **Hareket:** XP kazanınca sayı yukarı sayar ve işin yapıldığı yerden bir kuyruklu yıldız uçar. Seviye atlayınca üstte kısa bir bildirim çıkar; yeni rozetin amblemi yerine uçar.
+- **Ayarlar → Sezon ve rozetler**'den kapatılabilir.
+
+## Uyarılar ve bildirimler
+
+- **Bildirimler:** "Seni beklediğinde bildir" ve "Bitirdiğinde bildir" ayarları **Ayarlar** sekmesinde. "Bitti" bildirimi, pencere öndeyken gönderilmez. Bekleyen oturumlar üst çubuktaki **Bekleyen** düğmesinde de listelenir.
+- **Zorlanma uyarısı:** Bir Claude Code oturumunun başlattığı bir işlem (test, sunucu, derleme…) uzun süre bir işlemci çekirdeğinin neredeyse tamamını (varsayılan: %90, 15 saniye) ya da belleğin büyük kısmını (varsayılan: %30) kullanırsa pencerenin kenarlarında kırmızı ışık yanıp söner, sağ altta bir kart çıkar ve masaüstü bildirimi gelir. Karttan işlemi durdurabilir ya da o programı yok sayabilirsiniz. Oturumlarla ilgisi olmayan programlar uyarı vermez. Sınırlar Ayarlar'dan değiştirilir.
+- **Kullanım limitleri:** Pro / Max planının 5 saatlik ve haftalık limitinin ne kadarının kullanıldığı ve ne zaman sıfırlanacağı üst çubukta görünür; %80 ve %95'te bildirim gelir. Açmak için **Ayarlar → Kullanım limitleri → Etkinleştir**: Agentinan `~/.claude/settings.json` dosyasına (yedeğini alarak) bir `statusLine` ekler. Kaldırınca eski hali geri gelir.
+- **Bugünün toplamı:** Üst çubukta, kapanmış oturumlar da dahil, model bazında token ve tahmini maliyet. Maliyet API liste fiyatlarıyla hesaplanan bir tahmindir; Pro ya da Max aboneliğinde bu tutarı ödemezsiniz.
+
+## Görünüm
+
+- **Temalar:** 12 tema: Agentinan, Dracula, Tokyo Night, Catppuccin Mocha, Nord, Gruvbox, One Dark, Rosé Pine, Solarized Dark, Monokai, Synthwave '84 ve GitHub Dark. Tema arayüzü, terminal renklerini, haritanın arka planını ve gezegen renklerini birlikte değiştirir.
+- **Yazı boyutu:** **Ayarlar → Görüntü**'de tüm pencerenin yazı boyutu (%80–150; `Ctrl +`, `Ctrl -`, `Ctrl 0`) ve ayrıca terminallerin yazı boyutu (9–24 px; terminalin üstünde `Ctrl` + fare tekerleği).
