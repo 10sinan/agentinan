@@ -1,0 +1,134 @@
+// Edge values of the Sezon arithmetic (src/xp.js): thresholds, the Monday reset, streak steps, badge and quest
+// boundaries, empty and odd input.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { XpFile, score, levelOf, need, weekStart, XP, FILE_CAP, questsFor } = require('../src/xp');
+
+const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
+const task = (id, ts, cwd = '/w/p') => ({ id, type: 'task', ts, cwd });
+// XP at which level n starts
+const startOf = (n) => {
+  let xp = 0;
+  for (let l = 1; l < n; l++) xp += need(l);
+  return xp;
+};
+
+test('levelOf: exactly on a threshold is the next level, one below is not', () => {
+  for (const n of [2, 3, 5, 8, 12, 25]) {
+    assert.deepStrictEqual([levelOf(startOf(n)).level, levelOf(startOf(n)).into], [n, 0], `level ${n} starts at ${startOf(n)}`);
+    assert.strictEqual(levelOf(startOf(n) - 1).level, n - 1);
+    assert.strictEqual(levelOf(startOf(n) - 1).into, need(n - 1) - 1);
+  }
+  assert.deepStrictEqual([levelOf(-50).level, levelOf(-50).into], [1, 0], 'negative XP is level 1');
+  assert.strictEqual(levelOf(startOf(3) + 0.9).into, 0, 'fractions are cut');
+});
+
+test('ranks change exactly at levels 3, 5, 8, 12, 16, 20 and 25', () => {
+  const rankAt = (n) => levelOf(startOf(n)).rank;
+  const pairs = [[1, 'Toz Bulutu'], [2, 'Toz Bulutu'], [3, 'Asteroit'], [4, 'Asteroit'], [5, 'Ay'], [7, 'Ay'], [8, 'Gezegen'], [12, 'Yıldız'], [16, 'Süpernova'], [20, 'Galaksi'], [24, 'Galaksi'], [25, 'Kara Delik'], [40, 'Kara Delik']];
+  for (const [n, name] of pairs) assert.strictEqual(rankAt(n), name, `level ${n}`);
+  assert.deepStrictEqual(levelOf(startOf(7)).nextRank, { level: 8, name: 'Gezegen' });
+  assert.strictEqual(levelOf(startOf(25)).nextRank, null, 'nothing above the top rank');
+});
+
+test('the season turns over at Monday 00:00: Sunday 23:59 is last week', () => {
+  const sun = at(2026, 12, 6, 23, 59);
+  const mon = at(2026, 12, 7, 0, 0);
+  const x = score([task('a', sun), task('b', mon)], at(2026, 12, 7, 0, 30));
+  assert.strictEqual(x.season.start, mon);
+  assert.strictEqual(x.season.end, at(2026, 12, 14, 0, 0));
+  assert.strictEqual(x.days[0].tasks, 1, 'only Monday in this season');
+  assert.strictEqual(x.past[0].start, at(2026, 11, 30, 0, 0));
+  assert.strictEqual(x.past[0].xp, XP.task, 'Sunday went to last season');
+  assert.strictEqual(x.season.xp, Math.round(XP.task * 1.1), 'but the streak carries over the weekend');
+  assert.strictEqual(weekStart(mon - 1), at(2026, 11, 30, 0, 0));
+});
+
+test('streak multiplier: +10 % per earlier day in the run, at most +50 %', () => {
+  const mult = (n) => {
+    const ev = [];
+    for (let i = 0; i < n; i++) ev.push(task(`t${i}`, at(2026, 12, 1 + i, 12)));
+    return score(ev, at(2026, 12, n, 18)).streak.mult;
+  };
+  assert.strictEqual(mult(1), 1);
+  assert.strictEqual(mult(2), 1.1);
+  assert.strictEqual(mult(6), 1.5);
+  assert.strictEqual(mult(7), 1.5, 'capped');
+  assert.strictEqual(mult(10), 1.5);
+});
+
+test('night owl before 05:00, early bird from 05:00 to before 07:00, nothing at 07:00', () => {
+  const badge = (ts, id) => score([task('a', ts)], ts + 1000).badges.find((b) => b.id === id).earnedAt !== null;
+  assert.ok(badge(at(2026, 12, 2, 0, 0), 'night-owl'));
+  assert.ok(badge(at(2026, 12, 2, 4, 59), 'night-owl'));
+  assert.ok(!badge(at(2026, 12, 2, 5, 0), 'night-owl'));
+  assert.ok(badge(at(2026, 12, 2, 5, 0), 'early-bird'));
+  assert.ok(badge(at(2026, 12, 2, 6, 59), 'early-bird'));
+  assert.ok(!badge(at(2026, 12, 2, 7, 0), 'early-bird'));
+  assert.ok(!badge(at(2026, 12, 2, 7, 0), 'night-owl'));
+});
+
+test('marathon needs 50 tasks in one day: 49 is not enough, 50 split over two days is not either', () => {
+  const day = (n, d = 2) => Array.from({ length: n }, (_, i) => task(`d${d}-${i}`, at(2026, 12, d, 10) + i * 1000));
+  const marathon = (ev) => score(ev, at(2026, 12, 4, 12)).badges.find((b) => b.id === 'marathon');
+  assert.strictEqual(marathon(day(49)).earnedAt, null);
+  assert.strictEqual(marathon(day(49)).have, 49);
+  assert.strictEqual(marathon([...day(25, 2), ...day(25, 3)]).earnedAt, null);
+  assert.strictEqual(marathon(day(50)).earnedAt, at(2026, 12, 2, 10) + 49 * 1000, 'at the 50th');
+  assert.strictEqual(marathon(day(80)).have, 50, 'progress stops at the goal');
+});
+
+test('files: FILE_CAP files a day count, the same file twice a day counts once', () => {
+  const t = at(2026, 12, 2, 10);
+  const files = (n, same = false) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, type: 'file', ts: t + i, cwd: '/w/a', path: same ? '/w/a/x' : `/w/a/${i}` }));
+  assert.strictEqual(score(files(FILE_CAP + 10), t + 1e6).days[2].files, FILE_CAP);
+  assert.strictEqual(score(files(5, true), t + 1e6).days[2].files, 1);
+});
+
+test('a quest below its goal is not done; its progress is capped at the goal', () => {
+  const t = at(2026, 12, 2, 10);
+  const qs = questsFor('2026-12-02');
+  const q = qs.find((x) => x.stat === 'tasks') || qs[0];
+  const kind = { tasks: 'task', commits: 'commit', pushes: 'push', files: 'file', replies: 'reply', projects: 'task' }[q.stat];
+  const ev = (n) =>
+    Array.from({ length: n }, (_, i) => ({ id: `e${i}`, type: kind, ts: t + i, cwd: q.stat === 'projects' ? `/w/p${i}` : '/w/a', path: `/w/a/${i}` }));
+  const quest = (n) => score(ev(n), at(2026, 12, 2, 20)).quests.find((x) => x.id === q.id);
+  assert.deepStrictEqual([quest(q.goal - 1).doneAt, quest(q.goal - 1).have], [null, q.goal - 1]);
+  assert.ok(quest(q.goal).doneAt);
+  assert.strictEqual(quest(q.goal + 5).have, q.goal);
+});
+
+test('no events at all: level 1, nothing earned, three fresh quests', () => {
+  const x = score([], at(2026, 12, 2, 12));
+  assert.deepStrictEqual([x.season.xp, x.season.level, x.streak.days, x.feed.length, x.lifetime.xp], [0, 1, 0, 0, 0]);
+  assert.ok(x.badges.every((b) => b.earnedAt === null && b.have === 0));
+  assert.strictEqual(x.quests.length, 3);
+  assert.ok(x.quests.every((q) => !q.doneAt && q.have === 0));
+  assert.strictEqual(x.days.length, 7);
+});
+
+test('XpFile: a missing or empty file gives nothing; a half-written line waits for its end', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentinan-xpb-'));
+  try {
+    const f = path.join(dir, 'a.jsonl');
+    assert.strictEqual(new XpFile(f).update(), false, 'missing');
+    fs.writeFileSync(f, '');
+    const x = new XpFile(f);
+    assert.strictEqual(x.update(), false, 'empty');
+    const rec = JSON.stringify({ type: 'assistant', timestamp: new Date(at(2026, 12, 2)).toISOString(), message: { id: 'm1', model: 'm', stop_reason: 'end_turn', content: [] } });
+    fs.writeFileSync(f, rec.slice(0, 30));
+    x.update();
+    assert.deepStrictEqual(x.events, [], 'half a record');
+    fs.appendFileSync(f, rec.slice(30) + '\n');
+    x.update();
+    assert.deepStrictEqual(x.events.map((e) => e.type), ['task']);
+    fs.writeFileSync(f, 'garbage\n{"type":"user", broken\n');
+    x.update();
+    assert.deepStrictEqual(x.events, [], 'a shorter file is read again from the start; broken lines are skipped');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
