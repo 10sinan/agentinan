@@ -169,3 +169,27 @@ test('chat keeps each prompt with the newest reply text of its turn, line breaks
   assert.ok(t.chatRev > rev);
   assert.strictEqual(t.chat[1].claude, 'Rica ederim.');
 });
+
+test('a prompt typed while Claude was working (a queued_command attachment) is a turn of its own', () => {
+  const f = newFile();
+  const queued = (prompt, extra = {}) =>
+    L({ type: 'attachment', timestamp: TS, attachment: { type: 'queued_command', prompt }, isSidechain: false, ...extra });
+  fs.writeFileSync(
+    f,
+    L({ type: 'user', timestamp: TS, message: { role: 'user', content: 'testleri yaz' } }) +
+      queued('bir de README güncelle') +
+      queued('<task-notification>bitti</task-notification>') + // harness text, not the user's
+      queued('alt ajan', { isSidechain: true }) +
+      asst('q1', { input_tokens: 1, output_tokens: 1 }, [{ type: 'text', text: 'README güncellendi.' }]),
+  );
+  const t = new Transcript(f);
+  t.update();
+  assert.deepStrictEqual(
+    t.chat.map((c) => [c.you, c.claude]),
+    [
+      ['testleri yaz', ''],
+      ['bir de README güncelle', 'README güncellendi.'],
+    ],
+  );
+  assert.strictEqual(t.lastPrompt, 'bir de README güncelle');
+});
