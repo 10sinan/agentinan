@@ -50,7 +50,7 @@
   // picture of this run (`prev`). Returns { seen, toast, levelUp, badges }: the updated record, whether to say a new
   // season began, the level-up to show ({ from, to }) and the badges to announce. A level or badge is celebrated once.
   function celebrate(seen, x, prev) {
-    if (!seen || typeof seen !== 'object') {
+    if (!seen || typeof seen !== 'object' || Array.isArray(seen)) {
       // first run: what was earned before counts as already announced (the badge wall still marks it new)
       return {
         seen: { season: x.season.start, level: x.season.level, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] },
@@ -70,7 +70,8 @@
       seen.level = x.season.level;
       levelUp = { from, to: { level: x.season.level, rank: x.season.rank, frac: x.season.need ? x.season.into / x.season.need : 0 } };
     }
-    const announced = new Set(seen.announced || []);
+    // the record comes from localStorage: only a list of ids counts
+    const announced = new Set(Array.isArray(seen.announced) ? seen.announced.filter((id) => typeof id === 'string') : []);
     const badges = [];
     for (const b of x.badges) {
       if (!b.earnedAt || announced.has(b.id)) continue;

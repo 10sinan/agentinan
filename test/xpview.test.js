@@ -108,3 +108,14 @@ test('celebrate: each earned badge is announced once, unearned ones never', () =
   assert.deepStrictEqual(V.celebrate(r.seen, x, null).badges, []);
   assert.deepStrictEqual(V.celebrate({ season: 100, level: 1 }, x, null).badges.map((b) => b.id), ['a', 'b'], 'no list yet: all earned ones');
 });
+
+test('celebrate: a damaged record from localStorage does not stop the tab', () => {
+  const x = xpOf({ level: 2, badges: [badge('a', 1)] });
+  for (const bad of [[], { season: 100, level: 1, announced: 5 }, { season: 100, level: 1, announced: {} }, { season: 100, level: 1, announced: 'ab' }]) {
+    let r;
+    assert.doesNotThrow(() => (r = V.celebrate(bad, x, null)), JSON.stringify(bad));
+    assert.ok(Array.isArray(r.seen.announced) && r.seen.announced.every((id) => typeof id === 'string'), JSON.stringify(bad));
+  }
+  // a string is not a list of ids: badge "a" is still announced
+  assert.deepStrictEqual(V.celebrate({ season: 100, level: 2, announced: 'ab' }, x, null).badges.map((b) => b.id), ['a']);
+});
