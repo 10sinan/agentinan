@@ -17,6 +17,7 @@ const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
 const { CommandQueue } = require('./cmdqueue');
 const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
+const { promptLine } = require('./promptline');
 
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto'); // native Wayland when available (Fedora's default session)
 // One data folder (~/.config/agentinan) for both `npm start` and the packaged app, whose name is "Agentinan":
@@ -490,8 +491,9 @@ if (!app.requestSingleInstanceLock()) {
       wrap((id, text) => {
         const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
         if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
+        if (!promptLine(text)) throw new Error('Komut boş');
         if (s.status === 'idle' && !s.dormant && !cmdQueue.list(id).length) {
-          terminals.sendLine(s.control, String(text));
+          terminals.sendLine(s.control, text);
           return { sent: true };
         }
         if (!cmdQueue.add(id, text)) throw new Error('Sıra dolu ya da komut boş');

@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const pty = require('@lydell/node-pty');
 const { withoutParentVars } = require('./childenv');
+const { promptLine } = require('./promptline');
 
 const MAX_BUFFER = 400 * 1024; // scrollback kept per terminal, replayed when the page reloads
 
@@ -85,7 +86,10 @@ class Terminals {
 
   // Typed text, then Enter a moment later so Claude Code reads it as typing and not as a pasted line.
   // A background session that isn't open yet (it may be asleep) is attached first and gets the text once it is ready.
+  // The text is made one line of plain text first (src/promptline.js): it can't press Enter or Esc by itself.
   sendLine(key, text) {
+    text = promptLine(text);
+    if (!text) return false;
     let t = this.terms.get(key);
     if (!t && String(key).startsWith('bg:')) {
       try {
@@ -94,11 +98,11 @@ class Terminals {
         return false;
       }
       t = this.terms.get(key);
-      if (t) this.queuePrompt(t, String(text), false);
+      if (t) this.queuePrompt(t, text, false);
       return !!t;
     }
     if (!t) return false;
-    t.proc.write(String(text));
+    t.proc.write(text);
     setTimeout(() => {
       if (!t.exited) t.proc.write('\r');
     }, 120);
