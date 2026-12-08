@@ -33,6 +33,16 @@
     }
     const text = v.slice(a, b).trim();
     if (!text) return { text: '', rest: v };
+    // a line left with nothing but blanks goes too, with one of its line breaks, so no empty line stays behind
+    const ls = v.lastIndexOf('\n', a - 1) + 1;
+    let le = v.indexOf('\n', b);
+    if (le < 0) le = v.length;
+    if (!(v.slice(ls, a) + v.slice(b, le)).trim()) {
+      a = ls;
+      b = le;
+      if (b < v.length) b++;
+      else if (a > 0) a--;
+    }
     return { text, rest: (v.slice(0, a) + v.slice(b)).replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '') };
   }
 

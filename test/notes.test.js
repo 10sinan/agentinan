@@ -22,12 +22,24 @@ const cursor = (v) => {
 };
 
 test('takeLine without a selection takes the line the cursor is on', () => {
-  // the taken line's place stays as an empty line (only 3+ line breaks are closed up)
-  assert.deepStrictEqual(cursor('first\nsec|ond\nthird'), { text: 'second', rest: 'first\n\nthird' });
+  // the taken line goes with its line break: no empty line is left in its place
+  assert.deepStrictEqual(cursor('first\nsec|ond\nthird'), { text: 'second', rest: 'first\nthird' });
   assert.deepStrictEqual(cursor('|first\nsecond'), { text: 'first', rest: 'second' }, 'at the very start');
-  assert.deepStrictEqual(cursor('first\nsecond|'), { text: 'second', rest: 'first\n' }, 'at the very end');
-  assert.deepStrictEqual(cursor('first\n|second'), { text: 'second', rest: 'first\n' }, 'at the start of a line');
+  assert.deepStrictEqual(cursor('first\nsecond|'), { text: 'second', rest: 'first' }, 'at the very end');
+  assert.deepStrictEqual(cursor('first\n|second'), { text: 'second', rest: 'first' }, 'at the start of a line');
   assert.deepStrictEqual(cursor('only|'), { text: 'only', rest: '' });
+});
+
+test('takeLine: sending a list line by line leaves no gaps', () => {
+  let v = 'one\ntwo\nthree\nfour';
+  const sent = [];
+  for (const at of [4, 4, 0, 0]) {
+    const r = takeLine(v, at, at); // the cursor on "two", then "three", then the first line twice
+    sent.push(r.text);
+    v = r.rest;
+  }
+  assert.deepStrictEqual(sent, ['two', 'three', 'one', 'four']);
+  assert.strictEqual(v, '');
 });
 
 test('takeLine on an empty or blank line sends nothing and leaves the note alone', () => {
@@ -44,7 +56,9 @@ test('takeLine: what is left closes up blank lines and loses leading ones', () =
 
 test('takeLine with a selection takes exactly the selection, over several lines too', () => {
   const v = 'one two\nthree\nfour';
-  assert.deepStrictEqual(takeLine(v, 4, 7), { text: 'two', rest: 'one \nthree\nfour' });
+  assert.deepStrictEqual(takeLine(v, 4, 7), { text: 'two', rest: 'one \nthree\nfour' }, 'the rest of the line stays');
+  assert.deepStrictEqual(takeLine(v, 8, 13), { text: 'three', rest: 'one two\nfour' }, 'a whole line selected goes with its break');
+  assert.deepStrictEqual(takeLine('  x\ny', 2, 3), { text: 'x', rest: 'y' }, 'a line left with only blanks goes too');
   // several lines come out as they are: the line breaks are made spaces where the text is typed (PR #45, promptline)
   assert.deepStrictEqual(takeLine(v, 0, 13), { text: 'one two\nthree', rest: 'four' });
   assert.deepStrictEqual(takeLine(v, 7, 8), { text: '', rest: v }, 'only a line break selected');
