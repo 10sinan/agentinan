@@ -66,6 +66,16 @@ test('injected harness text is not taken as the last prompt; real prompt is', ()
   assert.strictEqual(t.lastPrompt, 'merhaba');
 });
 
+test('pasted text shows without its <pasted_content> wrapper', () => {
+  const f = newFile();
+  const text = 'Önce şuna bak:\n<pasted_content id="5695">\nBu projeyi incele.\n</pasted_content id="5695">';
+  fs.writeFileSync(f, L({ type: 'user', timestamp: TS, message: { role: 'user', content: text } }));
+  const t = new Transcript(f);
+  t.update();
+  assert.strictEqual(t.chat[0].you, 'Önce şuna bak:\nBu projeyi incele.');
+  assert.strictEqual(t.lastPrompt, 'Önce şuna bak: Bu projeyi incele.'); // the one-line form
+});
+
 test('a half-written last line is kept and completed on the next update', () => {
   const f = newFile();
   const line = asst('m', { input_tokens: 4 });
