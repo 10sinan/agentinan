@@ -1,0 +1,86 @@
+// The Sezon tab's decisions that need no page: which rank a level is in, how big the body is drawn, how a time is
+// labelled, which feed events are new, and what to celebrate (once) when a new XP picture arrives.
+// Loaded by the page (window.xpView, used by renderer/xp.js) and by the tests.
+(function (root) {
+  // ranks: [{ level, name }], lowest first. The index of the highest rank `level` has reached (0 below the first).
+  function rankIndex(level, ranks) {
+    let i = 0;
+    ranks.forEach((x, k) => level >= x.level && (i = k));
+    return i;
+  }
+
+  // the body's radius: bigger with every rank and, a little, with every level inside it
+  function bodyRadius(level, ranks) {
+    const i = rankIndex(level, ranks);
+    const inRank = level - ranks[i].level;
+    const span = (ranks[i + 1] ? ranks[i + 1].level : ranks[i].level + 5) - ranks[i].level;
+    return 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 8;
+  }
+
+  // what is left of the season: "3 gün", or the hours on its last day
+  function seasonLeft(end, now = Date.now()) {
+    const left = Math.max(0, end - now);
+    const d = Math.floor(left / 86400000);
+    return d ? `${d} gün` : `${Math.floor(left / 3600000)} saat`;
+  }
+
+  const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  // a feed row's time: the clock today, "dün" yesterday, the weekday before that
+  function when(ts, now = Date.now()) {
+    const d = new Date(ts);
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+    const hm = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    if (ts >= today.getTime()) return hm;
+    if (ts >= today.getTime() - 86400000) return `dün`;
+    return DAYS[(d.getDay() + 6) % 7];
+  }
+
+  const evKey = (e) => `${e.type}:${e.ts}:${e.file || ''}`;
+
+  // The feed events that are in `x` and weren't in `prev`, when the season's XP grew: { events, total }, else null.
+  function newEvents(prev, x) {
+    if (!(prev && prev.season.start === x.season.start && x.season.xp > prev.season.xp)) return null;
+    const old = new Set(prev.feed.map(evKey));
+    return { events: x.feed.filter((e) => !old.has(evKey(e))), total: x.season.xp - prev.season.xp };
+  }
+
+  // What a new XP picture `x` brings, given what was already shown (`seen`, kept in localStorage) and the previous
+  // picture of this run (`prev`). Returns { seen, toast, levelUp, badges }: the updated record, whether to say a new
+  // season began, the level-up to show ({ from, to }) and the badges to announce. A level or badge is celebrated once.
+  function celebrate(seen, x, prev) {
+    if (!seen || typeof seen !== 'object') {
+      // first run: what was earned before counts as already announced (the badge wall still marks it new)
+      return {
+        seen: { season: x.season.start, level: x.season.level, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] },
+        toast: false,
+        levelUp: null,
+        badges: [],
+      };
+    }
+    let toast = false;
+    let levelUp = null;
+    if (seen.season !== x.season.start) {
+      toast = !!prev;
+      seen.season = x.season.start;
+      seen.level = x.season.level;
+    } else if (x.season.level > seen.level) {
+      const from = { level: seen.level, frac: prev && prev.season.level === seen.level && prev.season.need ? prev.season.into / prev.season.need : 0.7 };
+      seen.level = x.season.level;
+      levelUp = { from, to: { level: x.season.level, rank: x.season.rank, frac: x.season.need ? x.season.into / x.season.need : 0 } };
+    }
+    const announced = new Set(seen.announced || []);
+    const badges = [];
+    for (const b of x.badges) {
+      if (!b.earnedAt || announced.has(b.id)) continue;
+      announced.add(b.id);
+      badges.push(b);
+    }
+    seen.announced = [...announced];
+    return { seen, toast, levelUp, badges };
+  }
+
+  const api = { rankIndex, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.xpView = api;
+})(typeof window !== 'undefined' ? window : globalThis);

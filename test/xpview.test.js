@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const V = require('../renderer/xpview.js');
+
+const RANKS = [1, 3, 5, 8, 12, 16, 20, 25].map((level, i) => ({ level, name: `r${i}` }));
+
+test('rankIndex: each rank starts at its own level, below the first is rank 0', () => {
+  assert.strictEqual(V.rankIndex(0, RANKS), 0);
+  assert.strictEqual(V.rankIndex(1, RANKS), 0);
+  assert.strictEqual(V.rankIndex(2, RANKS), 0);
+  assert.strictEqual(V.rankIndex(3, RANKS), 1, 'exactly on the threshold');
+  assert.strictEqual(V.rankIndex(7, RANKS), 2);
+  assert.strictEqual(V.rankIndex(8, RANKS), 3);
+  assert.strictEqual(V.rankIndex(25, RANKS), 7);
+  assert.strictEqual(V.rankIndex(999, RANKS), 7, 'past the top stays at the top');
+});
+
+test('bodyRadius: +5 per rank, and a little more inside a rank', () => {
+  assert.strictEqual(V.bodyRadius(1, RANKS), 30);
+  assert.strictEqual(V.bodyRadius(3, RANKS), 35, 'next rank: +5, progress starts again');
+  assert.ok(V.bodyRadius(2, RANKS) > V.bodyRadius(1, RANKS));
+  assert.strictEqual(V.bodyRadius(100, RANKS), V.bodyRadius(1000, RANKS), 'the top rank stops growing');
+});
+
+test('seasonLeft: days, then hours on the last day, never negative', () => {
+  const H = 3600000;
+  assert.strictEqual(V.seasonLeft(1000 + 3 * 24 * H + 5 * H, 1000), '3 gün');
+  assert.strictEqual(V.seasonLeft(1000 + 24 * H, 1000), '1 gün');
+  assert.strictEqual(V.seasonLeft(1000 + 24 * H - 1, 1000), '23 saat');
+  assert.strictEqual(V.seasonLeft(1000 + H - 1, 1000), '0 saat');
+  assert.strictEqual(V.seasonLeft(0, 1000), '0 saat', 'a season that already ended');
+});
+
+test('when: the clock today, "dün" yesterday, the weekday before that', () => {
+  const now = new Date(2026, 11, 9, 15, 30).getTime(); // a Wednesday
+  const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+  assert.match(V.when(at(9, 0, 0), now), /^00[:.]00$/, 'midnight today is today');
+  assert.match(V.when(at(9, 14, 5), now), /^14[:.]05$/);
+  assert.strictEqual(V.when(at(8, 23, 59), now), 'dün');
+  assert.strictEqual(V.when(at(8, 0, 0), now), 'dün', 'midnight yesterday is yesterday');
+  assert.strictEqual(V.when(at(7, 23, 59), now), 'Pzt');
+  assert.strictEqual(V.when(at(6, 12), now), 'Paz', 'Sunday is the last day of the week');
+});
+
+const pic = (start, xp, feed, extra = {}) => ({ season: { start, xp, level: 1, into: 0, need: 60, rank: 'r0', ...extra }, feed, badges: [] });
+const ev = (type, ts, file) => ({ type, ts, file, xp: 10 });
+
+test('newEvents: only what was not in the last picture, and only when XP grew in the same season', () => {
+  const a = pic(100, 20, [ev('task', 2), ev('task', 1)]);
+  const b = pic(100, 32, [ev('file', 3, 'x.js'), ev('task', 2), ev('task', 1)]);
+  assert.deepStrictEqual(V.newEvents(a, b), { events: [ev('file', 3, 'x.js')], total: 12 });
+  assert.strictEqual(V.newEvents(null, b), null, 'no comets for the first picture');
+  assert.strictEqual(V.newEvents(b, b), null, 'nothing grew');
+  assert.strictEqual(V.newEvents(pic(50, 10, []), b), null, 'a new season is not a gain');
+  assert.strictEqual(V.newEvents(pic(100, 40, []), b), null, 'XP went down (e.g. a transcript was deleted)');
+});
+
+test('evKey tells two files of the same second apart', () => {
+  assert.notStrictEqual(V.evKey(ev('file', 3, 'a.js')), V.evKey(ev('file', 3, 'b.js')));
+  assert.strictEqual(V.evKey(ev('task', 3)), 'task:3:');
+});
+
+const xpOf = ({ start = 100, level = 1, into = 0, need = 60, badges = [] } = {}) => ({ season: { start, xp: 0, level, into, need, rank: `r${level}` }, feed: [], badges });
+const badge = (id, earnedAt = null) => ({ id, earnedAt });
+
+test('celebrate: the first run announces nothing, but remembers what was already earned', () => {
+  const r = V.celebrate(null, xpOf({ level: 4, badges: [badge('a', 5), badge('b')] }), null);
+  assert.deepStrictEqual(r, { seen: { season: 100, level: 4, announced: ['a'], badges: [] }, toast: false, levelUp: null, badges: [] });
+  assert.strictEqual(V.celebrate('junk', xpOf(), null).seen.season, 100, 'a non-object record starts again');
+});
+
+test('celebrate: a level-up is shown once, from the progress the last picture had', () => {
+  const seen = { season: 100, level: 2, announced: [] };
+  const prev = xpOf({ level: 2, into: 45, need: 60 });
+  const r = V.celebrate(seen, xpOf({ level: 3, into: 6, need: 60 }), prev);
+  assert.deepStrictEqual(r.levelUp, { from: { level: 2, frac: 0.75 }, to: { level: 3, rank: 'r3', frac: 0.1 } });
+  assert.strictEqual(r.seen.level, 3);
+  assert.strictEqual(V.celebrate(r.seen, xpOf({ level: 3, into: 20 }), null).levelUp, null, 'not again');
+  // no previous picture of the same level (first picture of this run): the old bar is drawn at 70 %
+  assert.deepStrictEqual(V.celebrate({ season: 100, level: 2 }, xpOf({ level: 5 }), null).levelUp.from, { level: 2, frac: 0.7 });
+  // several levels at once: one notice, from the old level
+  assert.strictEqual(V.celebrate({ season: 100, level: 2 }, xpOf({ level: 5 }), xpOf({ level: 4 })).levelUp.from.frac, 0.7);
+  // need 0 must not divide by zero
+  assert.strictEqual(V.celebrate({ season: 100, level: 1 }, xpOf({ level: 2, need: 0 }), null).levelUp.to.frac, 0);
+});
+
+test('celebrate: a new season (Monday) says so once there is a previous picture, and is not a level-up', () => {
+  const seen = { season: 100, level: 9, announced: [] };
+  const r = V.celebrate(seen, xpOf({ start: 200, level: 1 }), xpOf({ level: 9 }));
+  assert.strictEqual(r.toast, true);
+  assert.strictEqual(r.levelUp, null);
+  assert.deepStrictEqual([r.seen.season, r.seen.level], [200, 1]);
+  assert.strictEqual(V.celebrate({ season: 100, level: 9 }, xpOf({ start: 200 }), null).toast, false, 'at start-up: no toast');
+  assert.strictEqual(V.celebrate({ season: 100, level: 1 }, xpOf({ start: 200, level: 4 }), null).levelUp, null, 'levels of a new season are not celebrated');
+});
+
+test('celebrate: each earned badge is announced once, unearned ones never', () => {
+  const seen = { season: 100, level: 1, announced: ['a'] };
+  const x = xpOf({ badges: [badge('a', 1), badge('b', 2), badge('c')] });
+  const r = V.celebrate(seen, x, null);
+  assert.deepStrictEqual(r.badges.map((b) => b.id), ['b']);
+  assert.deepStrictEqual(r.seen.announced, ['a', 'b']);
+  assert.deepStrictEqual(V.celebrate(r.seen, x, null).badges, []);
+  assert.deepStrictEqual(V.celebrate({ season: 100, level: 1 }, x, null).badges.map((b) => b.id), ['a', 'b'], 'no list yet: all earned ones');
+});
