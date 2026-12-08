@@ -1,1 +1,1 @@
-Ekran görüntülerini buraya koyun (map.png, terminal.png, git.png). README bu dosya adlarına bakar.
+Bu klasördeki görüntüler `node scripts/screenshots.js` ile örnek verilerden üretilir (örnek projeler, oturumlar ve sohbetler); gerçek `~/.claude` verisi ya da projeler kullanılmaz. Tek bir görüntüyü yenilemek için: `node scripts/screenshots.js map` (map, chat, split, git, sezon).

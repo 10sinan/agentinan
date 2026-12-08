@@ -340,6 +340,10 @@ body:not([data-tab='map']) #scene {
 }
 #today {
   cursor: pointer;
+  /* when the chips don't fit, the per-model ones move to a second row that stays hidden; "bugün" is never cut */
+  flex-wrap: wrap;
+  height: 30px;
+  padding-top: 1px;
 }
 #today:hover .stat-chip {
   background: var(--glass-hover);

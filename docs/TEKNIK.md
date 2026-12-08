@@ -1,0 +1,97 @@
+# Agentinan: teknik ayrıntılar
+
+Agentinan'ın hangi dosyaları okuyup yazdığı, nasıl çalıştığı ve kodun nerede olduğu. Kullanım için [kullanım kılavuzu](KULLANIM.md), kısa tanıtım için [README](../README.md).
+
+## Güvenlik ve veri
+
+**Okuduğu dosyalar** (yalnızca okur):
+
+| Dosya | Neden |
+| --- | --- |
+| `~/.claude/sessions/*.json` | Çalışan oturumlar ve durumları |
+| `~/.claude/projects/**/*.jsonl` | Sohbet kayıtları: token, maliyet, araç çağrıları |
+| `~/.claude.json` | Bir klasörün "güvenilir" olup olmadığı (yeni oturum başlatırken) |
+| `/proc/<pid>/*` | Süreç var mı, bilgisayarı yoran süreç var mı |
+
+(`CLAUDE_CONFIG_DIR` ayarlıysa `~/.claude` yerine o klasör kullanılır.)
+
+**Yazdığı dosyalar:**
+
+| Dosya | Ne zaman |
+| --- | --- |
+| `~/.config/agentinan/` (`settings.json`, `own-sessions.json`, `bg-sessions.json`, `shells.json`, `queue.json`) | Kendi ayarları, yeniden açılacak ve uyuyan oturumlar, terminal çekmecesi, Bitince sırası |
+| `~/.config/agentinan/Local Storage/` | Arayüz tercihleri (son sekme, ekran bölme, Sohbet seçimi) ve oturum notları |
+| `~/.config/agentinan/limits.json`, `statusline.sh`, `statusline-next` | Yalnızca "Kullanım limitleri" açıksa |
+| `~/.claude/settings.json` | Yalnızca **Kullanım limitleri**'ni siz açar ya da kapatırsanız: `statusLine` alanı eklenir / eski haline döner, diğer alanlara dokunulmaz |
+| `~/.claude/projects/.../<oturum>.jsonl` | **Ad değiştir**: dosyanın sonuna bir başlık satırı eklenir |
+
+**Yedek:** `~/.claude/settings.json` her değişmeden önce aynı klasöre `settings.json.bak-<zaman damgası>` olarak kopyalanır (son 5 yedek tutulur). Yazma başarısız olursa önceki içerik otomatik geri yüklenir. Yazma atomiktir (geçici dosyaya yazılır, sonra yeniden adlandırılır) ve yazılacak metin önce JSON olarak ayrıştırılıp doğrulanır. Dosya geçerli JSON değilse hiç dokunulmaz. Uygulamanın kendi dosyaları (`~/.config/agentinan/*.json`) de aynı atomik yöntemle yazılır. Elle geri dönmek için: `cp ~/.claude/settings.json.bak-<zaman damgası> ~/.claude/settings.json`.
+
+**Silme:** **Sil** düğmesi önce uygulamanın kendi onay penceresini gösterir (dosya adı ve alt-ajan kaydı sayısıyla). Onaylarsanız oturum kapatılır ve sohbet dosyası ile alt-ajan klasörü **çöp kutusuna** taşınır; kalıcı olarak silinmez. Çöp kutusu kullanılamıyorsa hiçbir şey silinmez ve hata gösterilir.
+
+**Komutlar:** Dışarıda çalıştırılan her şey (`claude`, `git`) argüman dizisiyle başlatılır, hiçbir zaman kabuk komutu olarak birleştirilmez; oturum ve iş kimlikleri `[A-Za-z0-9_-]` ile doğrulanır. Arayüz penceresi `sandbox`, `contextIsolation` ve sıkı bir Content-Security-Policy ile çalışır; yeni pencere, gezinme, `<webview>` ve izin istekleri reddedilir. Ayrıntılar için [SECURITY.md](../SECURITY.md).
+
+## Nasıl çalışır
+
+Veriyi `~/.claude` altındaki dosyalardan okur (`CLAUDE_CONFIG_DIR` ayarlıysa oradakilerden). Ağa kendisi bağlanmaz.
+Dışarıya dokunduğu yerler sadece sizin açtığınız özelliklerdir:
+
+- **Kullanım limitleri** açılırsa `~/.claude/settings.json` dosyasına bir `statusLine` ekler (yazmadan önce yedek alınır, ayrıntılar yukarıda).
+- **Git sekmesi** commit, push, pull ve fetch yapar; bunlar `git` programını çalıştırır, push / pull / fetch ağa bağlanır.
+- **Yeni oturum** Claude Code başlatır.
+- **Ad değiştirme** sohbet dosyasının sonuna bir başlık kaydı ekler; **Sil**, onay istedikten sonra sohbet dosyasını çöp kutusuna taşır.
+
+Okunan dosyalar:
+
+- `sessions/<pid>.json`: Çalışan her Claude Code süreci için bir dosya. Klasörü ve durumu (`busy` / `idle` / `waiting`) tutar.
+  Süreç gerçekten çalışıyor mu diye `/proc/<pid>/stat` dosyasındaki başlangıç zamanıyla karşılaştırılır.
+- `projects/<klasör>/<oturum>.jsonl`: Oturumun kaydı (transcript). Yalnızca yeni eklenen satırlar okunur.
+- `projects/<klasör>/<oturum>/subagents/`: Alt ajanların kayıtları ve `.meta.json` dosyaları.
+
+Maliyet, API liste fiyatlarıyla hesaplanan bir tahmindir ([src/pricing.js](../src/pricing.js)).
+Pro ya da Max aboneliğinde bu tutarı ödemezsiniz.
+
+## Geliştirme komutları
+
+```sh
+npm install
+npm start
+npm run dist                 # paketler: dist/ altında AppImage ve RPM
+./install-desktop.sh         # isteğe bağlı: uygulamalar menüsüne ekler
+sh scripts/make-icon.sh      # ikonu build/icon-source.png çiziminden yeniden üretir (ImageMagick gerekir)
+node scripts/screenshots.js  # README görüntüleri: örnek verilerle, gerçek ~/.claude kullanılmaz
+```
+
+`node scripts/check.js` Electron açmadan tek bir anlık görüntü yazdırır. Gerçek `~/.claude` verisini elle kontrol etmek için kullanılır.
+
+## Testler
+
+```sh
+npm test
+```
+
+Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler fiyat hesabını, transcript ayrıştırmayı, plan limitlerinin `settings.json` üzerindeki ekle / kaldır döngüsünü ve `Git` sınıfını (geçici depolar ve sahte bir uzak depo üzerinde) kapsar. Hepsi geçici klasörlerde çalışır; gerçek `~/.claude` dosyalarına ve depolarınıza dokunmaz. Arayüz ve Electron penceresi testlerin kapsamı dışındadır. Her push ve pull request'te GitHub Actions aynı testleri çalıştırır.
+
+## Dosyalar
+
+| Dosya | Görevi |
+| --- | --- |
+| [src/collector.js](../src/collector.js) | `~/.claude` dosyalarını okur ve anlık görüntüyü hazırlar |
+| [src/pricing.js](../src/pricing.js) | Model fiyatları ve maliyet hesabı |
+| [src/terminals.js](../src/terminals.js) | Agentinan'dan başlatılan oturumları açar, bağlanır, komut gönderir |
+| [renderer/console.js](../renderer/console.js) | Terminal paneli, komut kutusu ve "Yeni oturum" penceresi |
+| [src/git.js](../src/git.js) | Git komutları: durum, fark, stage, commit, geçmiş, push / pull |
+| [renderer/git.js](../renderer/git.js) | Git sekmesi |
+| [renderer/themes.js](../renderer/themes.js) | Tema renkleri; yeni bir tema eklemek için listeye bir giriş eklemek yeter |
+| [src/monitor.js](../src/monitor.js) | `/proc`'tan bilgisayarı yoran işlemleri bulur ve hangi oturuma ait olduklarını çıkarır |
+| [renderer/hog.js](../renderer/hog.js) | Zorlanma uyarısı: pencere boyu kırmızı ışık, köşedeki kart, durdur / yok say |
+| [src/limits.js](../src/limits.js) | Plan limitleri: status line betiği, ayara ekleme / kaldırma, okuma |
+| [test/](../test) | Birim ve entegrasyon testleri (`npm test`) |
+| [src/xp.js](../src/xp.js), [renderer/xp.js](../renderer/xp.js) | Sezon: XP, seviye, rozetler ve günlük görevler; Sezon sekmesi |
+| [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
+| [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
+| [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
+| [scripts/screenshots.js](../scripts/screenshots.js) | README ekran görüntüleri, örnek verilerle |
+| [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
+| [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
+| [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |
