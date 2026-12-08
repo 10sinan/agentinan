@@ -1,6 +1,8 @@
 'use strict';
 // The terminal drawer at the bottom of the window: ordinary shells (not Claude sessions) for running a project.
 // A shortcut (Ctrl+Q by default, see Settings) or the button in the top bar opens and closes it; the shells keep running while it is closed.
+// It follows the selected session: opening it, or picking another session while it is open, shows the shell in that
+// session's folder, made the first time it is needed.
 (() => {
   const api = window.agentinan;
   const D = window.dash;
@@ -8,7 +10,7 @@
   const dock = $('dock');
   const host = $('dockTerms');
 
-  const shells = new Map(); // id → { term, fit, el, name, dead }
+  const shells = new Map(); // id → { term, fit, el, name, cwd, asked, dead }
   let current = null;
   let open = false;
   let height = 280;
@@ -86,10 +88,38 @@
     return pick ? pick.cwd : lastCwd;
   }
 
+  // the selected session's folder, and the shell already running there
+  function selectedCwd() {
+    const s = D.snap().sessions.find((x) => x.id === D.selected());
+    return s && s.cwd ? s.cwd : null;
+  }
+  function shellIn(cwd) {
+    for (const [id, s] of shells) if (!s.dead && (s.cwd === cwd || s.asked === cwd)) return id; // asked: a missing folder opens in ~
+    return null;
+  }
+  let making = null; // the folder a shell is being made for, so two quick calls don't make two
+  async function follow() {
+    const cwd = selectedCwd();
+    if (!cwd) return false;
+    const id = shellIn(cwd);
+    if (id) {
+      if (id !== current || !shells.get(id).opened) show(id);
+    } else if (making !== cwd) {
+      making = cwd;
+      try {
+        await newShell(cwd);
+      } finally {
+        making = null;
+      }
+    }
+    return true;
+  }
+
   const early = new Map(); // output that arrives before the terminal exists on this side
 
   async function newShell(cwd) {
-    const res = await api.shellOpen(typeof cwd === 'string' ? cwd : projectCwd());
+    const asked = typeof cwd === 'string' ? cwd : projectCwd();
+    const res = await api.shellOpen(asked);
     if (!res || res.error) return void D.toast('Terminal açılamadı' + (res && res.error ? ': ' + res.error : ''));
     const r = res.data;
     lastCwd = r.cwd;
@@ -126,7 +156,7 @@
     el.addEventListener('contextmenu', (e) => {
       if (copySelection()) e.preventDefault();
     });
-    shells.set(r.id, { term, fit, el, name: r.name, cwd: r.cwd, dead: false, opened: false }); // opened by show(), once visible
+    shells.set(r.id, { term, fit, el, name: r.name, cwd: r.cwd, asked, dead: false, opened: false }); // opened by show(), once visible
     if (early.has(r.id)) term.write(early.get(r.id).join('')), early.delete(r.id);
     show(r.id);
   }
@@ -153,8 +183,10 @@
     document.body.classList.toggle('dock-open', v);
     $('dockBtn').classList.toggle('on', v);
     notify();
-    if (v && !shells.size) newShell();
-    else if (v) show(current || [...shells.keys()][0]);
+    if (!v) return;
+    if (selectedCwd()) follow();
+    else if (!shells.size) newShell();
+    else show(current || [...shells.keys()][0]);
   }
   // console.js moves the Claude terminal up by what the drawer covers (the drawer itself resizes nothing behind it)
   const notify = () => window.dispatchEvent(new Event('dash:dock'));
@@ -207,6 +239,10 @@
     s.dead = true;
     s.term.write('\r\n\x1b[90m— terminal kapandı (sekmeyi kapatabilirsin) —\x1b[0m\r\n');
     renderTabs();
+  });
+  // picking another session (on the map, in the terminal list) while the drawer is open shows its folder's shell
+  window.addEventListener('dash:select', () => {
+    if (open) follow();
   });
   window.addEventListener('dash:theme', () => {
     const theme = window.themes.xterm();
