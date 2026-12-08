@@ -4,12 +4,13 @@
 // The queues are kept in a file, so they survive a restart of Agentinan (resumed sessions keep their id).
 const fs = require('fs');
 const { writeFileAtomic } = require('./atomic');
+const { promptLine, MAX_PROMPT } = require('./promptline');
 
 const MAX_ITEMS = 10; // per session
-const MAX_LEN = 4000; // per command, like the command box
+const MAX_LEN = MAX_PROMPT; // per command, like the command box
 const MAX_SESSIONS = 50;
 
-const cleanText = (t) => (typeof t === 'string' ? t.trim().slice(0, MAX_LEN) : '');
+const cleanText = (t) => (typeof t === 'string' ? promptLine(t) : ''); // one line, no control characters
 const validId = (id) => typeof id === 'string' && /^[\w.:-]{1,200}$/.test(id);
 
 class CommandQueue {
