@@ -220,6 +220,14 @@ class Transcript {
         return this.assistant(j, ts);
       case 'user':
         return this.user(j, ts);
+      case 'attachment':
+        // a prompt typed while Claude was working: Claude Code queues it and writes it as an attachment, never as a
+        // user record, so without this it would be missing from the conversation
+        if (j.attachment && j.attachment.type === 'queued_command' && !j.isMeta && !j.isSidechain) {
+          this.mark(ts);
+          this.prompt(promptText(j.attachment.prompt), ts);
+        }
+        return;
     }
   }
 
@@ -277,7 +285,10 @@ class Transcript {
     if (Array.isArray(m.content)) for (const c of m.content) if (c.type === 'tool_result') this.pending.delete(c.tool_use_id);
     if (j.isMeta || j.isSidechain) return;
     this.mark(ts);
-    const t = promptText(m.content);
+    this.prompt(promptText(m.content), ts);
+  }
+
+  prompt(t, ts) {
     if (t && !looksInjected(t)) {
       this.lastPrompt = clip(t, 300);
       this.chat.push({ you: clipText(t, 2000), at: ts || Date.now(), claude: '', claudeAt: 0 });
