@@ -366,7 +366,7 @@
   }
 
   // ---------- the hero sky ----------
-  const sky = { canvas: null, ctx: null, w: 0, h: 0, frac: 0, target: 0, level: 1, pulse: 0, intro: 1, raf: 0, last: 0 };
+  const sky = { canvas: null, ctx: null, w: 0, h: 0, frac: 0, target: 0, level: 1, pulse: 0, intro: 1, raf: 0, last: 0, drawn: -1e9 };
   function skyGeom() {
     const r = bodyRadius(sky.level);
     const x = sky.w / 2;
@@ -383,10 +383,15 @@
     c.width = Math.max(1, Math.round(b.width * dpr));
     c.height = Math.max(1, Math.round(b.height * dpr));
     sky.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sky.drawn = -1e9; // the resize cleared the canvas: the next frame draws, whatever the frame cap says
   }
   function skyFrame(now) {
     sky.raf = 0;
     if (!sky.ctx || D.tab() !== 'xp' || document.hidden) return;
+    // Only the slow spin left (no intro, comet or pulse moving): 30 fps is enough, like the map when idle. At the
+    // screen's full rate the canvas cost a third of a core (scripts/measure.js).
+    if (sky.intro >= 1 && sky.frac === sky.target && !sky.pulse && now - sky.drawn < 1000 / 30) return skyRun();
+    sky.drawn = now;
     const t = now / 1000;
     const dt = Math.min(0.05, sky.last ? t - sky.last : 0.016);
     sky.last = t;

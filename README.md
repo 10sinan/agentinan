@@ -74,6 +74,7 @@ npm start                     # uygulamayı aç
 npm test                      # testler
 npm run dist                  # dist/ altında AppImage ve RPM
 node scripts/screenshots.js   # README görüntüleri (örnek verilerle)
+node scripts/measure.js       # sekme ve pencere durumu başına CPU/bellek tablosu (örnek verilerle)
 ```
 
 [Orbiterm](https://github.com/atalaykarahan/orbiterm) fikrinden esinlenildi, ama kod sıfırdan yazıldı.

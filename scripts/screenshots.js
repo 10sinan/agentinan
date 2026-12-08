@@ -674,8 +674,11 @@ async function shoot(name) {
   return ok;
 }
 
+// scripts/measure.js runs the app on the same sample world
+module.exports = { build, liveTick, sleepers, SESSIONS, ROOT, HOME, CLAUDE, CONFIG, DATA, REPO, ELECTRON };
+
 let failed = 0;
-(async () => {
+if (require.main === module) (async () => {
   try {
     build();
     fs.mkdirSync(OUT, { recursive: true });

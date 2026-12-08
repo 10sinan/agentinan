@@ -196,6 +196,18 @@ body:not([data-tab='map']) #scene {
   color: var(--waiting);
   border-color: color-mix(in srgb, var(--waiting) 45%, transparent);
   background: color-mix(in srgb, var(--waiting) 12%, transparent);
+  position: relative;
+}
+/* The pulsing ring is its own layer and only its opacity changes: animating box-shadow repainted the top bar on every
+   frame (scripts/measure.js: most of the CPU of every tab while a session waited). */
+.waitq-btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--waiting) 18%, transparent);
+  opacity: 0;
+  pointer-events: none;
   animation: waitq-pulse 2.4s ease-in-out infinite;
 }
 .waitq-btn[hidden] {
@@ -205,12 +217,14 @@ body:not([data-tab='map']) #scene {
   margin-left: 6px;
 }
 .waitq-btn.open {
-  animation: none;
   background: color-mix(in srgb, var(--waiting) 22%, transparent);
+}
+.waitq-btn.open::after {
+  animation: none;
 }
 @keyframes waitq-pulse {
   50% {
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--waiting) 18%, transparent);
+    opacity: 1;
   }
 }
 .waitq {

@@ -12,6 +12,7 @@ npm test                      # node --test test/*.test.js (Electron'suz)
 npm run check                 # Electron açmadan gerçek ~/.claude'dan tek anlık görüntü yazdırır
 npm run dist                  # dist/: AppImage + RPM (rpmbuild gerekir)
 node scripts/screenshots.js   # docs/screenshots/*.png, örnek verilerle
+node scripts/measure.js       # performans: sekme × pencere durumu başına CPU, bellek, fps, snapshot maliyeti (örnek verilerle)
 ```
 
 Lint ya da formatter yok. Arayüzün otomatik testi yok; arayüz değişikliğini ekran görüntüsüyle kontrol et:
@@ -46,6 +47,7 @@ Lint ya da formatter yok. Arayüzün otomatik testi yok; arayüz değişikliğin
 - `renderer/index.html` CSP'si importmap'in `sha256` özetini taşır: importmap'i değiştirirsen özeti de güncelle (`test/csp.test.js`).
 - `style.css` tek ve büyük (~3900 satır), sınıflar global: kısa sınıf adları çakışabilir (ör. `.today` hem üst çubukta hem Sezon'da). Seçiciyi daralt.
 - Ekran görüntüsü testleri gerçek oturumlara bağlanabilir: terminal gösterilince pty yeniden boyutlanır, uyuyan oturum seçilince uyanır.
+- `scripts/measure.js` pencereyi ekranında açar; "görünür" satırında fps ≈ 0 ise pencere çizilmemiştir, ölçüm geçersizdir. Sürekli CSS animasyonu (özellikle `box-shadow`/`filter` canlandıran) her sekmede 144 Hz yeniden boyama demektir: `--css` ile A/B ölç.
 - Commit'leme: `.claude/` ve `node_modules` symlink'i (`.gitignore` ikisini de yakalamıyor).
 - Sürüm: `package.json` + `package-lock.json` sürümü, PR, sonra aynı adla `v<sürüm>` etiketi; etiket uyuşmazsa release iş akışı durur.
 
