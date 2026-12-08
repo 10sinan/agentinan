@@ -16,6 +16,7 @@ const { sanitize } = require('./settings-schema');
 const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
 const { CommandQueue } = require('./cmdqueue');
+const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
 
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto'); // native Wayland when available (Fedora's default session)
 // One data folder (~/.config/agentinan) for both `npm start` and the packaged app, whose name is "Agentinan":
@@ -214,7 +215,6 @@ function annotate(snap) {
 // Background sessions seen so far. Their process ends when the computer shuts down, and Claude Code retires one
 // that sat idle for a long time; Agentinan keeps showing those as sleeping (`dormant`), and `claude attach <jobId>`
 // wakes one up when its terminal is opened or a command is sent to it. Closing or deleting a session forgets it.
-const BG_KEEP = 30;
 const bgFile = () => path.join(app.getPath('userData'), 'bg-sessions.json');
 let bgKnown = null; // jobId → { id, jobId, cwd, name, at }
 let bgSaved = '';
@@ -222,36 +222,19 @@ const bgForgotten = new Set(); // closed or deleted in this run: not remembered 
 function loadBgKnown() {
   bgKnown = new Map();
   try {
-    for (const e of JSON.parse(fs.readFileSync(bgFile(), 'utf8'))) if (e && typeof e.jobId === 'string' && typeof e.id === 'string') bgKnown.set(e.jobId, e);
+    bgKnown = parseBgList(fs.readFileSync(bgFile(), 'utf8'));
   } catch (e) {
-    if (e.code === 'ENOENT') seedBgKnown(); // first run with this list: pick up the recent ones Claude Code still has
+    // first run with this list: pick up the recent ones Claude Code still has (~/.claude/jobs/<jobId>/state.json)
+    if (e.code === 'ENOENT') bgKnown = seedBg(path.join(CLAUDE_DIR, 'jobs'));
   }
   bgSaved = JSON.stringify([...bgKnown.values()]);
-}
-// Background sessions of the last few days from Claude Code's own records (~/.claude/jobs/<jobId>/state.json).
-function seedBgKnown() {
-  const since = Date.now() - 3 * 86400_000;
-  let dirs = [];
-  try {
-    dirs = fs.readdirSync(path.join(CLAUDE_DIR, 'jobs'));
-  } catch {}
-  for (const jobId of dirs) {
-    try {
-      if (!/^[A-Za-z0-9_-]+$/.test(jobId)) continue;
-      const st = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'jobs', jobId, 'state.json'), 'utf8'));
-      const at = Date.parse(st.updatedAt);
-      if (st.state === 'failed' || !(at > since) || typeof st.sessionId !== 'string' || typeof st.cwd !== 'string') continue;
-      bgKnown.set(jobId, { id: st.sessionId, jobId, cwd: st.cwd, name: typeof st.name === 'string' ? st.name : '', at });
-    } catch {}
-  }
 }
 function forgetBg(jobId) {
   bgForgotten.add(jobId);
   if (bgKnown?.delete(jobId)) saveBgKnown();
 }
 function saveBgKnown() {
-  const list = [...bgKnown.values()].sort((a, b) => b.at - a.at).slice(0, BG_KEEP);
-  const text = JSON.stringify(list);
+  const text = bgListJson(bgKnown);
   if (text === bgSaved) return;
   try {
     writeFileAtomic(bgFile(), text, { json: true });
@@ -322,11 +305,11 @@ function restoreOwnSessions() {
     list = JSON.parse(fs.readFileSync(ownFile(), 'utf8'));
     if (settings.restoreOwn === false) fs.unlinkSync(ownFile()); // otherwise it stays until a save replaces it
   } catch {}
-  if (settings.restoreOwn !== false && Array.isArray(list)) for (const s of list.slice(0, 20)) terminals.resume(s?.id, s?.cwd);
+  if (settings.restoreOwn !== false) for (const s of ownRestoreList(list)) terminals.resume(s?.id, s?.cwd);
   try {
     const cwds = JSON.parse(fs.readFileSync(shellsFile(), 'utf8'));
     fs.unlinkSync(shellsFile());
-    if (settings.restoreShells !== false && Array.isArray(cwds)) pendingShells = cwds.filter((c) => typeof c === 'string').slice(0, 10);
+    if (settings.restoreShells !== false && Array.isArray(cwds)) pendingShells = shellRestoreList(cwds);
   } catch {}
 }
 let prev = null; // sessionId → status from the last poll
