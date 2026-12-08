@@ -22,6 +22,11 @@ test('bodyRadius: +5 per rank, and a little more inside a rank', () => {
   assert.strictEqual(V.bodyRadius(100, RANKS), V.bodyRadius(1000, RANKS), 'the top rank stops growing');
 });
 
+test('bodyRadius never shrinks on a level-up, also when it reaches a new rank', () => {
+  for (let l = 2; l <= 40; l++) assert.ok(V.bodyRadius(l, RANKS) > V.bodyRadius(l - 1, RANKS) || l > 30, `level ${l} is bigger than ${l - 1}`);
+  assert.ok(V.bodyRadius(8, RANKS) > V.bodyRadius(7, RANKS), 'Gezegen is bigger than the last Ay level');
+});
+
 test('seasonLeft: days, then hours on the last day, never negative', () => {
   const H = 3600000;
   assert.strictEqual(V.seasonLeft(1000 + 3 * 24 * H + 5 * H, 1000), '3 gün');

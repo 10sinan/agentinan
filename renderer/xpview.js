@@ -9,12 +9,13 @@
     return i;
   }
 
-  // the body's radius: bigger with every rank and, a little, with every level inside it
+  // the body's radius: bigger with every rank and, a little, with every level inside it. The growth inside a rank
+  // stays under the 5 px a new rank adds, so a level-up never makes the body smaller.
   function bodyRadius(level, ranks) {
     const i = rankIndex(level, ranks);
     const inRank = level - ranks[i].level;
     const span = (ranks[i + 1] ? ranks[i + 1].level : ranks[i].level + 5) - ranks[i].level;
-    return 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 8;
+    return 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 5;
   }
 
   // what is left of the season: "3 gün", or the hours on its last day
