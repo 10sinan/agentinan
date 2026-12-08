@@ -50,21 +50,10 @@
   let built = false;
   let shownXp = 0;
 
+  const V = window.xpView; // the decisions that need no page (renderer/xpview.js)
   const ranks = () => (data && data.ranks) || DEFAULT_RANKS;
-  const rankIndex = (level) => {
-    const r = ranks();
-    let i = 0;
-    r.forEach((x, k) => level >= x.level && (i = k));
-    return i;
-  };
-  // the body's radius: bigger with every rank and, a little, with every level inside it
-  const bodyRadius = (level) => {
-    const i = rankIndex(level);
-    const r = ranks();
-    const inRank = level - r[i].level;
-    const span = (r[i + 1] ? r[i + 1].level : r[i].level + 5) - r[i].level;
-    return 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 8;
-  };
+  const rankIndex = (level) => V.rankIndex(level, ranks());
+  const bodyRadius = (level) => V.bodyRadius(level, ranks());
 
   // ---------- colours ----------
   let C = {};
@@ -483,21 +472,8 @@
   }
 
   const day = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-  function seasonLeft(s) {
-    const left = Math.max(0, s.end - Date.now());
-    const d = Math.floor(left / 86400000);
-    return d ? `${d} gün` : `${Math.floor(left / 3600000)} saat`;
-  }
-
-  function when(ts) {
-    const d = new Date(ts);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const hm = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    if (ts >= today.getTime()) return hm;
-    if (ts >= today.getTime() - 86400000) return `dün`;
-    return DAYS[(d.getDay() + 6) % 7];
-  }
+  const seasonLeft = (s) => V.seasonLeft(s.end);
+  const when = (ts) => V.when(ts);
 
   // a small still picture of a body, for the level-up notice
   function bodyIcon(kind, size, canvas) {
@@ -589,7 +565,7 @@
     $('szWeekSum').textContent = `${fmt(x.season.xp)} XP`;
   }
 
-  const evKey = (e) => `${e.type}:${e.ts}:${e.file || ''}`;
+  const evKey = V.evKey;
   const KIND = { task: 'görev', commit: 'commit', push: 'push/PR', file: 'dosya', reply: 'hızlı cevap', quest: 'günlük görev', streak: 'seri' };
   const LOG_ROWS = 40; // the box scrolls
   function renderLog(x, prev) {
@@ -907,38 +883,17 @@
     window.xpLast = x;
     window.dispatchEvent(new CustomEvent('dash:xp', { detail: x })); // the map's sun grows with the level
 
-    if (!seen || typeof seen !== 'object') {
-      // first run: what was earned before counts as already announced (the badge wall still marks it new)
-      seen = { season: x.season.start, level: x.season.level, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] };
-      saveSeen();
-    } else {
-      if (seen.season !== x.season.start) {
-        if (prev) D.toast('Yeni sezon başladı');
-        seen.season = x.season.start;
-        seen.level = x.season.level;
-      } else if (x.season.level > seen.level) {
-        const from = { level: seen.level, frac: prev && prev.season.level === seen.level && prev.season.need ? prev.season.into / prev.season.need : 0.7 };
-        seen.level = x.season.level;
-        levelUp(from, { level: x.season.level, rank: x.season.rank, frac: x.season.need ? x.season.into / x.season.need : 0 });
-      }
-      const announced = new Set(seen.announced || []);
-      for (const b of x.badges) {
-        if (!b.earnedAt || announced.has(b.id)) continue;
-        announced.add(b.id);
-        badgeToast(b);
-      }
-      seen.announced = [...announced];
-      saveSeen();
-    }
+    // a level or a badge is celebrated once (renderer/xpview.js celebrate())
+    const c = V.celebrate(seen, x, prev);
+    seen = c.seen;
+    if (c.toast) D.toast('Yeni sezon başladı');
+    if (c.levelUp) levelUp(c.levelUp.from, c.levelUp.to);
+    c.badges.forEach(badgeToast);
+    saveSeen();
 
     if (D.tab() === 'xp' || built) render(x, prev);
-    if (prev && prev.season.start === x.season.start && x.season.xp > prev.season.xp) {
-      const old = new Set(prev.feed.map(evKey));
-      cometsFor(
-        x.feed.filter((e) => !old.has(evKey(e))),
-        x.season.xp - prev.season.xp,
-      );
-    }
+    const fresh = V.newEvents(prev, x);
+    if (fresh) cometsFor(fresh.events, fresh.total);
   }
 
   // badges shown in the tab for a few seconds stop being "new"

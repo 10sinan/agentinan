@@ -35,12 +35,8 @@
   const statusWord = (s) => (s.dormant ? D.LABELS.sleeping : D.LABELS[s.status] || s.status);
   const statusKey = (s) => (s.dormant ? 'sleeping' : s.status);
 
-  // a reply is markdown; shown as text with **bold** and `code`, line breaks kept
-  function md(text) {
-    return esc(text)
-      .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-      .replace(/`([^`\n]+)`/g, '<code>$1</code>');
-  }
+  // a reply is markdown; shown as text with **bold** and `code`, line breaks kept (renderer/chattext.js)
+  const md = window.chatText.md;
   function hm(ts) {
     return ts ? new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
   }
