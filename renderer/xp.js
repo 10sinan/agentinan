@@ -721,6 +721,7 @@
     }
     ctx.globalCompositeOperation = 'source-over';
     if (fly.list.length) flyRun();
+    else ctx.clearRect(0, 0, innerWidth, innerHeight); // the last comet landed: nothing may stay on the screen
   }
   function flyRun() {
     if (!fly.raf) fly.raf = requestAnimationFrame(flyFrame);
