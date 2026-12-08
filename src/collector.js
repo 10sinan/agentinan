@@ -110,15 +110,18 @@ function toolBrief(name, input) {
 }
 
 // Text a person typed, not tool results or the harness's own injected blocks.
+// Pasted text reaches the transcript wrapped in <pasted_content id="…"> … </pasted_content id="…">: keep the text only.
+const stripPasteTags = (t) => t.replace(/<\/?pasted_content\b[^>]*>\n?/g, '').trim();
+
 function promptText(content) {
-  if (typeof content === 'string') return content;
+  if (typeof content === 'string') return stripPasteTags(content);
   if (!Array.isArray(content)) return '';
   const parts = [];
   for (const c of content) {
     if (c.type === 'tool_result') return '';
     if (c.type === 'text' && c.text) parts.push(c.text);
   }
-  return parts.join(' ');
+  return stripPasteTags(parts.join(' '));
 }
 
 const looksInjected = (t) => /^\s*<(system-reminder|browser_instruction|command-|local-command|ide_|bash-|task-notification|user-prompt)/.test(t);
