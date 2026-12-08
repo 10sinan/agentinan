@@ -354,19 +354,11 @@ setInterval(() => {
 // (or all of it) as a command, or queue it for when Claude finishes.
 let noteOpen = false;
 const NOTES = 'notes';
-function notes() {
-  try {
-    const n = JSON.parse(localStorage.getItem(NOTES));
-    return n && typeof n === 'object' && !Array.isArray(n) ? n : {};
-  } catch {
-    return {};
-  }
-}
+const NL = window.notesLogic; // renderer/notes.js
+const notes = () => NL.parseNotes(localStorage.getItem(NOTES));
 const noteOf = (id) => notes()[id] || '';
 function setNote(id, text) {
-  const n = notes();
-  if (text.trim()) n[id] = text.slice(0, 20000);
-  else delete n[id];
+  const n = NL.withNote(notes(), id, text);
   try {
     localStorage.setItem(NOTES, JSON.stringify(n));
   } catch {}
@@ -386,17 +378,8 @@ function noteBox(s) {
 }
 // the selected text, else the line the cursor is on; it leaves the note once sent
 function takeNoteText(ta) {
-  let a = ta.selectionStart;
-  let b = ta.selectionEnd;
-  const v = ta.value;
-  if (a === b) {
-    a = v.lastIndexOf('\n', a - 1) + 1;
-    b = v.indexOf('\n', b);
-    if (b < 0) b = v.length;
-  }
-  const text = v.slice(a, b).trim();
-  if (!text) return '';
-  ta.value = (v.slice(0, a) + v.slice(b)).replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
+  const { text, rest } = NL.takeLine(ta.value, ta.selectionStart, ta.selectionEnd);
+  if (text) ta.value = rest;
   return text;
 }
 // The command box. While Claude is working, Enter puts the command in the queue ("Bitince gönder"): it goes out by
