@@ -18,7 +18,7 @@ let settings = { notifyWaiting: true, notifyDone: true, quality: 'high', theme: 
 
 // ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const esc = window.chatText.esc; // renderer/chattext.js
 
 function fmtTok(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';

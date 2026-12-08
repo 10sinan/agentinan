@@ -713,4 +713,4 @@ class Collector {
   }
 }
 
-module.exports = { Collector, Transcript, CLAUDE_DIR, projectName };
+module.exports = { Collector, Transcript, CLAUDE_DIR, projectName, promptText, stripPasteTags, looksInjected };
