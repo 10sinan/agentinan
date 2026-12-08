@@ -88,7 +88,11 @@ class XpFile {
     } catch {
       return;
     }
-    this.record(j);
+    // untrusted input: a record that isn't an object, or has odd fields, is skipped on its own
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return;
+    try {
+      this.record(j);
+    } catch {}
   }
 
   record(j) {
@@ -101,7 +105,7 @@ class XpFile {
     if (j.type === 'assistant') {
       if (m.stop_reason === 'end_turn' && m.id && m.model !== '<synthetic>') this.events.push({ id: `t:${m.id}`, type: 'task', ts, cwd: this.cwd });
       for (const c of content) {
-        if (c.type !== 'tool_use' || !c.id) continue;
+        if (!c || c.type !== 'tool_use' || !c.id) continue;
         const input = c.input || {};
         if (c.name === 'Bash') {
           const kinds = shellKinds(input.command);
@@ -115,7 +119,7 @@ class XpFile {
       }
     } else if (j.type === 'user') {
       for (const c of content) {
-        if (c.type !== 'tool_result' || !c.tool_use_id) continue;
+        if (!c || c.type !== 'tool_result' || !c.tool_use_id) continue;
         const o = this.open.get(c.tool_use_id);
         if (!o) continue;
         this.open.delete(c.tool_use_id);

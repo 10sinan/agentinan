@@ -118,8 +118,9 @@ function promptText(content) {
   if (!Array.isArray(content)) return '';
   const parts = [];
   for (const c of content) {
+    if (!c || typeof c !== 'object') continue;
     if (c.type === 'tool_result') return '';
-    if (c.type === 'text' && c.text) parts.push(c.text);
+    if (c.type === 'text' && typeof c.text === 'string' && c.text) parts.push(c.text);
   }
   return stripPasteTags(parts.join(' '));
 }
@@ -207,17 +208,25 @@ class Transcript {
     } catch {
       return;
     }
+    // untrusted input: a record that isn't an object, or has odd fields, is skipped on its own
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return;
+    try {
+      this.record(j);
+    } catch {}
+  }
+
+  record(j) {
     const ts = j.timestamp ? Date.parse(j.timestamp) : 0;
     if (j.cwd && typeof j.cwd === 'string') this.cwd = j.cwd;
     switch (j.type) {
       case 'ai-title':
-        this.aiTitle = j.aiTitle || this.aiTitle;
+        if (typeof j.aiTitle === 'string' && j.aiTitle) this.aiTitle = j.aiTitle;
         return;
       case 'custom-title':
-        this.customTitle = j.customTitle || this.customTitle;
+        if (typeof j.customTitle === 'string' && j.customTitle) this.customTitle = j.customTitle;
         return;
       case 'last-prompt':
-        if (j.lastPrompt && !looksInjected(j.lastPrompt)) this.lastPrompt = clip(j.lastPrompt, 300);
+        if (typeof j.lastPrompt === 'string' && j.lastPrompt && !looksInjected(j.lastPrompt)) this.lastPrompt = clip(j.lastPrompt, 300);
         return;
       case 'assistant':
         return this.assistant(j, ts);
@@ -238,7 +247,7 @@ class Transcript {
     const m = j.message || {};
     if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     this.mark(ts);
-    if (m.model && m.model !== '<synthetic>') this.model = m.model;
+    if (typeof m.model === 'string' && m.model && m.model !== '<synthetic>') this.model = m.model;
     if (m.id && m.usage && m.model !== '<synthetic>') {
       const u = usageOf(m.usage);
       // A reply is written as several records (one per content block) that repeat its usage; the last one wins.
@@ -246,7 +255,8 @@ class Transcript {
       if (!j.isSidechain) this.context = u.input + u.cacheRead + u.cacheWrite5m + u.cacheWrite1h + u.output;
     }
     for (const c of Array.isArray(m.content) ? m.content : []) {
-      if (c.type === 'text' && c.text && c.text.trim()) {
+      if (!c || typeof c !== 'object') continue;
+      if (c.type === 'text' && typeof c.text === 'string' && c.text.trim()) {
         this.lastText = clip(c.text, 300);
         if (!j.isSidechain) {
           // the turn's newest text block: while Claude works it is the latest note, at the end the answer
