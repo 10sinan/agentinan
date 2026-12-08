@@ -24,7 +24,9 @@ Okuduğu ve yazdığı şeyler:
 ## Alınan önlemler
 
 - Electron'un güncel kararlı sürümü; `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`.
-- `renderer/index.html` Content-Security-Policy taşır (`default-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`); `<webview>` ve tüm izin istekleri (kamera, konum vb.) reddedilir.
+- `renderer/index.html` Content-Security-Policy taşır (`default-src 'self'`, `script-src 'self'` + importmap'in `sha256` özeti, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`; yalnızca stillerde `'unsafe-inline'`); `<webview>` ve tüm izin istekleri (kamera, konum vb.) reddedilir.
+- Bir oturuma yazılan her metin (komut kutusu, notlar, Bitince sırası, Sohbet, ilk istem) pty'ye gitmeden önce tek satır düz metne çevrilir (`src/promptline.js`): satır sonları ve sekmeler boşluk olur, ESC dahil kontrol karakterleri atılır, 4000 karakterle sınırlanır. Böylece bir not birden çok isteme bölünemez, Esc / Shift+Tab gibi tuşlara basamaz.
+- Transcript'lerde bozuk ya da beklenmeyen biçimli bir kayıt yalnızca kendisi atlanır; çevresindeki kayıtları (sohbet, maliyet, Sezon XP) düşürmez.
 - Agentinan'ın kendi ayar dosyaları ve `~/.claude/settings.json` atomik yazılır (geçici dosya + rename); `settings.json` için her yazmadan önce zaman damgalı yedek alınır (son 5 tutulur).
 - Pencere hiçbir adrese gitmez ve yeni pencere açamaz (`will-navigate`, `will-redirect`, `setWindowOpenHandler`).
 - Ana işleme gelen her IPC çağrısı (`ipcMain.handle` ve `ipcMain.on`) tek bir yerde sarılır ve yalnızca yerel `renderer/index.html` sayfasının üst çerçevesinden kabul edilir (`src/ipc-guard.js`).
@@ -38,6 +40,8 @@ Okuduğu ve yazdığı şeyler:
 
 - Agentinan'ın içindeki terminaller ve `claude` oturumları kullanıcının kendi yetkisiyle çalışır; bunlar bir sandbox değildir.
 - Aynı kullanıcı hesabında çalışan başka bir yerel süreç zaten aynı dosyalara erişebilir; Agentinan buna karşı koruma sağlamaz.
+- Oturum notları sayfanın `localStorage`'ında (`~/.config/agentinan/Local Storage/`, klasör 0700) durur; şifrelenmez.
+- `npm audit`'in kalan uyarıları yalnızca derleme araçlarında (`electron-builder` → `tar`, `minimatch`, `glob`); paketlenen uygulamaya girmez ve yalnızca projenin kendi dosyalarını işler.
 - RPM paketi `chrome-sandbox` dosyasını setuid olarak kurar (Electron'un Chromium sandbox'ı için gerekir).
 
 ## Sürüm doğrulama
