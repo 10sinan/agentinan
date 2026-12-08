@@ -1,8 +1,8 @@
 'use strict';
 // The Sezon tab (the setting and the data are still called "xp"). The hero is a live sky: your level is a celestial
 // body that changes with the rank (dust cloud → … → black hole) and grows with the level; a comet on its orbit shows the
-// way to the next level. Below it, in one narrow column: today's quests, the week as small bars, the last five
-// events and the earned badges (the rest behind "tümü"). Details are in tooltips, not on the page.
+// way to the next level. It sits on the left of a panel like the other tabs; on the right, in boxes: today's quests,
+// the week as small bars, the latest events and the earned badges (the rest behind "tümü").
 // Motion only says that something happened: XP that comes in counts up, flies as a comet from where the work was done
 // (the session's planet on the map, the new log row here, the Git / Terminal tab elsewhere); a quest ring fills; a
 // level-up shows a short notice at the top; a new badge's emblem flies to its place. Glow is kept for those two
@@ -423,30 +423,34 @@
   function build() {
     built = true;
     $('xpWrap').innerHTML = `
-      <div class="sz-page">
-        <section class="sz-hero">
+      <div class="panel glass-panel sz-panel">
+        <aside class="sz-side">
           <canvas class="sz-sky" id="szSky"></canvas>
           <h2 class="sz-rank" id="szRank"></h2>
           <div class="sz-line" id="szLine"></div>
           <div class="sz-prog"><i id="szBar"></i></div>
-          <div class="sz-meta" id="szMeta"></div>
-        </section>
-        <section class="sz-sec">
-          <h3>Bugün <span id="szQuestsLeft"></span></h3>
-          <div class="sz-quests" id="szQuests"></div>
-        </section>
-        <section class="sz-sec">
-          <h3>Bu hafta <span id="szWeekSum"></span></h3>
-          <div class="sz-week" id="szWeek"></div>
-        </section>
-        <section class="sz-sec">
-          <h3>Son olaylar</h3>
-          <div class="sz-log" id="szLog"></div>
-        </section>
-        <section class="sz-sec">
-          <h3>Rozetler <span id="szBadgeCount"></span><button class="sz-all" id="szAll"></button></h3>
-          <div class="sz-badges" id="szBadges"></div>
-        </section>
+          <dl class="sz-meta" id="szMeta"></dl>
+        </aside>
+        <div class="sz-main">
+          <div class="sz-row">
+            <section class="sz-box">
+              <h3>Bugün <span id="szQuestsLeft"></span></h3>
+              <div class="sz-quests" id="szQuests"></div>
+            </section>
+            <section class="sz-box">
+              <h3>Bu hafta <span id="szWeekSum"></span></h3>
+              <div class="sz-week" id="szWeek"></div>
+            </section>
+          </div>
+          <section class="sz-box sz-grow">
+            <h3>Son olaylar</h3>
+            <div class="sz-log" id="szLog"></div>
+          </section>
+          <section class="sz-box">
+            <h3>Rozetler <span id="szBadgeCount"></span><button class="sz-all" id="szAll"></button></h3>
+            <div class="sz-badges" id="szBadges"></div>
+          </section>
+        </div>
       </div>`;
     $('szAll').addEventListener('click', () => {
       allBadges = !allBadges;
@@ -477,7 +481,7 @@
   function seasonLeft(s) {
     const left = Math.max(0, s.end - Date.now());
     const d = Math.floor(left / 86400000);
-    return d ? `sezon bitimine ${d} gün` : `sezon bitimine ${Math.floor(left / 3600000)} saat`;
+    return d ? `${d} gün` : `${Math.floor(left / 3600000)} saat`;
   }
 
   function when(ts) {
@@ -517,12 +521,17 @@
     else $('szXp').textContent = fmt(s.xp);
     shownXp = s.xp;
     $('szBar').style.width = `${((s.need ? s.into / s.need : 0) * 100).toFixed(1)}%`;
+    // a short list of facts under the body
     const st = x.streak;
-    const parts = [`sonraki seviyeye ${fmt(left)} XP`];
-    if (st.days > 1) parts.push(`${st.days} günlük seri`);
-    parts.push(seasonLeft(s));
-    $('szMeta').textContent = parts.join(' · ');
-    $('szMeta').title = `Sezon ${day(s.start)} – ${day(s.end - 1)}${s.nextRank ? ` · sonraki unvan ${s.nextRank.name} (seviye ${s.nextRank.level})` : ''}${st.mult > 1 ? ` · seri XP ×${st.mult.toFixed(1)}` : ''}`;
+    const l = x.lifetime || {};
+    const rows = [
+      ['Sonraki seviye', `${fmt(left)} XP kaldı`],
+      ['Sonraki unvan', s.nextRank ? `${esc(s.nextRank.name)} · seviye ${s.nextRank.level}` : 'en yüksek unvan'],
+      ['Seri', st.days ? `${st.days} gün${st.mult > 1 ? ` · XP ×${st.mult.toFixed(1)}` : ''}` : 'yok'],
+      ['Sezon bitimine', `${seasonLeft(s)}`, `Sezon ${day(s.start)} – ${day(s.end - 1)}`],
+      ['Toplam', `${fmt(l.xp || 0)} XP`, l.bestWeekLevel ? `En iyi sezon: seviye ${l.bestWeekLevel}` : ''],
+    ];
+    $('szMeta').innerHTML = rows.map(([k, v, tip]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}>${v}</dd>`).join('');
   }
 
   // today's three quests, one per line; a small ring fills (CSS transition) when its count changes
@@ -577,7 +586,7 @@
 
   const evKey = (e) => `${e.type}:${e.ts}:${e.file || ''}`;
   const KIND = { task: 'görev', commit: 'commit', push: 'push/PR', file: 'dosya', reply: 'hızlı cevap', quest: 'günlük görev', streak: 'seri' };
-  const LOG_ROWS = 5;
+  const LOG_ROWS = 40; // the box scrolls
   function renderLog(x, prev) {
     const old = new Set(prev && prev.season.start === x.season.start ? prev.feed.map(evKey) : []);
     const live = new Set(D.snap().sessions.map((s) => s.project));

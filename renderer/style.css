@@ -3272,7 +3272,7 @@ body.overheat .rail .logo {
 }
 
 /* ======================================================================
-   Sezon tab (the "xp" view). Plain and dense like the Git tab; the hero sky is the only big thing.
+   Sezon tab (the "xp" view): a panel like the other tabs, the body and the level on the left, boxes on the right.
    Glow is kept for rewards only (the level-up notice and a new badge).
    ====================================================================== */
 body.no-xp .tab[data-tab='xp'] {
@@ -3280,14 +3280,11 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .view[data-view='xp'] {
   overflow: hidden;
-  /* the sections have no boxes, so the blurred map behind would show through the text: a plain floor instead */
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  border-radius: var(--r-lg);
 }
 .xp-wrap {
-  height: 100%;
-  overflow-y: auto;
-  padding: 0 4px 20px 0;
+  position: absolute;
+  inset: 0;
+  container-type: size; /* the panel inside goes to one column when narrow */
   --gold: #e8b93a;
   --silver: #b9c3d6;
   --bronze: #c98245;
@@ -3335,14 +3332,12 @@ body.no-xp .tab[data-tab='xp'] {
 }
 
 /* first open of the tab in this run only: a short fade-up, once */
-.sz-intro .sz-page > * {
+.sz-intro .sz-side,
+.sz-intro .sz-box {
   animation: szIn 0.25s ease-out both;
 }
-.sz-intro .sz-page > :nth-child(2) {
-  animation-delay: 40ms;
-}
-.sz-intro .sz-page > :nth-child(n + 3) {
-  animation-delay: 80ms;
+.sz-intro .sz-box {
+  animation-delay: 60ms;
 }
 @keyframes szIn {
   from {
@@ -3351,32 +3346,30 @@ body.no-xp .tab[data-tab='xp'] {
   }
 }
 
-/* one narrow column in the middle */
-.sz-page {
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 8px 16px 32px;
+/* a panel like the other tabs: the body and the level on the left, boxes on the right */
+.sz-panel {
   display: flex;
-  flex-direction: column;
-  gap: 28px;
 }
-
-/* ---------- hero: the body, the rank, the progress ---------- */
-.sz-hero {
+.sz-side {
+  width: 320px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--edge);
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 6px;
+  overflow-y: auto;
 }
 .sz-sky {
   width: 100%;
-  height: 190px;
+  height: 220px;
+  flex-shrink: 0;
 }
 .sz-rank {
   margin: 0;
-  font: 700 30px/1.15 var(--font);
+  font: 700 28px/1.15 var(--font);
   color: var(--text);
 }
 .sz-line {
@@ -3390,43 +3383,115 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .sz-prog {
   width: 100%;
-  max-width: 320px;
-  height: 4px;
-  margin: 6px 0 2px;
-  border-radius: 2px;
+  height: 6px;
+  margin: 8px 0 2px;
+  border-radius: 3px;
   background: var(--edge);
   overflow: hidden;
 }
 .sz-prog i {
   display: block;
   height: 100%;
+  border-radius: 3px;
   background: var(--busy);
   transition: width 0.6s ease-out;
 }
 .sz-meta {
+  width: 100%;
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   font-size: 12px;
-  color: var(--text-3);
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
+.sz-meta dt,
+.sz-meta dd {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--edge);
+}
+.sz-meta dt {
+  padding-right: 12px;
+  color: var(--text-3);
+}
+.sz-meta dd {
+  color: var(--text);
+  text-align: right;
+}
+.sz-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overflow-y: auto;
+}
+.sz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
 
-/* ---------- sections: a small heading and the content ---------- */
-.sz-sec > h3 {
+/* ---------- boxes: a header bar and the content ---------- */
+.sz-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+}
+.sz-box > h3 {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--edge);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-2);
 }
-.sz-sec > h3 span {
+.sz-box > h3 span {
   font-weight: 400;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+.sz-box > :not(h3) {
+  padding: 10px 12px;
+}
+.sz-grow {
+  flex: 1;
+  min-height: 180px;
+}
 .sz-empty {
   font-size: 12px;
   color: var(--text-3);
+}
+
+/* narrow (split screen, small window): the side goes on top */
+@container (max-width: 760px) {
+  .sz-panel {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .sz-side {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+    overflow: visible;
+  }
+  .sz-sky {
+    height: 170px;
+  }
+  .sz-main {
+    overflow: visible;
+  }
+  .sz-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* today's quests: one per line */
@@ -3524,12 +3589,15 @@ body.no-xp .tab[data-tab='xp'] {
 
 /* the last few events */
 .sz-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .sz-ev {
   display: grid;
-  grid-template-columns: 6px 3em 6.5em minmax(0, 1fr) auto;
+  grid-template-columns: 6px 3em 8.5em minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 4px 0;
@@ -3551,6 +3619,7 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .sz-ev .k {
   color: var(--text-2);
+  white-space: nowrap;
 }
 .sz-ev .w {
   color: var(--text-3);
