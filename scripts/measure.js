@@ -124,6 +124,7 @@ function driver() {
           );
           const m = byType(app.getAppMetrics(), new Map(), 1);
           rows.push({ tab: label, min, main: m.main.mem, renderer: m.renderer.mem, gpu: m.gpu.mem, mainHeap: process.memoryUsage().heapUsed / 1048576, pageHeap: dom && dom.heap, nodes: dom && dom.nodes });
+          fs.writeFileSync(out, JSON.stringify(rows)); // kept so far, should the app or the display die mid-run
           if (min % 10 === 0) console.error(`  ${label} · ${min}. dk`);
         }
       }
@@ -214,7 +215,8 @@ function orchestrate() {
     console.error(`senaryo: ${sc.name === 'boş' ? 'oturum yok' : `${W.SESSIONS.length - sc.off.length} oturum`}`);
     // X11 (through XWayland) by default: Wayland stops drawing a window that is covered or on another workspace, so the
     // "visible" numbers would depend on what else is on your screen. --wayland measures the native way.
-    const x11 = !process.argv.includes('--wayland') && process.env.DISPLAY ? ['--ozone-platform=x11'] : [];
+    // A memory run needs no drawing: it runs native, so a restart of XWayland can't end it.
+    const x11 = !long && !process.argv.includes('--wayland') && process.env.DISPLAY ? ['--ozone-platform=x11'] : [];
     const child = spawn(W.ELECTRON, [...x11, path.join(__dirname, 'measure.js')], { cwd: W.REPO, env, stdio: ['ignore', 'ignore', 'inherit'] });
     let k = 0;
     const tick = sc.live ? setInterval(() => W.liveTick(k++), 1300) : null;
