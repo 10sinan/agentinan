@@ -13,6 +13,7 @@ npm run check                 # Electron açmadan gerçek ~/.claude'dan tek anl�
 npm run dist                  # dist/: AppImage + RPM (rpmbuild gerekir)
 node scripts/screenshots.js   # docs/screenshots/*.png, örnek verilerle
 node scripts/measure.js       # performans: sekme × pencere durumu başına CPU, bellek, fps, snapshot maliyeti (örnek verilerle)
+node scripts/measure.js --long 60   # sızıntı kontrolü: sekme başına 60 dk, dakikada bir bellek/heap/DOM
 ```
 
 Lint ya da formatter yok. Arayüzün otomatik testi yok; arayüz değişikliğini ekran görüntüsüyle kontrol et:

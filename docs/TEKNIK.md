@@ -61,6 +61,7 @@ npm run dist                 # paketler: dist/ altında AppImage ve RPM
 sh scripts/make-icon.sh      # ikonu build/icon-source.png çiziminden yeniden üretir (ImageMagick gerekir)
 node scripts/screenshots.js  # README görüntüleri: örnek verilerle, gerçek ~/.claude kullanılmaz
 node scripts/measure.js      # performans tablosu: örnek verilerle, ayrıntı için dosyanın başına bak
+node scripts/measure.js --long 60  # bellek zaman içinde (sızıntı kontrolü)
 ```
 
 `node scripts/check.js` Electron açmadan tek bir anlık görüntü yazdırır. Gerçek `~/.claude` verisini elle kontrol etmek için kullanılır.
@@ -93,7 +94,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
 | [scripts/screenshots.js](../scripts/screenshots.js) | README ekran görüntüleri, örnek verilerle |
-| [scripts/measure.js](../scripts/measure.js) | Performans ölçümü (CPU, bellek, fps, snapshot) sekme ve pencere durumu başına |
+| [scripts/measure.js](../scripts/measure.js) | Performans ölçümü (CPU, bellek, fps, snapshot) sekme ve pencere durumu başına; `--long` ile bellek zaman içinde |
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
 | [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |

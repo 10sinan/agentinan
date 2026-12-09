@@ -9,6 +9,8 @@
 //   node scripts/measure.js --tabs map,chat only these tabs (map, chat, terminal, git, xp)
 //   node scripts/measure.js --css '.x{animation:none!important}'   A/B: the same run with a style added to the page
 //   node scripts/measure.js --wayland       native Wayland instead of X11 through XWayland (see below)
+//   node scripts/measure.js --long 60       memory over time instead: every minute for 60 min per tab (default tabs:
+//                                           map,chat; 5 sessions), after a garbage collection, to see whether it keeps growing
 //   MEASURE_DEBUG=1 node scripts/measure.js also print the CSS animations running in each state
 // For each tab (Harita, Sohbet, Terminal, Git, Sezon) and window state (visible, hidden, minimized) it reports the
 // CPU of the main, renderer and GPU processes (from /proc; 100 = one core) and their memory, plus the frames the page
@@ -37,8 +39,17 @@ function driver() {
   const { app, BrowserWindow } = require('electron');
   const secs = Number(process.env.MEASURE_SECS) || 8;
   const out = process.env.MEASURE_OUT;
+  const long = Number(process.env.MEASURE_LONG) || 0; // minutes per tab, for the memory-over-time run
   // "visible" must mean drawn even when other windows cover it on your desktop while it measures
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  // the memory run collects garbage before each sample (window.gc in the page, gc here), so only memory still held counts
+  let gc = () => {};
+  if (long) {
+    app.commandLine.appendSwitch('js-flags', '--expose-gc');
+    app.commandLine.appendSwitch('enable-precise-memory-info'); // performance.memory unrounded
+    require('v8').setFlagsFromString('--expose-gc');
+    gc = require('vm').runInNewContext('gc');
+  }
 
   // time the main process's own work without touching the app's code
   const timed = (proto, name, key) => {
@@ -101,6 +112,52 @@ function driver() {
     if (process.env.MEASURE_CSS) await win.webContents.insertCSS(process.env.MEASURE_CSS); // A/B: try a style change without editing the app
     const rows = [];
     const onlyTabs = (process.env.MEASURE_TABS || '').split(',').filter(Boolean);
+    if (long) {
+      for (const [tab, label] of TABS.filter(([t]) => (onlyTabs.length ? onlyTabs : ['map', 'chat']).includes(t))) {
+        win.show();
+        await page(`window.dash.setTab(${JSON.stringify(tab)})`);
+        for (let min = 0; min <= long; min++) {
+          if (min) await wait(60_000);
+          gc();
+          const dom = await page(
+            `(() => { if (window.gc) window.gc(); return { nodes: document.getElementsByTagName('*').length, heap: performance.memory.usedJSHeapSize / 1048576 }; })()`,
+          );
+          const metrics = app.getAppMetrics();
+          const m = byType(metrics, new Map(), 1);
+          // where resident memory sits (/proc/<pid>/status): anonymous (malloc, V8) or shared (GPU and compositor buffers)
+          const rss = (type, field) =>
+            metrics
+              .filter((p) => p.type === type)
+              .reduce((s, p) => {
+                try {
+                  return s + Number(fs.readFileSync(`/proc/${p.pid}/status`, 'utf8').match(new RegExp(`${field}:\\s+(\\d+)`))[1]) / 1024;
+                } catch {
+                  return s;
+                }
+              }, 0);
+          const mu = process.memoryUsage();
+          rows.push({
+            tab: label,
+            min,
+            main: m.main.mem,
+            renderer: m.renderer.mem,
+            gpu: m.gpu.mem,
+            mainAnon: rss('Browser', 'RssAnon'),
+            rendererAnon: rss('Tab', 'RssAnon'),
+            rendererShmem: rss('Tab', 'RssShmem'),
+            mainHeap: mu.heapUsed / 1048576,
+            mainExternal: (mu.external + mu.arrayBuffers) / 1048576,
+            pageHeap: dom && dom.heap,
+            nodes: dom && dom.nodes,
+          });
+          fs.writeFileSync(out, JSON.stringify(rows)); // kept so far, should the app or the display die mid-run
+          if (min % 10 === 0) console.error(`  ${label} · ${min}. dk`);
+        }
+      }
+      fs.writeFileSync(out, JSON.stringify(rows));
+      app.exit(0);
+      return;
+    }
     for (const [tab, label] of TABS.filter(([t]) => !onlyTabs.length || onlyTabs.includes(t))) {
       for (const state of STATES) {
         win.show();
@@ -152,6 +209,8 @@ function orchestrate() {
   const secs = Number(arg('--secs')) || 8;
   const only = arg('--only');
   const jsonOut = arg('--json');
+  const long = Number(arg('--long')) || 0;
+  const longTabs = (arg('--tabs') || 'map,chat').split(',').filter(Boolean).length;
   const W = require('./screenshots');
 
   // 5 sessions: the sample's own ones minus the VS Code one
@@ -159,7 +218,7 @@ function orchestrate() {
   const SCEN = [
     { name: 'boş', off: W.SESSIONS },
     { name: '5', off: extra, live: true },
-  ].filter((s) => !only || s.name === only || (only === 'bos' && s.name === 'boş'));
+  ].filter((s) => (long ? s.name === '5' : !only || s.name === only || (only === 'bos' && s.name === 'boş')));
 
   async function run(sc) {
     for (const s of sc.off) fs.renameSync(s.file, s.file + '.off');
@@ -175,17 +234,19 @@ function orchestrate() {
       MEASURE_SECS: String(secs),
       MEASURE_TABS: arg('--tabs') || '',
       MEASURE_CSS: arg('--css') || '',
+      MEASURE_LONG: String(long),
     };
     env.XDG_DATA_HOME = process.env.XDG_DATA_HOME || path.join(require('os').homedir(), '.local', 'share');
     delete env.ELECTRON_RUN_AS_NODE;
     console.error(`senaryo: ${sc.name === 'boş' ? 'oturum yok' : `${W.SESSIONS.length - sc.off.length} oturum`}`);
     // X11 (through XWayland) by default: Wayland stops drawing a window that is covered or on another workspace, so the
     // "visible" numbers would depend on what else is on your screen. --wayland measures the native way.
-    const x11 = !process.argv.includes('--wayland') && process.env.DISPLAY ? ['--ozone-platform=x11'] : [];
+    // A memory run needs no drawing: it runs native, so a restart of XWayland can't end it.
+    const x11 = !long && !process.argv.includes('--wayland') && process.env.DISPLAY ? ['--ozone-platform=x11'] : [];
     const child = spawn(W.ELECTRON, [...x11, path.join(__dirname, 'measure.js')], { cwd: W.REPO, env, stdio: ['ignore', 'ignore', 'inherit'] });
     let k = 0;
     const tick = sc.live ? setInterval(() => W.liveTick(k++), 1300) : null;
-    const kill = setTimeout(() => child.kill(), (TABS.length * STATES.length * (secs + 6) + 60) * 1000);
+    const kill = setTimeout(() => child.kill(), (long ? longTabs * (long + 2) * 60 : TABS.length * STATES.length * (secs + 6)) * 1000 + 60_000);
     await new Promise((r) => child.on('exit', r));
     clearInterval(tick);
     clearTimeout(kill);
@@ -211,6 +272,45 @@ function orchestrate() {
     }
     return lines.join('\n');
   }
+  const COL_NAMES = {
+    main: 'Ana MB',
+    renderer: 'Renderer MB',
+    gpu: 'GPU MB',
+    mainAnon: 'Ana anon MB',
+    rendererAnon: 'Renderer anon MB',
+    rendererShmem: 'Renderer paylaşımlı MB',
+    mainHeap: 'Ana heap MB',
+    mainExternal: 'Ana Buffer MB',
+    pageHeap: 'Sayfa heap MB',
+    nodes: 'DOM düğümü',
+  };
+  // memory over time: some of the samples, and the growth per hour after the first minutes of warming up
+  function longTable(rows) {
+    const out = [];
+    for (const tab of [...new Set(rows.map((r) => r.tab))]) {
+      const rs = rows.filter((r) => r.tab === tab);
+      const base = rs.find((r) => r.min === (long >= 20 ? 5 : 1)) || rs[0]; // after warming up
+      const last = rs[rs.length - 1];
+      const step = Math.max(1, Math.round(long / 6));
+      const shown = rs.filter((r) => r.min === 0 || r.min === base.min || r.min % step === 0 || r === last);
+      const cols = ['main', 'renderer', 'gpu', 'mainAnon', 'rendererAnon', 'rendererShmem', 'mainHeap', 'mainExternal', 'pageHeap', 'nodes'].filter((k) => k in rs[0]);
+      out.push(
+        `### ${tab} · ${long} dk, 5 oturum (MB; heap'ler çöp toplamadan sonra)`,
+        '',
+        `| Dakika | ${cols.map((k) => COL_NAMES[k]).join(' | ')} |`,
+        `|--:|${cols.map(() => '--:').join('|')}|`,
+        ...shown.map((r) => `| ${r.min} | ${cols.map((k) => (k === 'nodes' ? f0(r[k]) : f1(r[k]))).join(' | ')} |`),
+        `| **${base.min}. dk sonrası, saatte** | ${cols
+          .map((k) => {
+            const d = ((last[k] - base[k]) * 60) / Math.max(1, last.min - base.min);
+            return `${d >= 0 ? '+' : ''}${k === 'nodes' ? f0(d) : f1(d)}`;
+          })
+          .join(' | ')} |`,
+        '',
+      );
+    }
+    return out.join('\n');
+  }
 
   (async () => {
     const all = {};
@@ -221,7 +321,7 @@ function orchestrate() {
       for (const p of W.sleepers) p.kill();
       fs.rmSync(W.ROOT, { recursive: true, force: true });
     }
-    for (const [name, rows] of Object.entries(all)) console.log(rows ? table(name, rows) + '\n' : `### ${name}: ölçüm alınamadı\n`);
+    for (const [name, rows] of Object.entries(all)) console.log(rows ? (long ? longTable(rows) : table(name, rows) + '\n') : `### ${name}: ölçüm alınamadı\n`);
     if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(all, null, 2));
     process.exitCode = Object.values(all).every(Boolean) ? 0 : 1;
   })();
