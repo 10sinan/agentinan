@@ -122,8 +122,34 @@ function driver() {
           const dom = await page(
             `(() => { if (window.gc) window.gc(); return { nodes: document.getElementsByTagName('*').length, heap: performance.memory.usedJSHeapSize / 1048576 }; })()`,
           );
-          const m = byType(app.getAppMetrics(), new Map(), 1);
-          rows.push({ tab: label, min, main: m.main.mem, renderer: m.renderer.mem, gpu: m.gpu.mem, mainHeap: process.memoryUsage().heapUsed / 1048576, pageHeap: dom && dom.heap, nodes: dom && dom.nodes });
+          const metrics = app.getAppMetrics();
+          const m = byType(metrics, new Map(), 1);
+          // where resident memory sits (/proc/<pid>/status): anonymous (malloc, V8) or shared (GPU and compositor buffers)
+          const rss = (type, field) =>
+            metrics
+              .filter((p) => p.type === type)
+              .reduce((s, p) => {
+                try {
+                  return s + Number(fs.readFileSync(`/proc/${p.pid}/status`, 'utf8').match(new RegExp(`${field}:\\s+(\\d+)`))[1]) / 1024;
+                } catch {
+                  return s;
+                }
+              }, 0);
+          const mu = process.memoryUsage();
+          rows.push({
+            tab: label,
+            min,
+            main: m.main.mem,
+            renderer: m.renderer.mem,
+            gpu: m.gpu.mem,
+            mainAnon: rss('Browser', 'RssAnon'),
+            rendererAnon: rss('Tab', 'RssAnon'),
+            rendererShmem: rss('Tab', 'RssShmem'),
+            mainHeap: mu.heapUsed / 1048576,
+            mainExternal: (mu.external + mu.arrayBuffers) / 1048576,
+            pageHeap: dom && dom.heap,
+            nodes: dom && dom.nodes,
+          });
           fs.writeFileSync(out, JSON.stringify(rows)); // kept so far, should the app or the display die mid-run
           if (min % 10 === 0) console.error(`  ${label} · ${min}. dk`);
         }
@@ -246,6 +272,18 @@ function orchestrate() {
     }
     return lines.join('\n');
   }
+  const COL_NAMES = {
+    main: 'Ana MB',
+    renderer: 'Renderer MB',
+    gpu: 'GPU MB',
+    mainAnon: 'Ana anon MB',
+    rendererAnon: 'Renderer anon MB',
+    rendererShmem: 'Renderer paylaşımlı MB',
+    mainHeap: 'Ana heap MB',
+    mainExternal: 'Ana Buffer MB',
+    pageHeap: 'Sayfa heap MB',
+    nodes: 'DOM düğümü',
+  };
   // memory over time: some of the samples, and the growth per hour after the first minutes of warming up
   function longTable(rows) {
     const out = [];
@@ -255,12 +293,12 @@ function orchestrate() {
       const last = rs[rs.length - 1];
       const step = Math.max(1, Math.round(long / 6));
       const shown = rs.filter((r) => r.min === 0 || r.min === base.min || r.min % step === 0 || r === last);
-      const cols = ['main', 'renderer', 'gpu', 'mainHeap', 'pageHeap', 'nodes'];
+      const cols = ['main', 'renderer', 'gpu', 'mainAnon', 'rendererAnon', 'rendererShmem', 'mainHeap', 'mainExternal', 'pageHeap', 'nodes'].filter((k) => k in rs[0]);
       out.push(
         `### ${tab} · ${long} dk, 5 oturum (MB; heap'ler çöp toplamadan sonra)`,
         '',
-        '| Dakika | Ana MB | Renderer MB | GPU MB | Ana heap MB | Sayfa heap MB | DOM düğümü |',
-        '|--:|--:|--:|--:|--:|--:|--:|',
+        `| Dakika | ${cols.map((k) => COL_NAMES[k]).join(' | ')} |`,
+        `|--:|${cols.map(() => '--:').join('|')}|`,
         ...shown.map((r) => `| ${r.min} | ${cols.map((k) => (k === 'nodes' ? f0(r[k]) : f1(r[k]))).join(' | ')} |`),
         `| **${base.min}. dk sonrası, saatte** | ${cols
           .map((k) => {
