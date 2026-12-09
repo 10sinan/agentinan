@@ -75,6 +75,7 @@ npm test                      # testler
 npm run dist                  # dist/ altında AppImage ve RPM
 node scripts/screenshots.js   # README görüntüleri (örnek verilerle)
 node scripts/measure.js       # sekme ve pencere durumu başına CPU/bellek tablosu (örnek verilerle)
+node scripts/measure.js --long 60   # bellek zamanla büyüyor mu: Harita ve Sohbet, dakikada bir, 60 dk
 ```
 
 [Orbiterm](https://github.com/atalaykarahan/orbiterm) fikrinden esinlenildi, ama kod sıfırdan yazıldı.
