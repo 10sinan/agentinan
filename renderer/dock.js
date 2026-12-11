@@ -18,6 +18,14 @@
     height = Math.max(120, Math.min(900, Number(localStorage.getItem('dockHeight')) || height));
   } catch {}
 
+  // the saved height may be from a taller window: keep the top bar and some of the view above the drawer
+  const fitHeight = () => Math.max(120, Math.min(window.innerHeight - 160, height));
+  window.addEventListener('resize', () => {
+    if (!open) return;
+    dock.style.height = fitHeight() + 'px';
+    notify();
+  });
+
   const save = () => {
     try {
       localStorage.setItem('dockHeight', String(height));
@@ -179,7 +187,7 @@
   function setOpen(v) {
     open = v;
     dock.hidden = !v;
-    dock.style.height = height + 'px';
+    dock.style.height = fitHeight() + 'px';
     document.body.classList.toggle('dock-open', v);
     $('dockBtn').classList.toggle('on', v);
     notify();

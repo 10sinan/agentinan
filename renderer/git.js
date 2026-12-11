@@ -326,7 +326,7 @@
     const html = rows
       .map((r) =>
         r.hash
-          ? `<div class="hrow" data-h="${esc(r.hash)}"><span class="hgraph" ${gw}>${graphHtml(r.graph.trimEnd())}</span><span class="hsub">${refsHtml(r.refs)}${esc(r.subject)}</span><span class="hmeta">${esc(r.author)} · ${D.ago(r.time)} önce</span><code>${esc(r.short)}</code></div>`
+          ? `<div class="hrow" data-h="${esc(r.hash)}"><span class="hgraph" ${gw}>${graphHtml(r.graph.trimEnd())}</span><span class="hsub">${refsHtml(r.refs)}${esc(r.subject)}</span><span class="hmeta"><span class="h-au">${esc(r.author)} · </span>${D.ago(r.time)} önce</span><code>${esc(r.short)}</code></div>`
           : `<div class="hrow gonly"><span class="hgraph" ${gw}>${graphHtml(r.graph.trimEnd())}</span></div>`,
       )
       .join('');

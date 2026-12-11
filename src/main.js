@@ -707,6 +707,9 @@ if (!app.requestSingleInstanceLock()) {
     // AGENTINAN_SHOT=/path.png: save one screenshot after start-up and quit (for checking the UI). Development only:
     // AGENTINAN_EVAL runs arbitrary script in the page and AGENTINAN_SHOT writes a file, so a packaged app ignores them.
     if (!app.isPackaged && process.env.AGENTINAN_SHOT) {
+      // AGENTINAN_SIZE=WxH: shoot at that content size (for checking narrow and short windows)
+      const size = /^(\d+)x(\d+)$/.exec(process.env.AGENTINAN_SIZE || '');
+      if (size) win.setContentSize(Number(size[1]), Number(size[2]));
       setTimeout(async () => {
         if (process.env.AGENTINAN_SELECT) win.webContents.send('select', process.env.AGENTINAN_SELECT);
         // AGENTINAN_EVAL: page script run before the screenshot, to drive the UI in a test.

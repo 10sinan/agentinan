@@ -308,6 +308,7 @@ body:not([data-tab='map']) #scene {
 }
 
 .topbar {
+  container: topbar / inline-size;
   height: 58px;
   flex-shrink: 0;
   border-radius: var(--r-lg);
@@ -318,19 +319,62 @@ body:not([data-tab='map']) #scene {
 }
 .tb-title {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
   white-space: nowrap;
 }
+/* a large title in the system's sans (like iOS), a line between it and what the bar says next to it */
 .tb-title h1 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.2px;
+  padding-right: 14px;
+  border-right: 1px solid var(--edge-strong);
+  font: 700 24px/30px system-ui, -apple-system, 'Inter', 'Cantarell', sans-serif;
+  letter-spacing: -0.5px;
 }
 .tb-sub {
   color: var(--text-3);
   font-size: 12px;
+}
+/* a narrow top bar: the subtitle and the limits' reset times go first, the buttons keep their labels */
+@container topbar (max-width: 1100px) {
+  .tb-sub,
+  .topbar .lim-r {
+    display: none;
+  }
+  .topbar .lim i {
+    width: 40px;
+  }
+}
+@container topbar (max-width: 900px) {
+  .topbar {
+    gap: 10px;
+  }
+  .topbar .lim i {
+    display: none; /* the percentage stays */
+  }
+  .tb-title h1 {
+    font-size: 20px;
+  }
+}
+/* only when even the labels can't fit (a zoomed-in window): icons, and the waiting count */
+@container topbar (max-width: 700px) {
+  .topbar .btn {
+    font-size: 0;
+    gap: 0;
+    padding: 0 11px;
+  }
+  .topbar .btn .ico {
+    margin-right: 0;
+  }
+  .topbar #waitN {
+    font-size: 12.5px;
+    margin-left: 6px;
+  }
+}
+/* the "bugün" chip does not fit at all: show no chips rather than half of one (app.js sets .cramped) */
+#today.cramped {
+  visibility: hidden;
 }
 .today {
   flex: 1;
@@ -739,6 +783,23 @@ textarea:focus {
 }
 .map-card[hidden] {
   display: none;
+}
+/* a narrow window: a slimmer card, and the 3D scene moves right of it so the card covers no planet (app.js sets
+   .map-card-open; orbit3d.js follows #scene's size). 12 shell + 68 rail + 12 gap + 340 card + 12 = 444. */
+@media (max-width: 1200px) {
+  .map-card {
+    width: 340px;
+    overflow-x: hidden;
+  }
+  .mc-foot .btn.sm {
+    padding: 0 6px;
+  }
+  body.map-card-open[data-tab='map'] #scene {
+    left: 444px;
+  }
+  body.map-card-open .hint {
+    display: none;
+  }
 }
 .mc-head {
   display: flex;
@@ -1629,19 +1690,31 @@ body.low .ml-bar u {
   display: flex;
   container-type: inline-size;
 }
-/* a narrow terminal (split screen or a small window): a slimmer list, the header's buttons as icons only */
-@container (max-width: 820px) {
-  .tlist {
+/* a narrow terminal (split screen or a small window): a slimmer list, the header's buttons as icons only.
+   Selectors start with .term-panel so they beat the plain .tlist / .btn rules that come later in this file. */
+@container (max-width: 1000px) {
+  .term-panel .tlist {
     width: 170px;
   }
-  .con-head .btn {
+  .term-panel .con-head .btn {
     font-size: 0;
     gap: 0;
     padding: 0 9px;
   }
-  .con-title {
-    flex: 1;
-    overflow: hidden;
+  .term-panel .con-head .btn .ico {
+    margin-right: 0;
+  }
+}
+/* very narrow (split screen): the session's name gets its own row above the buttons */
+@container (max-width: 620px) {
+  .term-panel .con-head {
+    flex-wrap: wrap;
+  }
+  .term-panel .con-title {
+    flex-basis: 100%;
+  }
+  .term-panel .con-title .pill {
+    display: none; /* the dot and the list already show the status */
   }
 }
 .tlist {
@@ -1717,11 +1790,27 @@ body.low .ml-bar u {
   padding: 12px 14px;
   border-bottom: 1px solid var(--edge);
 }
+/* the buttons keep their size; the title gives way: first the status pill, then the name */
+.con-head .btn {
+  flex-shrink: 0;
+}
 .con-title {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.con-title b {
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.con-title .pill {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .con-title b {
   font-size: 14px;
@@ -2061,6 +2150,25 @@ body.low:not([data-tab='map']) #scene {
 /* ---------- git view ---------- */
 .git-panel {
   display: flex;
+  container-type: inline-size;
+}
+/* a narrow Git tab: a slimmer changes column; a narrow history: no author, shorter ref badges */
+@container (max-width: 1000px) {
+  .git-panel .gchanges {
+    width: 280px;
+  }
+}
+@container gview (max-width: 600px) {
+  .gview .h-au,
+  .gview-title span {
+    display: none;
+  }
+  .gview .gref {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
 }
 .git-panel > [hidden] {
   display: none !important;
@@ -2225,6 +2333,7 @@ body.low:not([data-tab='map']) #scene {
 }
 
 .gview {
+  container: gview / inline-size;
   flex: 1;
   min-width: 0;
   display: flex;

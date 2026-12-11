@@ -81,7 +81,7 @@ Komut verilebilen bütün oturumlar yan yana, birer sohbet kartı olarak görün
 
 ## Terminal çekmecesi
 
-Pencerenin altında, `Ctrl+Q` ya da üst çubuktaki **Terminal** düğmesiyle açılıp kapanan sıradan bir terminal: sunucu, test gibi işler için.
+Pencerenin altında, `Ctrl+Q` ya da üst çubuktaki **Agentinan** düğmesiyle açılıp kapanan sıradan bir terminal: sunucu, test gibi işler için.
 
 - Her oturumun kendi klasöründe ayrı bir terminali olur. Çekmeceyi açınca ya da çekmece açıkken başka bir oturum seçince o oturumun terminali gelir (ilk seferde açılır).
 - Terminaller çekmece kapalıyken de çalışmaya devam eder. Üst kenarından sürükleyerek boyu ayarlanır.
