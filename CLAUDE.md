@@ -18,6 +18,7 @@ node scripts/measure.js --long 60   # sızıntı kontrolü: sekme başına 60 dk
 
 Lint ya da formatter yok. Arayüzün otomatik testi yok; arayüz değişikliğini ekran görüntüsüyle kontrol et:
 `XDG_CONFIG_HOME=<geçici klasör> AGENTINAN_SHOT=out.png AGENTINAN_EVAL='<sayfa betiği>' AGENTINAN_WAIT=ms node_modules/.bin/electron .`
+Dar/kısa pencere için `AGENTINAN_SIZE=900x560` ekle; örnek verilerle tüm sekmeler: `SHOTS_OUT=<klasör> AGENTINAN_SIZE=900x560 node scripts/screenshots.js` (ek olarak `terminal`, `dock`, `limits` çekimleri).
 (Geçici klasör şart: tek örnek kilidi var. Gerçek `~/.claude` okunur; başka veri için `HOME` ve `CLAUDE_CONFIG_DIR` ver. Paketli uygulama bu değişkenleri yok sayar.)
 
 ## Mimari

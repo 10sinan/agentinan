@@ -308,6 +308,7 @@ body:not([data-tab='map']) #scene {
 }
 
 .topbar {
+  container: topbar / inline-size;
   height: 58px;
   flex-shrink: 0;
   border-radius: var(--r-lg);
@@ -331,6 +332,37 @@ body:not([data-tab='map']) #scene {
 .tb-sub {
   color: var(--text-3);
   font-size: 12px;
+}
+/* a narrow top bar: the subtitle and the limits' reset times go first, then the buttons' labels */
+@container topbar (max-width: 1100px) {
+  .tb-sub,
+  .topbar .lim-r {
+    display: none;
+  }
+  .topbar .lim i {
+    width: 40px;
+  }
+}
+@container topbar (max-width: 900px) {
+  .topbar {
+    gap: 10px;
+  }
+  .topbar .btn {
+    font-size: 0;
+    gap: 0;
+    padding: 0 11px;
+  }
+  .topbar .btn .ico {
+    margin-right: 0;
+  }
+  .topbar #waitN {
+    font-size: 12.5px;
+    margin-left: 6px;
+  }
+}
+/* the "bugün" chip does not fit at all: show no chips rather than half of one (app.js sets .cramped) */
+#today.cramped {
+  visibility: hidden;
 }
 .today {
   flex: 1;
@@ -1629,19 +1661,47 @@ body.low .ml-bar u {
   display: flex;
   container-type: inline-size;
 }
-/* a narrow terminal (split screen or a small window): a slimmer list, the header's buttons as icons only */
-@container (max-width: 820px) {
-  .tlist {
+/* a narrow terminal (split screen or a small window): a slimmer list, the header's buttons as icons only.
+   Selectors start with .term-panel so they beat the plain .tlist / .btn rules that come later in this file. */
+@container (max-width: 1000px) {
+  .term-panel .tlist {
     width: 170px;
   }
-  .con-head .btn {
+  .term-panel .con-head .btn {
     font-size: 0;
     gap: 0;
     padding: 0 9px;
   }
-  .con-title {
-    flex: 1;
+  .term-panel .con-head .btn .ico {
+    margin-right: 0;
+  }
+  /* basis auto: the title takes what it needs before .spacer grows (flex: 1 on both split the room in half) */
+  .term-panel .con-title {
+    flex: 1 1 auto;
     overflow: hidden;
+  }
+  /* the session's name is kept, the status pill gives way first */
+  .term-panel .con-title b {
+    flex-shrink: 0;
+    max-width: 50%;
+  }
+  .term-panel .con-title .pill {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* very narrow (split screen): the session's name gets its own row above the buttons */
+@container (max-width: 620px) {
+  .term-panel .con-head {
+    flex-wrap: wrap;
+  }
+  .term-panel .con-title {
+    flex-basis: 100%;
+  }
+  .term-panel .con-title .pill {
+    display: none; /* the dot and the list already show the status */
   }
 }
 .tlist {

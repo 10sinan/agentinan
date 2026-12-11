@@ -163,7 +163,15 @@ function renderToday() {
   $('today').innerHTML =
     `<span class="stat-chip lead" title="Bugün Claude'un yazdığı (çıkış) token'lar. Önbellekten okunanlarla birlikte toplam: ${fmtTok(t.tokens)}. Maliyet API liste fiyatıyla tahmindir; Pro/Max aboneliğinde bu tutarı ödemezsin.">bugün çıkış <b>${fmtTok(t.output || 0)}</b> <b class="cost">${fmtCost(t.cost)}</b></span>` +
     models.map(([m, v]) => `<span class="stat-chip" title="${esc(m)}: çıkış ${fmtTok(v.output || 0)}, önbellek dahil toplam ${fmtTok(v.tokens)}">${esc(m)} <b>${fmtTok(v.output || 0)}</b> ${fmtCost(v.cost)}</span>`).join('');
+  fitToday();
 }
+// The chips that don't fit wrap to a hidden row, but the first one has nowhere to go: hide the row if it is cut.
+function fitToday() {
+  const el = $('today');
+  const lead = el.firstElementChild;
+  el.classList.toggle('cramped', !!lead && lead.offsetWidth > el.clientWidth);
+}
+new ResizeObserver(fitToday).observe($('today'));
 
 // ---------- plan usage limits (top bar) ----------
 function until(ms) {

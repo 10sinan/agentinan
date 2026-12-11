@@ -16,7 +16,8 @@ const crypto = require('crypto');
 const { execFileSync, spawn } = require('child_process');
 
 const REPO = path.join(__dirname, '..');
-const OUT = path.join(REPO, 'docs', 'screenshots');
+// SHOTS_OUT: write somewhere else (e.g. with AGENTINAN_SIZE=1000x640 for a narrow-window check)
+const OUT = process.env.SHOTS_OUT ? path.resolve(process.env.SHOTS_OUT) : path.join(REPO, 'docs', 'screenshots');
 const ELECTRON = path.join(REPO, 'node_modules', '.bin', 'electron');
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'agentinan-demo-'));
@@ -609,6 +610,21 @@ const SHOTS = {
   })()`,
   sezon: () => `(async () => { window.dash.setTab('xp'); await wait(3000); quiet(); scrub(); })()`,
 };
+// only with SHOTS_OUT (not in the docs): the terminal tab, and the map with the shell drawer open
+const EXTRA = {
+  terminal: () => `(async () => { window.dash.setTab('terminal'); await wait(3000); quiet(); scrub(); })()`,
+  dock: () => `(async () => { window.dash.setTab('map'); document.getElementById('dockBtn').click(); await wait(3000); quiet(); scrub(); })()`,
+  // the top bar at its fullest: plan limits shown (the sample has none, so they are drawn here and kept)
+  limits: () => `(async () => {
+    window.dash.setTab('terminal');
+    const el = document.getElementById('limits');
+    const lim = (k, p, r) => '<span class="lim"><span class="lim-k">' + k + '</span><i><b style="width:' + p + '%"></b></i><span class="lim-v">' + p + '%</span><span class="lim-r">' + r + '</span></span>';
+    el.innerHTML = lim('5s', 42, '2 sa 14 dk') + lim('hafta', 67, '3 gün 5 sa');
+    Object.defineProperty(el, 'innerHTML', { set() {} });
+    await wait(3000); quiet(); scrub();
+  })()`,
+};
+if (process.env.SHOTS_OUT) Object.assign(SHOTS, EXTRA);
 
 const LIVE_TOOLS = [
   ['Grep', { pattern: 'forecast' }, '4 files'],
