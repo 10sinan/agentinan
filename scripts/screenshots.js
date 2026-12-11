@@ -614,6 +614,9 @@ const SHOTS = {
 const EXTRA = {
   terminal: () => `(async () => { window.dash.setTab('terminal'); await wait(3000); quiet(); scrub(); })()`,
   dock: () => `(async () => { window.dash.setTab('map'); document.getElementById('dockBtn').click(); await wait(3000); quiet(); scrub(); })()`,
+  // the terminal of a session that waits for you (the longest header), and the map with a planet's card open
+  waiting: () => `(async () => { await wait(2000); window.dash.select(${JSON.stringify(byProject('shop-api').id)}); window.dash.setTab('terminal'); await wait(3000); quiet(); scrub(); })()`,
+  card: () => `(async () => { window.dash.setTab('map'); await wait(1500); window.dash.select(${JSON.stringify(byProject('weather-app').id)}); await wait(3000); quiet(); scrub(); })()`,
   // the top bar at its fullest: plan limits shown (the sample has none, so they are drawn here and kept)
   limits: () => `(async () => {
     window.dash.setTab('terminal');

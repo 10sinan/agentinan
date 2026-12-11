@@ -457,6 +457,7 @@ function cardDetail(s) {
 function renderMapCard() {
   const el = $('mapCard');
   const s = snap.sessions.find((x) => x.id === selected);
+  document.body.classList.toggle('map-card-open', !!s);
   if (!s) {
     el.hidden = true;
     return;
