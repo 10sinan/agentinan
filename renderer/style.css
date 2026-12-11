@@ -333,7 +333,7 @@ body:not([data-tab='map']) #scene {
   color: var(--text-3);
   font-size: 12px;
 }
-/* a narrow top bar: the subtitle and the limits' reset times go first, then the buttons' labels */
+/* a narrow top bar: the subtitle and the limits' reset times go first, the buttons keep their labels */
 @container topbar (max-width: 1100px) {
   .tb-sub,
   .topbar .lim-r {
@@ -347,6 +347,12 @@ body:not([data-tab='map']) #scene {
   .topbar {
     gap: 10px;
   }
+  .topbar .lim i {
+    display: none; /* the percentage stays */
+  }
+}
+/* only when even the labels can't fit (a zoomed-in window): icons, and the waiting count */
+@container topbar (max-width: 700px) {
   .topbar .btn {
     font-size: 0;
     gap: 0;
