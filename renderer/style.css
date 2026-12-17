@@ -974,16 +974,30 @@ textarea:focus {
   color: var(--text-3);
 }
 .ml-pulse {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--busy);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--busy) 60%, transparent);
+}
+/* the ring grows and fades by transform and opacity only, so the page isn't repainted on every frame */
+.ml-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--busy) 60%, transparent);
   animation: mlPulse 1.6s ease-out infinite;
 }
 @keyframes mlPulse {
-  70% {
-    box-shadow: 0 0 0 7px transparent;
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  70%,
+  to {
+    transform: scale(2.75);
+    opacity: 0;
   }
 }
 .ml-bar {
@@ -998,16 +1012,18 @@ textarea:focus {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 35%;
   background: linear-gradient(90deg, transparent, var(--busy), transparent);
   animation: mlSweep 1.8s ease-in-out infinite;
 }
+/* from just left of the bar to just past its right end: 100% here is the sweep's own width, 35% of the bar */
 @keyframes mlSweep {
   from {
-    left: -35%;
+    transform: translateX(-100%);
   }
   to {
-    left: 100%;
+    transform: translateX(calc(100% / 0.35));
   }
 }
 .ml-steps {
@@ -2647,6 +2663,15 @@ body.low:not([data-tab='map']) #scene {
   z-index: 15;
   pointer-events: none;
   box-shadow: inset 0 0 160px 40px rgba(255, 42, 18, 0.5), inset 0 0 0 3px rgba(255, 42, 18, 0.85);
+}
+/* the pulse: a second, wider glow faded in and out by opacity only (animating the full-window shadow itself
+   repainted the whole window on every frame) */
+#heat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 260px 80px rgba(255, 42, 18, 0.32), inset 0 0 0 5px rgba(255, 90, 30, 0.95);
+  opacity: 0;
   animation: heatPulse 1.2s ease-in-out infinite;
 }
 #heat[hidden] {
@@ -2654,7 +2679,7 @@ body.low:not([data-tab='map']) #scene {
 }
 @keyframes heatPulse {
   50% {
-    box-shadow: inset 0 0 260px 80px rgba(255, 42, 18, 0.32), inset 0 0 0 5px rgba(255, 90, 30, 0.95);
+    opacity: 1;
   }
 }
 body.overheat .rail .logo {
@@ -3393,7 +3418,11 @@ body.overheat .rail .logo {
   resize: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ch-typing i {
+  .ch-typing i,
+  .ml-pulse::after,
+  .ml-bar u,
+  #heat::after,
+  .waitq-btn::after {
     animation: none;
   }
 }

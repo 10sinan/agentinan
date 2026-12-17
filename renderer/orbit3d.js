@@ -1652,22 +1652,61 @@ const proj = new THREE.Vector3();
 
 // The loop only exists while the map tab is showing in a visible window: otherwise no frame is requested at all
 // (a hidden window already pauses rAF, but a hidden *tab* of ours would still wake the page 60 times a second).
+// When fewer frames are wanted (see frameGap) the page sleeps on a timer between them instead of waking at every
+// screen refresh only to skip the frame; any input wakes it at once.
 const IDLE_MS = 10_000;
 let lastInput = performance.now();
-for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, () => (lastInput = performance.now()), { passive: true });
 let rafId = 0;
-function tick(now) {
+let waitId = 0; // the timer the loop sleeps on between slow frames
+let slept = false; // the next frame comes after such a sleep: it is due, draw it
+function wake() {
+  lastInput = performance.now();
+  if (!waitId) return;
+  clearTimeout(waitId);
+  waitId = 0;
   rafId = requestAnimationFrame(tick);
-  animate(now);
+}
+for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, wake, { passive: true });
+
+// Milliseconds between two frames, 0 for every screen refresh: 12 fps while another window has focus or nobody has
+// touched the map for a while (the planets move slowly, so it doesn't show), 30 fps on low quality, full speed
+// otherwise and while the day's replay plays or the sun flares.
+function frameGap(now) {
+  const low = D.settings().quality === 'low';
+  if (!(replay && replay.playing) && sunFlash <= 0 && (!document.hasFocus() || now - lastInput > IDLE_MS)) return 1000 / 12;
+  return low ? 1000 / 30 : 0;
+}
+
+function tick(now) {
+  rafId = 0;
+  // 2 ms early is in time: refreshes don't land exactly
+  if (slept || now - lastFrame >= frameGap(now) - 2) {
+    slept = false;
+    lastFrame = now;
+    animate(now);
+  }
+  const wait = frameGap(now) - (performance.now() - lastFrame);
+  // sleep on a timer only when more than one refresh is to be skipped; the last stretch goes through rAF, in step
+  // with the screen
+  if (wait > 20) {
+    waitId = setTimeout(() => {
+      waitId = 0;
+      slept = true;
+      rafId = requestAnimationFrame(tick);
+    }, wait - 10);
+  } else rafId = requestAnimationFrame(tick);
 }
 function syncLoop() {
   const want = D.tab() === 'map' && !document.hidden;
-  if (want && !rafId) {
+  const running = rafId || waitId;
+  if (want && !running) {
     clock.getDelta(); // drop the time spent paused: the next step must not jump
     rafId = requestAnimationFrame(tick);
-  } else if (!want && rafId) {
+  } else if (!want && running) {
     cancelAnimationFrame(rafId);
-    rafId = 0;
+    clearTimeout(waitId);
+    rafId = waitId = 0;
+    slept = false;
   }
 }
 window.addEventListener('dash:tab', syncLoop);
@@ -1701,10 +1740,6 @@ function animate(now = 0) {
   if (!onMap) return;
   // the heavy decoration is skipped on low quality
   for (const o of [dust, corona, sunHalo2, ...SHOOTERS.map((x) => x.line)]) o.visible = !low;
-  // 30 fps on low quality, while another window has focus, or when nobody has touched the map for a while
-  const gap = low || !document.hasFocus() || now - lastInput > IDLE_MS ? 1000 / 30 : 0;
-  if (now - lastFrame < gap) return;
-  lastFrame = now;
   controls.enabled = onMap && !drag;
 
   const dt = Math.min(0.1, clock.getDelta());
