@@ -784,18 +784,39 @@ textarea:focus {
 .map-card[hidden] {
   display: none;
 }
-/* a narrow window: a slimmer card, and the 3D scene moves right of it so the card covers no planet (app.js sets
-   .map-card-open; orbit3d.js follows #scene's size). 12 shell + 68 rail + 12 gap + 340 card + 12 = 444. */
+/* a narrow window: a slimmer card with less on it. The map stays full width behind it; orbit3d.js slides the picture
+   right when the card would cover the selected planet.
+   Left out: the last prompt and the last tool (Ayrıntılar lists the tools), the output and tool-count boxes, and
+   while Claude works all but the current step; the footer's buttons keep only their icons (their titles say what they do). */
 @media (max-width: 1200px) {
   .map-card {
-    width: 340px;
+    width: 300px;
     overflow-x: hidden;
+    gap: 8px;
+    padding: 12px 14px 8px;
   }
-  .mc-foot .btn.sm {
-    padding: 0 6px;
+  /* #mapCard: these beat the card's own rules, which come later in this file */
+  #mapCard .mc-prompt,
+  #mapCard .mc-tool,
+  #mapCard .mc-stats > :nth-child(2),
+  #mapCard .mc-stats > :nth-child(4),
+  #mapCard .ml-head span,
+  #mapCard .ml-steps li:not(:first-child) {
+    display: none;
   }
-  body.map-card-open[data-tab='map'] #scene {
-    left: 444px;
+  #mapCard .mc-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  #mapCard .mc-stats > div {
+    padding: 6px 10px;
+  }
+  #mapCard .mc-foot .btn.sm {
+    font-size: 0;
+    gap: 0;
+    padding: 0 8px;
+  }
+  #mapCard .mc-foot .btn .ico {
+    margin-right: 0;
   }
   body.map-card-open .hint {
     display: none;
