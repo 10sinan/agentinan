@@ -3447,6 +3447,22 @@ body.overheat .rail .logo {
     animation: none;
   }
 }
+/* While another window has focus the endless animations hold still: Agentinan often sits on screen beside your work,
+   and every running animation, cheap as it is, makes the compositor draw at the screen's refresh rate (144 Hz).
+   They go on when the window gets the focus back. A new endless (infinite) animation belongs in this list too. */
+body.unfocused .waitq-btn::after,
+body.unfocused .sdot.waiting,
+body.unfocused .ml-pulse::after,
+body.unfocused .ml-bar u,
+body.unfocused #heat::after,
+body.unfocused.overheat .rail .logo,
+body.unfocused .hm-top .ico,
+body.unfocused .planet-label .heat,
+body.unfocused .hog-pill,
+body.unfocused .ch-typing i,
+body.unfocused .xp-spin {
+  animation-play-state: paused;
+}
 
 /* ======================================================================
    Sezon tab (the "xp" view): a panel like the other tabs, the body and the level on the left, boxes on the right.
