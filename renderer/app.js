@@ -807,6 +807,71 @@ function renderProfilePick() {
   el.style.setProperty('--prof', p ? p.color : 'transparent');
 }
 $('profilePick').onchange = () => saveSettings({ profile: $('profilePick').value });
+// Settings → Profiller: name, colour and folders of each profile
+const PROF_COLORS = ['#4f8cff', '#ff7a45', '#3ecf8e', '#c678dd', '#f5c542', '#ff5c8a', '#2bc4c4', '#9aa5b1'];
+function renderProfiles() {
+  const list = settings.profiles || [];
+  $('profileAdd').disabled = list.length >= 20;
+  $('profileList').innerHTML = list
+    .map(
+      (p) => `<div class="set-row prof-row" data-id="${esc(p.id)}">
+        <div>
+          <div class="prof-head"><input type="color" class="prof-color" value="${esc(p.color)}" title="Renk"><input class="prof-name" value="${esc(p.name)}" maxlength="40" spellcheck="false"></div>
+          <span class="prof-dirs">${p.dirs.map((d, i) => `<button class="ign-chip" data-dir="${i}" title="Klasörü çıkar">${esc(d)} ${icon('x')}</button>`).join('') || 'Henüz klasör yok'}</span>
+        </div>
+        <div class="prof-acts"><button class="btn sm" data-a="dir"${p.dirs.length >= 20 ? ' disabled' : ''}>${icon('folder')}Klasör ekle</button><button class="btn sm ghost" data-a="del" title="Profili sil (oturumlara dokunmaz)">${icon('trash')}Sil</button></div>
+      </div>`,
+    )
+    .join('');
+}
+function newProfileId(name, list) {
+  const base = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'profil';
+  const taken = new Set([...list.map((p) => p.id), PROF.TUMU, PROF.GENEL]);
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+function saveProfiles(list, extra = {}) {
+  return saveSettings({ profiles: list, ...extra });
+}
+$('profileAdd').onclick = () => {
+  const list = settings.profiles || [];
+  const name = `Profil ${list.length + 1}`;
+  saveProfiles([...list, { id: newProfileId(name, list), name, color: PROF_COLORS[list.length % PROF_COLORS.length], dirs: [] }]);
+};
+$('profileList').addEventListener('click', async (e) => {
+  const row = e.target.closest('.prof-row');
+  if (!row) return;
+  const list = (settings.profiles || []).map((p) => ({ ...p, dirs: [...p.dirs] }));
+  const p = list.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+  const chip = e.target.closest('[data-dir]');
+  if (chip) {
+    p.dirs.splice(Number(chip.dataset.dir), 1);
+    return saveProfiles(list);
+  }
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'del') return saveProfiles(list.filter((x) => x !== p), settings.profile === p.id ? { profile: PROF.TUMU } : {});
+  if (a === 'dir') {
+    const dir = await api.pickFolder();
+    if (!dir || p.dirs.includes(dir)) return;
+    p.dirs.push(dir);
+    saveProfiles(list);
+  }
+});
+$('profileList').addEventListener('change', (e) => {
+  const row = e.target.closest('.prof-row');
+  const list = (settings.profiles || []).map((p) => ({ ...p }));
+  const p = row && list.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+  if (e.target.classList.contains('prof-name')) {
+    const v = e.target.value.trim().slice(0, 40);
+    if (!v) return renderProfiles();
+    p.name = v;
+  } else if (e.target.classList.contains('prof-color')) p.color = e.target.value.toLowerCase();
+  else return;
+  saveProfiles(list);
+});
 function profileDir() {
   const p = (settings.profiles || []).find((x) => x.id === settings.profile);
   return (p && p.dirs[0]) || '';
@@ -848,6 +913,7 @@ function applySettings() {
     ? ign.map((n) => `<button class="ign-chip" data-n="${esc(n)}" title="Tekrar uyar">${esc(n)} ${icon('x')}</button>`).join('')
     : 'Yok';
   renderProfilePick();
+  renderProfiles();
   refilter();
   window.dispatchEvent(new CustomEvent('dash:settings', { detail: settings }));
 }

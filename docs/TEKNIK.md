@@ -97,4 +97,5 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [scripts/measure.js](../scripts/measure.js) | Performans ölçümü (CPU, bellek, fps, snapshot) sekme ve pencere durumu başına; `--long` ile bellek zaman içinde |
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
 | [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
+| [renderer/profiles.js](../renderer/profiles.js) | Profiller: oturumun klasörüne göre profilini bulur, sekmelere giden anlık görüntüyü seçili profile göre süzer |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |

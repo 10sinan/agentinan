@@ -2862,6 +2862,39 @@ body.overheat .rail .logo {
   color: #ffd25a;
 }
 
+/* Settings → Profiller */
+.prof-row .prof-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.prof-row .prof-color {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.prof-row .prof-name {
+  min-width: 0;
+  width: 220px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--glass-hi);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.prof-row .prof-acts {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .ign-chip {
   display: inline-flex;
   align-items: center;

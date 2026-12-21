@@ -13,6 +13,7 @@ Arayüz soldaki **Harita**, **Terminal**, **Sohbet**, **Git**, **Sezon** ve **Ay
 - [Git](#git)
 - [Sezon](#sezon)
 - [Uyarılar ve bildirimler](#uyarılar-ve-bildirimler)
+- [Profiller](#profiller)
 - [Görünüm](#görünüm)
 
 ## Harita
@@ -120,6 +121,16 @@ Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesapl
 - **Zorlanma uyarısı:** Bir Claude Code oturumunun başlattığı bir işlem (test, sunucu, derleme…) uzun süre bir işlemci çekirdeğinin neredeyse tamamını (varsayılan: %90, 15 saniye) ya da belleğin büyük kısmını (varsayılan: %30) kullanırsa pencerenin kenarlarında kırmızı ışık yanıp söner, sağ altta bir kart çıkar ve masaüstü bildirimi gelir. Karttan işlemi durdurabilir ya da o programı yok sayabilirsiniz. Oturumlarla ilgisi olmayan programlar uyarı vermez. Sınırlar Ayarlar'dan değiştirilir.
 - **Kullanım limitleri:** Pro / Max planının 5 saatlik ve haftalık limitinin ne kadarının kullanıldığı ve ne zaman sıfırlanacağı üst çubukta görünür; %80 ve %95'te bildirim gelir. Açmak için **Ayarlar → Kullanım limitleri → Etkinleştir**: Agentinan `~/.claude/settings.json` dosyasına (yedeğini alarak) bir `statusLine` ekler. Kaldırınca eski hali geri gelir.
 - **Bugünün toplamı:** Üst çubukta, kapanmış oturumlar da dahil, model bazında token ve tahmini maliyet. Maliyet API liste fiyatlarıyla hesaplanan bir tahmindir; Pro ya da Max aboneliğinde bu tutarı ödemezsiniz.
+
+## Profiller
+
+Proje gruplarını ayrı galaksiler olarak gösterir; örneğin okul projeleri bir profilde, iş projeleri başka birinde.
+
+- **Profil ekleme:** **Ayarlar → Profiller → Profil ekle**. Her profilin bir adı, rengi ve klasörleri vardır; **Klasör ekle** ile klasör seçilir.
+- **Hangi oturum hangi profilde:** Klasörü bir profilin klasörlerinden birinin içinde olan oturum o profile girer (worktree'ler dahil). Birden çok profile uyarsa listede üstteki kazanır. Hiçbirine uymayanlar **Genel**'dedir.
+- **Seçici:** Üst çubuktaki menüden **Tümü**, bir profil ya da **Genel** seçilir. Harita, Sohbet ve Terminal yalnızca o profilin oturumlarını gösterir; **Yeni oturum** profilin ilk klasörünü önerir. Seçim, Agentinan yeniden açılınca korunur.
+- **Bekleyen oturumlar gizlenmez:** Masaüstü bildirimleri ve **Bekleyen** düğmesi bütün profilleri kapsar. Başka profildeki bir oturuma oradan (ya da bildirimden) geçince seçici o oturumun profiline döner.
+- Sezon, Git ve kullanım limitleri bütün profillerde ortaktır. Profil tanımlanmadıysa seçici görünmez. Profili silmek oturumlara dokunmaz.
 
 ## Görünüm
 
