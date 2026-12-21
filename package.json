@@ -1,6 +1,6 @@
 {
   "name": "agentinan",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "description": "Linux için Claude Code oturum panosu: canlı yörünge haritası, token/maliyet ve bildirimler",
   "main": "src/main.js",
   "private": true,
