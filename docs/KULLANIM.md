@@ -37,6 +37,7 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 - **Günü oynat:** Sağ üstteki düğme bugünün oturumlarını hızlıca yeniden oynatır.
 - **Kısayollar:** Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki gezegen · G: branch galaksisi.
 - **Düşük kalite:** **Ayarlar → Harita kalitesi → Düşük** korona, atmosfer, toz diski, kayan yıldızlar ve gezegenlerin birbirine etkisini kapatır.
+- **Az kaynak:** Harita boştayken ya da pencere odakta değilken daha seyrek çizilir; pencere odakta değilken süregelen animasyonlar durur, odağa dönünce kaldığı yerden sürer.
 
 ## Gezegen kartı
 
@@ -52,6 +53,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 - **Not:** Her oturum için ayrı bir not alanı; yazdıkça kaydedilir. Seçili metni ya da imlecin olduğu satırı tek tuşla gönderebilir ya da Bitince sırasına ekleyebilirsiniz.
 - **Ad değiştirme:** ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi listesinde (`/resume`) de görünür.
 - **Sil:** Önce onay ister, sonra oturumu kapatır ve sohbet dosyasını çöp kutusuna taşır.
+- **Dar pencerede** (1200 px ve altı) kart incelir, yalnızca temel bilgileri ve simge düğmeleri gösterir; harita, seçili gezegen kartın altında kalmayacak kadar kayar.
 
 ## Oturum başlatma ve komut verme
 
