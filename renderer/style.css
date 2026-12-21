@@ -336,6 +336,23 @@ body:not([data-tab='map']) #scene {
   color: var(--text-3);
   font-size: 12px;
 }
+/* the profile picker: a 3px stripe in the active profile's colour */
+.tb-title .profile-pick {
+  height: 30px;
+  max-width: 160px;
+  padding: 0 8px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--prof, transparent);
+  border-radius: 8px;
+  background: var(--panel-2, rgba(255, 255, 255, 0.04));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.tb-title .profile-pick option {
+  background: var(--bg, #111);
+  color: var(--text);
+}
 /* a narrow top bar: the subtitle and the limits' reset times go first, the buttons keep their labels */
 @container topbar (max-width: 1100px) {
   .tb-sub,

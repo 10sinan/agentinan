@@ -231,7 +231,7 @@
 
   function openModal() {
     try {
-      cwd.value = localStorage.getItem('lastCwd') || '';
+      cwd.value = D.profileDir() || localStorage.getItem('lastCwd') || '';
     } catch {}
     name.value = '';
     prompt.value = '';
