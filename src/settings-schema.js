@@ -14,6 +14,21 @@ const keys = (v) =>
   !Array.isArray(v) &&
   Object.keys(v).every((k) => ['dock', 'newSession'].includes(k) && typeof v[k] === 'string' && v[k].length <= 40 && KEY_RE.test(v[k]));
 
+const ID_RE = /^[a-z0-9-]{1,40}$/;
+const absPath = (p) => typeof p === 'string' && path.isAbsolute(p) && p.length <= 4096;
+// A profile: a named, coloured group of project folders (renderer/profiles.js).
+const profile = (v) =>
+  !!v &&
+  typeof v === 'object' &&
+  !Array.isArray(v) &&
+  Object.keys(v).sort().join() === 'color,dirs,id,name' &&
+  typeof v.id === 'string' &&
+  ID_RE.test(v.id) &&
+  str(40)(v.name) &&
+  typeof v.color === 'string' &&
+  /^#[0-9a-f]{6}$/.test(v.color) &&
+  list(20, absPath)(v.dirs);
+
 // The page may change these.
 const PAGE = {
   notifyWaiting: bool,
@@ -33,6 +48,8 @@ const PAGE = {
   hogIgnore: list(200, str(200)),
   uiScale: (v) => [80, 90, 100, 110, 125, 150].includes(v), // the whole window's zoom, % (renderer/fontsize.js)
   termFont: (v) => Number.isInteger(v) && v >= 9 && v <= 24, // terminal font, px
+  profiles: list(20, profile),
+  profile: (v) => typeof v === 'string' && ID_RE.test(v), // the active one: 'tumu', 'genel' or a profile id
   keys,
 };
 // Only the main process sets these (the Source Control "add repository" dialog).
@@ -45,7 +62,7 @@ function sanitize(obj, { internal = false } = {}) {
   const out = {};
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
   for (const k of Object.keys(rules)) {
-    if (Object.prototype.hasOwnProperty.call(obj, k) && rules[k](obj[k])) out[k] = k === 'keys' ? { ...obj[k] } : obj[k];
+    if (Object.prototype.hasOwnProperty.call(obj, k) && rules[k](obj[k])) out[k] = k === 'keys' ? { ...obj[k] } : k === 'profiles' ? obj[k].map((p) => ({ ...p, dirs: [...p.dirs] })) : obj[k];
   }
   return out;
 }

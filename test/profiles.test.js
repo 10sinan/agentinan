@@ -85,3 +85,36 @@ test('filterSnapshot: the input snapshot is not changed', () => {
   filterSnapshot(s, P, 'okul');
   assert.strictEqual(JSON.stringify(s), before);
 });
+
+// ---------- settings schema ----------
+const { sanitize } = require('../src/settings-schema');
+const good = { id: 'okul', name: 'Okul', color: '#3366ff', dirs: ['/home/u/okul'] };
+
+test('schema: a valid profile list and active profile are kept', () => {
+  assert.deepStrictEqual(sanitize({ profiles: [good], profile: 'okul' }), { profiles: [good], profile: 'okul' });
+  assert.deepStrictEqual(sanitize({ profile: 'tumu' }), { profile: 'tumu' });
+  assert.deepStrictEqual(sanitize({ profiles: [] }), { profiles: [] });
+});
+
+test('schema: bad profiles are dropped', () => {
+  for (const bad of [
+    { ...good, id: 'Okul!' },
+    { ...good, name: '' },
+    { ...good, name: 'x'.repeat(41) },
+    { ...good, color: 'red' },
+    { ...good, dirs: ['okul'] },
+    { ...good, dirs: Array(21).fill('/a') },
+    { ...good, extra: 1 },
+    { id: 'okul', name: 'Okul', color: '#3366ff' },
+  ])
+    assert.deepStrictEqual(sanitize({ profiles: [bad] }), {}, JSON.stringify(bad));
+  assert.deepStrictEqual(sanitize({ profiles: Array(21).fill(good) }), {});
+  assert.deepStrictEqual(sanitize({ profile: '../x' }), {});
+});
+
+test('schema: the profile list is copied, not shared', () => {
+  const p = { ...good, dirs: ['/a'] };
+  const out = sanitize({ profiles: [p] });
+  p.dirs.push('/b');
+  assert.deepStrictEqual(out.profiles[0].dirs, ['/a']);
+});
