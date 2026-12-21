@@ -550,7 +550,8 @@ function shadeOrbit(p) {
 // planet size follows how much Claude has written in the session (output tokens)
 const planetSize = (s) => Math.max(13, Math.min(26, 13 + 4 * Math.log10(1 + s.tokens.output / 2e3)));
 
-function layout(sessions) {
+// quiet: the profile picker changed, so planets come and go without being born or falling into the sun
+function layout(sessions, quiet = false) {
   const n = sessions.length;
   sessions.forEach((s, i) => {
     let p = planets.get(s.id);
@@ -590,6 +591,7 @@ function layout(sessions) {
     if (!live.has(id)) {
       planets.delete(id);
       retire(p);
+      if (quiet) disposePlanet(dying.pop());
     }
   }
   const snap = D.snap();
@@ -2046,10 +2048,15 @@ window.addEventListener('dash:settings', () => {
   resize();
 });
 
+let lastProfile = null;
 window.addEventListener('dash:snapshot', (e) => {
   lastLive = e.detail;
   if (replay) return; // the replay owns the map until it is closed
-  layout(e.detail.sessions);
+  const prof = D.settings().profile || 'tumu';
+  const switched = lastProfile !== null && prof !== lastProfile;
+  lastProfile = prof;
+  if (switched) firstLayout = firstSnap = true; // what the switch reveals is not new: no births, no sparks
+  layout(e.detail.sessions, switched);
   setLinks(e.detail.links);
   spawnSparks(e.detail.sessions);
 });

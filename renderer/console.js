@@ -137,9 +137,10 @@
   function update(retry) {
     const snap = D.snap();
     if (pendingKey) {
-      const s = snap.sessions.find((x) => x.control === pendingKey);
+      const s = D.fullSnap().sessions.find((x) => x.control === pendingKey);
       if (s) {
         pendingKey = null;
+        D.reveal(s.id); // started in another profile's folder: the picker follows it
         D.select(s.id); // fires dash:select → update
         return;
       }
@@ -231,7 +232,7 @@
 
   function openModal() {
     try {
-      cwd.value = localStorage.getItem('lastCwd') || '';
+      cwd.value = D.profileDir() || localStorage.getItem('lastCwd') || '';
     } catch {}
     name.value = '';
     prompt.value = '';

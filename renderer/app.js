@@ -12,6 +12,8 @@ const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta'
 const TITLES = { map: 'Harita', terminal: 'Terminal', chat: 'Sohbet', git: 'Git', xp: 'Sezon', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
+let gotSnap = false; // no dash:snapshot from settings before the first real snapshot
+let full = snap; // every session; snap holds only the active profile's (renderer/profiles.js)
 let selected = null;
 let tab = 'map';
 let settings = { notifyWaiting: true, notifyDone: true, quality: 'high', theme: 'agentinan' };
@@ -238,7 +240,7 @@ $('limToggle').onclick = async () => {
 $('nLimits').onchange = () => saveSettings({ notifyLimits: $('nLimits').checked });
 
 function renderBadges() {
-  const waiting = snap.sessions.filter((s) => s.status === 'waiting');
+  const waiting = full.sessions.filter((s) => s.status === 'waiting');
   const set = (el, n) => {
     el.hidden = !n;
     el.textContent = n;
@@ -252,7 +254,7 @@ const answered = new Map(); // session id → when an answer was sent (until its
 let waitHtml = '';
 
 function renderWaitQueue() {
-  const list = snap.sessions.filter((s) => s.status === 'waiting');
+  const list = full.sessions.filter((s) => s.status === 'waiting');
   for (const [id, at] of answered) {
     const s = list.find((x) => x.id === id);
     if (!s || Date.now() - at > 10_000) answered.delete(id);
@@ -296,7 +298,7 @@ $('waitPanel').addEventListener('click', (e) => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (!a) return;
   if (a === 'close') return toggleWait(false);
-  const s = snap.sessions.find((x) => x.id === e.target.closest('.wq-row')?.dataset.id);
+  const s = full.sessions.find((x) => x.id === e.target.closest('.wq-row')?.dataset.id);
   if (!s) return;
   if ((a === 'approve' || a === 'deny') && s.control) {
     api.input(s.control, a === 'approve' ? '\r' : '\x1b');
@@ -305,6 +307,7 @@ $('waitPanel').addEventListener('click', (e) => {
     waitHtml = '';
     return renderWaitQueue();
   }
+  reveal(s.id);
   select(s.id, true);
   setTab(a === 'term' ? 'terminal' : 'map');
   toggleWait(false);
@@ -765,6 +768,116 @@ $('mapCard').addEventListener('click', (e) => {
   ta.focus();
 });
 
+// ---------- profiles: the top bar picker shows one group of project folders at a time ----------
+const PROF = window.profiles;
+function refilter() {
+  snap = PROF.filterSnapshot(full, settings.profiles || [], settings.profile);
+  if (selected && !snap.sessions.some((x) => x.id === selected)) selected = null;
+  renderSub();
+  renderBadges();
+  renderWaitQueue();
+  renderMapCard();
+  if (gotSnap) window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: snap }));
+}
+// A session another profile hides (a waiting one, a notification) switches the picker to its profile.
+function reveal(id) {
+  if (snap.sessions.some((x) => x.id === id)) return;
+  const s = full.sessions.find((x) => x.id === id);
+  if (!s) return;
+  settings = { ...settings, profile: PROF.profileOf(s.cwd, settings.profiles || []) };
+  renderProfilePick();
+  refilter();
+  api.setSettings({ profile: settings.profile });
+}
+function renderProfilePick() {
+  const list = settings.profiles || [];
+  const el = $('profilePick');
+  el.hidden = !list.length;
+  if (!list.length) return;
+  const active = settings.profile === PROF.GENEL || list.some((p) => p.id === settings.profile) ? settings.profile : PROF.TUMU;
+  const html =
+    `<option value="${PROF.TUMU}">Tümü</option>` +
+    list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') +
+    `<option value="${PROF.GENEL}">Genel</option>`;
+  if (el.dataset.html !== html) {
+    el.innerHTML = html;
+    el.dataset.html = html;
+  }
+  el.value = active;
+  const p = list.find((x) => x.id === active);
+  el.style.setProperty('--prof', p ? p.color : 'transparent');
+}
+$('profilePick').onchange = () => saveSettings({ profile: $('profilePick').value });
+// Settings → Profiller: name, colour and folders of each profile
+const PROF_COLORS = ['#4f8cff', '#ff7a45', '#3ecf8e', '#c678dd', '#f5c542', '#ff5c8a', '#2bc4c4', '#9aa5b1'];
+function renderProfiles() {
+  const list = settings.profiles || [];
+  $('profileAdd').disabled = list.length >= 20;
+  $('profileList').innerHTML = list
+    .map(
+      (p) => `<div class="set-row prof-row" data-id="${esc(p.id)}">
+        <div>
+          <div class="prof-head"><input type="color" class="prof-color" value="${esc(p.color)}" title="Renk"><input class="prof-name" value="${esc(p.name)}" maxlength="40" spellcheck="false"></div>
+          <span class="prof-dirs">${p.dirs.map((d, i) => `<button class="ign-chip" data-dir="${i}" title="Klasörü çıkar">${esc(d)} ${icon('x')}</button>`).join('') || 'Henüz klasör yok'}</span>
+        </div>
+        <div class="prof-acts"><button class="btn sm" data-a="dir"${p.dirs.length >= 20 ? ' disabled' : ''}>${icon('folder')}Klasör ekle</button><button class="btn sm ghost" data-a="del" title="Profili sil (oturumlara dokunmaz)">${icon('trash')}Sil</button></div>
+      </div>`,
+    )
+    .join('');
+}
+function newProfileId(name, list) {
+  const base = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'profil';
+  const taken = new Set([...list.map((p) => p.id), PROF.TUMU, PROF.GENEL]);
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+function saveProfiles(list, extra = {}) {
+  return saveSettings({ profiles: list, ...extra });
+}
+$('profileAdd').onclick = () => {
+  const list = settings.profiles || [];
+  const name = `Profil ${list.length + 1}`;
+  saveProfiles([...list, { id: newProfileId(name, list), name, color: PROF_COLORS[list.length % PROF_COLORS.length], dirs: [] }]);
+};
+$('profileList').addEventListener('click', async (e) => {
+  const row = e.target.closest('.prof-row');
+  if (!row) return;
+  const list = (settings.profiles || []).map((p) => ({ ...p, dirs: [...p.dirs] }));
+  const p = list.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+  const chip = e.target.closest('[data-dir]');
+  if (chip) {
+    p.dirs.splice(Number(chip.dataset.dir), 1);
+    return saveProfiles(list);
+  }
+  const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'del') return saveProfiles(list.filter((x) => x !== p), settings.profile === p.id ? { profile: PROF.TUMU } : {});
+  if (a === 'dir') {
+    const dir = await api.pickFolder();
+    if (!dir || p.dirs.includes(dir)) return;
+    p.dirs.push(dir);
+    saveProfiles(list);
+  }
+});
+$('profileList').addEventListener('change', (e) => {
+  const row = e.target.closest('.prof-row');
+  const list = (settings.profiles || []).map((p) => ({ ...p }));
+  const p = row && list.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+  if (e.target.classList.contains('prof-name')) {
+    const v = e.target.value.trim().slice(0, 40);
+    if (!v) return renderProfiles();
+    p.name = v;
+  } else if (e.target.classList.contains('prof-color')) p.color = e.target.value.toLowerCase();
+  else return;
+  saveProfiles(list);
+});
+function profileDir() {
+  const p = (settings.profiles || []).find((x) => x.id === settings.profile);
+  return (p && p.dirs[0]) || '';
+}
+
 // ---------- selection ----------
 function select(id) {
   selected = id;
@@ -800,6 +913,9 @@ function applySettings() {
   $('hogIgnoreList').innerHTML = ign.length
     ? ign.map((n) => `<button class="ign-chip" data-n="${esc(n)}" title="Tekrar uyar">${esc(n)} ${icon('x')}</button>`).join('')
     : 'Yok';
+  renderProfilePick();
+  renderProfiles();
+  refilter();
   window.dispatchEvent(new CustomEvent('dash:settings', { detail: settings }));
 }
 async function saveSettings(patch) {
@@ -991,6 +1107,9 @@ window.dash = {
   ago,
   toast,
   snap: () => snap,
+  fullSnap: () => full,
+  reveal,
+  profileDir,
   hogs: () => snap.hogs || [],
   selected: () => selected,
   select,
@@ -1002,18 +1121,15 @@ window.dash = {
 
 // ---------- wiring ----------
 api.onSnapshot((s) => {
-  snap = s;
-  if (selected && !s.sessions.some((x) => x.id === selected)) selected = null;
+  full = s;
+  gotSnap = true;
   renderToday();
   renderLimits();
-  renderSub();
-  renderBadges();
-  renderWaitQueue();
-  renderMapCard();
   $('claudeDir').textContent = s.claudeDir || '—';
-  window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: s }));
+  refilter();
 });
 api.onSelect((id) => {
+  reveal(id);
   select(id, true);
   const s = snap.sessions.find((x) => x.id === id);
   setTab(s && s.control ? 'terminal' : 'map');
