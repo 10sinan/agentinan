@@ -12,6 +12,7 @@ const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta'
 const TITLES = { map: 'Harita', terminal: 'Terminal', chat: 'Sohbet', git: 'Git', xp: 'Sezon', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
+let gotSnap = false; // no dash:snapshot from settings before the first real snapshot
 let full = snap; // every session; snap holds only the active profile's (renderer/profiles.js)
 let selected = null;
 let tab = 'map';
@@ -299,7 +300,6 @@ $('waitPanel').addEventListener('click', (e) => {
   if (a === 'close') return toggleWait(false);
   const s = full.sessions.find((x) => x.id === e.target.closest('.wq-row')?.dataset.id);
   if (!s) return;
-  reveal(s.id);
   if ((a === 'approve' || a === 'deny') && s.control) {
     api.input(s.control, a === 'approve' ? '\r' : '\x1b');
     answered.set(s.id, Date.now());
@@ -307,6 +307,7 @@ $('waitPanel').addEventListener('click', (e) => {
     waitHtml = '';
     return renderWaitQueue();
   }
+  reveal(s.id);
   select(s.id, true);
   setTab(a === 'term' ? 'terminal' : 'map');
   toggleWait(false);
@@ -776,7 +777,7 @@ function refilter() {
   renderBadges();
   renderWaitQueue();
   renderMapCard();
-  window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: snap }));
+  if (gotSnap) window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: snap }));
 }
 // A session another profile hides (a waiting one, a notification) switches the picker to its profile.
 function reveal(id) {
@@ -1107,6 +1108,7 @@ window.dash = {
   toast,
   snap: () => snap,
   fullSnap: () => full,
+  reveal,
   profileDir,
   hogs: () => snap.hogs || [],
   selected: () => selected,
@@ -1120,6 +1122,7 @@ window.dash = {
 // ---------- wiring ----------
 api.onSnapshot((s) => {
   full = s;
+  gotSnap = true;
   renderToday();
   renderLimits();
   $('claudeDir').textContent = s.claudeDir || '—';
