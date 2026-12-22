@@ -812,6 +812,9 @@ $('profilePick').onchange = () => saveSettings({ profile: $('profilePick').value
 const PROF_COLORS = ['#4f8cff', '#ff7a45', '#3ecf8e', '#c678dd', '#f5c542', '#ff5c8a', '#2bc4c4', '#9aa5b1'];
 function renderProfiles() {
   const list = settings.profiles || [];
+  // a name being typed survives a rebuild (e.g. settings reloaded from the tray)
+  const typing = document.activeElement?.closest?.('#profileList .prof-row') && document.activeElement.classList.contains('prof-name') ? document.activeElement : null;
+  const keep = typing && { id: typing.closest('.prof-row').dataset.id, value: typing.value, a: typing.selectionStart, b: typing.selectionEnd };
   $('profileAdd').disabled = list.length >= 20;
   $('profileList').innerHTML = list
     .map(
@@ -824,6 +827,13 @@ function renderProfiles() {
       </div>`,
     )
     .join('');
+  const row = keep && [...$('profileList').querySelectorAll('.prof-row')].find((r) => r.dataset.id === keep.id);
+  const input = row && row.querySelector('.prof-name');
+  if (input) {
+    input.value = keep.value;
+    input.focus();
+    input.setSelectionRange(keep.a, keep.b);
+  }
 }
 function newProfileId(name, list) {
   const base = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'profil';
