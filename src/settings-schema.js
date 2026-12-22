@@ -29,6 +29,12 @@ const profile = (v) =>
   /^#[0-9a-f]{6}$/.test(v.color) &&
   list(20, absPath)(v.dirs);
 
+// Deep copies, without ids the picker reserves ('tumu', 'genel') or already used by an earlier profile.
+function uniqueProfiles(list) {
+  const seen = new Set(['tumu', 'genel']);
+  return list.filter((p) => !seen.has(p.id) && seen.add(p.id)).map((p) => ({ ...p, dirs: [...p.dirs] }));
+}
+
 // The page may change these.
 const PAGE = {
   notifyWaiting: bool,
@@ -62,7 +68,7 @@ function sanitize(obj, { internal = false } = {}) {
   const out = {};
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
   for (const k of Object.keys(rules)) {
-    if (Object.prototype.hasOwnProperty.call(obj, k) && rules[k](obj[k])) out[k] = k === 'keys' ? { ...obj[k] } : k === 'profiles' ? obj[k].map((p) => ({ ...p, dirs: [...p.dirs] })) : obj[k];
+    if (Object.prototype.hasOwnProperty.call(obj, k) && rules[k](obj[k])) out[k] = k === 'keys' ? { ...obj[k] } : k === 'profiles' ? uniqueProfiles(obj[k]) : obj[k];
   }
   return out;
 }

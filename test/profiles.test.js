@@ -118,3 +118,8 @@ test('schema: the profile list is copied, not shared', () => {
   p.dirs.push('/b');
   assert.deepStrictEqual(out.profiles[0].dirs, ['/a']);
 });
+
+test('sanitize drops reserved and repeated profile ids, keeping the first', () => {
+  const p = (id) => ({ id, name: id, color: '#123456', dirs: [] });
+  assert.deepStrictEqual(sanitize({ profiles: [p('okul'), p('tumu'), p('genel'), p('okul'), p('is')] }).profiles, [p('okul'), p('is')]);
+});
