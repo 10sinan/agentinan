@@ -464,9 +464,16 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('timeline', () => collector.timeline());
     ipcMain.handle('xp:get', () => pollXp(true) || null);
     ipcMain.handle('history', (_e, days) => collector.history(Math.max(1, Math.min(90, days | 0 || 30))));
-    ipcMain.handle('pick-folder', async () => {
-      const r = await dialog.showOpenDialog(win, { title: 'Claude hangi klasörde çalışsın?', properties: ['openDirectory'] });
-      return r.canceled ? null : r.filePaths[0];
+    ipcMain.handle('pick-folder', async (_e, kind) => {
+      const title = kind === 'profile' ? 'Profile hangi klasör eklensin?' : 'Claude hangi klasörde çalışsın?';
+      const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory'] });
+      if (r.canceled) return null;
+      // the real path: sessions report theirs resolved, so a folder picked through a symlink would never match a profile
+      try {
+        return fs.realpathSync(r.filePaths[0]);
+      } catch {
+        return r.filePaths[0];
+      }
     });
     ipcMain.handle('session:start', async (_e, { cwd, name, prompt }) => {
       try {
