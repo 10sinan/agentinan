@@ -59,6 +59,7 @@ npm start
 npm run dist                 # paketler: dist/ altında AppImage ve RPM
 ./install-desktop.sh         # isteğe bağlı: uygulamalar menüsüne ekler
 sh scripts/make-icon.sh      # ikonu build/icon-source.png çiziminden yeniden üretir (ImageMagick gerekir)
+npm run test:ui             # arayüz duman testi: örnek verilerle, ekran gerekir
 node scripts/screenshots.js  # README görüntüleri: örnek verilerle, gerçek ~/.claude kullanılmaz
 node scripts/measure.js      # performans tablosu: örnek verilerle, ayrıntı için dosyanın başına bak
 node scripts/measure.js --long 60  # bellek zaman içinde (sızıntı kontrolü)
@@ -93,6 +94,8 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
+| [scripts/sample-data.js](../scripts/sample-data.js) | Geliştirme betiklerinin ortak örnek verisi (geçici klasörde) |
+| [scripts/ui-test.js](../scripts/ui-test.js) | Arayüz duman testi: sekmeler, profiller, bekleyen oturum, sayfa hataları |
 | [scripts/screenshots.js](../scripts/screenshots.js) | README ekran görüntüleri, örnek verilerle |
 | [scripts/measure.js](../scripts/measure.js) | Performans ölçümü (CPU, bellek, fps, snapshot) sekme ve pencere durumu başına; `--long` ile bellek zaman içinde |
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |

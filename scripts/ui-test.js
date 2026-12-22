@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+'use strict';
+// Smoke test of the page: opens the app once on the sample world (scripts/sample-data.js, never your own ~/.claude) and
+// clicks through it. It needs a display (CI: xvfb-run) and opens a window there. To keep it off your desktop on GNOME:
+//   env -u DISPLAY dbus-run-session -- mutter --headless --wayland --no-x11 --wayland-display=agentinan-test \
+//     --virtual-monitor=1600x1000 -- npm run test:ui
+//   npm run test:ui
+//   npm run test:ui -- --no-map     skip the 3D map's checks (a machine without WebGL)
+//   UI_SHOT=out.png npm run test:ui  keep the final screenshot
+//   KEEP=1 npm run test:ui           keep the sample folder (its path is printed)
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+
+const MAP = !process.argv.includes('--no-map');
+const TIMEOUT = 120_000;
+
+// Runs in the page. Returns [{ name, error }], error being null for a check that passed.
+async function checks({ map, sessions }) {
+  const D = window.dash;
+  const $ = (id) => document.getElementById(id);
+  const names = (list) => list.map((s) => s.name).sort().join(', ');
+  const texts = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim()).sort().join(', ');
+  const visible = (el) => !!el && el.getClientRects().length > 0;
+  const equal = (got, want, what) => {
+    if (got !== want) throw new Error(`${what}: expected "${want}", got "${got}"`);
+  };
+  // the page follows a 1.5 s poll: wait for a state instead of a fixed time
+  const until = async (fn, what) => {
+    for (const end = Date.now() + 8000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (fn()) return;
+    throw new Error(`timed out: ${what}`);
+  };
+  const results = [];
+  const check = async (name, fn) => {
+    try {
+      await fn();
+      results.push({ name, error: null });
+    } catch (e) {
+      results.push({ name, error: String((e && e.message) || e) });
+    }
+  };
+  const pick = (id) => {
+    $('profilePick').value = id;
+    $('profilePick').dispatchEvent(new Event('change'));
+  };
+  const tab = (t) => document.querySelector(`.tab[data-tab="${t}"]`).click();
+  const all = names(sessions);
+  const web = names(sessions.filter((s) => s.project === 'weather-app'));
+  const waiting = sessions.find((s) => s.status === 'waiting');
+  const chatNames = names(sessions.filter((s) => !s.vscode)); // Sohbet only has the sessions Agentinan can write to
+
+  await check('sample sessions are read', () => until(() => names(D.fullSnap().sessions) === all, 'all sample sessions in the snapshot'));
+
+  const content = {
+    map: () => !map || document.querySelectorAll('.planet-label').length >= sessions.length,
+    terminal: () => document.querySelectorAll('.titem[data-id]').length > 0,
+    chat: () => texts('.ch-card .ch-name') === chatNames,
+    git: () => $('gRepo')?.options.length > 0,
+    xp: () => document.querySelector('.view[data-view="xp"]').textContent.trim().length > 0,
+    settings: () => visible($('profileAdd')),
+  };
+  for (const b of document.querySelectorAll('.tab[data-tab]')) {
+    const t = b.dataset.tab;
+    await check(`tab opens: ${t}`, async () => {
+      if (!content[t]) throw new Error('no check for this tab: add one to scripts/ui-test.js');
+      b.click();
+      equal(D.tab(), t, 'active tab');
+      await until(() => visible(document.querySelector(`.view[data-view="${t}"]`)), 'the view is visible');
+      await until(content[t], 'the view has its content');
+    });
+  }
+
+  await check('a profile filters the sessions', async () => {
+    tab('chat');
+    pick('web');
+    await until(() => names(D.snap().sessions) === web, 'only the profile\'s session in the snapshot');
+    await until(() => texts('.ch-card .ch-name') === web, 'only the profile\'s session in Sohbet');
+  });
+  await check('a waiting session in another profile stays reachable', async () => {
+    equal(D.settings().profile, 'web', 'active profile');
+    if (D.snap().sessions.some((s) => s.name === waiting.name)) throw new Error('the waiting session is not in another profile');
+    if (!visible($('waitBtn'))) throw new Error('the Bekleyen button is hidden');
+    equal($('waitN').textContent, '1', 'waiting count');
+    $('waitBtn').click();
+    await until(() => texts('#waitPanel .wq-top b') === waiting.name, 'the waiting session in the panel');
+    document.querySelector('#waitPanel [data-a="term"]').click();
+    await until(() => D.settings().profile === 'shop', 'the picker switches to its profile');
+    equal(D.tab(), 'terminal', 'active tab');
+    equal(D.snap().sessions.find((s) => s.id === D.selected())?.name, waiting.name, 'selected session');
+  });
+  await check('Tümü shows every session again', async () => {
+    pick('tumu');
+    await until(() => names(D.snap().sessions) === all, 'all sessions in the snapshot');
+  });
+  return results;
+}
+
+async function run() {
+  build();
+  const file = path.join(DATA, 'settings.json');
+  const profiles = [
+    { id: 'web', name: 'Web', color: '#4fa3ff', dirs: [path.join(PROJECTS, 'weather-app')] },
+    { id: 'shop', name: 'Mağaza', color: '#ff9f43', dirs: [path.join(PROJECTS, 'shop-api')] },
+  ];
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), profiles, profile: 'tumu' }));
+
+  const sessions = SESSIONS.map((s) => ({ name: s.name || s.project, project: s.project, status: s.status, vscode: !!s.vscode }));
+  const env = appEnv();
+  Object.assign(env, {
+    AGENTINAN_SHOT: process.env.UI_SHOT ? path.resolve(process.env.UI_SHOT) : path.join(ROOT, 'ui-test.png'),
+    AGENTINAN_EVAL: `(${checks})(${JSON.stringify({ map: MAP, sessions })})`,
+  });
+  const child = spawn(ELECTRON, ['.'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  let err = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (err += d));
+  let late = false;
+  const kill = setTimeout(() => {
+    late = true;
+    child.kill();
+  }, TIMEOUT);
+  const code = await new Promise((r) => {
+    child.on('error', (e) => r(e.message));
+    child.on('close', r);
+  });
+  clearTimeout(kill);
+
+  const line = out.split('\n').find((l) => l.startsWith('[{'));
+  const results = line ? JSON.parse(line) : [];
+  let pageErrors = err.split('\n').filter((l) => l.startsWith('[page]'));
+  if (!MAP) pageErrors = pageErrors.filter((l) => !/WebGL/i.test(l));
+  results.push({ name: 'no errors in the page', error: pageErrors.join('\n') || null });
+  if (!line || code !== 0) results.push({ name: 'the app ran to the end', error: `${late ? 'timed out' : `exit code ${code}`}\n${err.slice(-3000)}` });
+
+  for (const r of results) console.log(r.error ? `✗ ${r.name}\n    ${r.error.replace(/\n/g, '\n    ')}` : `✓ ${r.name}`);
+  const failed = results.filter((r) => r.error).length;
+  console.log(failed ? `${failed} of ${results.length} checks failed` : `${results.length} checks passed`);
+  return failed ? 1 : 0;
+}
+
+run()
+  .catch((e) => {
+    console.error(e);
+    return 1;
+  })
+  .then((code) => {
+    cleanup();
+    process.exitCode = code;
+  });

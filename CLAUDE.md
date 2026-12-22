@@ -9,6 +9,7 @@ Teknolojiler: Electron 45, Node ≥20 (CI: 20 ve 22), three.js, xterm.js, @lydel
 npm install
 npm start                     # env -u ELECTRON_RUN_AS_NODE electron .
 npm test                      # node --test test/*.test.js (Electron'suz)
+npm run test:ui              # arayüz duman testi: uygulamayı örnek verilerle açar, sekmeleri ve profilleri dener (ekran gerekir)
 npm run check                 # Electron açmadan gerçek ~/.claude'dan tek anlık görüntü yazdırır
 npm run dist                  # dist/: AppImage + RPM (rpmbuild gerekir)
 node scripts/screenshots.js   # docs/screenshots/*.png, örnek verilerle
@@ -16,7 +17,7 @@ node scripts/measure.js       # performans: sekme × pencere durumu başına CPU
 node scripts/measure.js --long 60   # sızıntı kontrolü: sekme başına 60 dk, dakikada bir bellek/heap/DOM
 ```
 
-Lint ya da formatter yok. Arayüzün otomatik testi yok; arayüz değişikliğini ekran görüntüsüyle kontrol et:
+Lint ya da formatter yok. `npm run test:ui` yalnızca temel akışları dener; arayüz değişikliğini ayrıca ekran görüntüsüyle kontrol et:
 `XDG_CONFIG_HOME=<geçici klasör> AGENTINAN_SHOT=out.png AGENTINAN_EVAL='<sayfa betiği>' AGENTINAN_WAIT=ms node_modules/.bin/electron .`
 Dar/kısa pencere için `AGENTINAN_SIZE=900x560` ekle; örnek verilerle tüm sekmeler: `SHOTS_OUT=<klasör> AGENTINAN_SIZE=900x560 node scripts/screenshots.js` (ek olarak `terminal`, `dock`, `limits` çekimleri).
 (Geçici klasör şart: tek örnek kilidi var. Gerçek `~/.claude` okunur; başka veri için `HOME` ve `CLAUDE_CONFIG_DIR` ver. Paketli uygulama bu değişkenleri yok sayar.)
@@ -58,7 +59,7 @@ Dar/kısa pencere için `AGENTINAN_SIZE=900x560` ekle; örnek verilerle tüm sek
 - Türkçe, kısa ve eleştirel ol.
 - Belirsizse sor; büyük işlerde önce plan sun.
 - En basit çözümü uygula, istenmeyen değişiklik yapma.
-- Değişiklikten sonra `npm test` (ve gerekiyorsa ekran görüntüsü); çalıştırmadığına "çalışıyor" deme.
+- Değişiklikten sonra `npm test` (arayüz değiştiyse `npm run test:ui` ve gerekiyorsa ekran görüntüsü); çalıştırmadığına "çalışıyor" deme.
 - Silme, migration, deploy, commit ve push öncesi onay al.
 - Gizli anahtarları koda yazma.
 - Her istek için `main`'den yeni dal ve PR; PR'lar birbirinin üstüne kurulmaz. Commit, PR başlığı ve açıklaması İngilizce.

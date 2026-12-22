@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Measures Agentinan's CPU and memory on sample data (the world scripts/screenshots.js builds: sample projects,
+// Measures Agentinan's CPU and memory on sample data (the world scripts/sample-data.js builds: sample projects,
 // sessions, transcripts and a stand-in `claude`), never on your own ~/.claude.
 //   node scripts/measure.js                 both scenarios: no sessions ("boş") and 5 sessions, 8 s per state
 //   node scripts/measure.js --secs 15       longer samples
@@ -211,7 +211,7 @@ function orchestrate() {
   const jsonOut = arg('--json');
   const long = Number(arg('--long')) || 0;
   const longTabs = (arg('--tabs') || 'map,chat').split(',').filter(Boolean).length;
-  const W = require('./screenshots');
+  const W = require('./sample-data');
 
   // 5 sessions: the sample's own ones minus the VS Code one
   const extra = W.SESSIONS.filter((s) => s.vscode);

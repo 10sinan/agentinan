@@ -22,3 +22,20 @@ jobs:
       # Electron is only needed to run the app, and the tests don't import it.
       - run: npm ci --ignore-scripts
       - run: npm test
+  # Opens the real app on sample data and clicks through it (scripts/ui-test.js).
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      # --ignore-scripts skipped Electron's own download
+      - run: node node_modules/electron/install.js
+      # Ubuntu 24.04 blocks the user namespaces Chromium's sandbox needs
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: xvfb-run -a npm run test:ui
