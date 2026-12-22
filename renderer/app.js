@@ -361,7 +361,7 @@ function liveStrip(s) {
 setInterval(() => {
   for (const t of document.querySelectorAll('.mc-live time[data-since]')) t.textContent = clock(Date.now() - Number(t.dataset.since));
 }, 1000);
-// body.unfocused while another window has focus: the endless CSS animations pause (style.css)
+// body.unfocused while another window has focus: the endless CSS animations pause (css/chat.css, at the end)
 const setUnfocused = (on) => document.body.classList.toggle('unfocused', on);
 window.addEventListener('focus', () => setUnfocused(false));
 window.addEventListener('blur', () => setUnfocused(true));

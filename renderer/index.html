@@ -7,7 +7,17 @@
     <link rel="stylesheet" href="../node_modules/@fontsource/jetbrains-mono/400.css" />
     <link rel="stylesheet" href="../node_modules/@fontsource/jetbrains-mono/700.css" />
     <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css" />
-    <link rel="stylesheet" href="style.css" />
+    <!-- one stylesheet in ten files: later rules override earlier ones, so the order matters -->
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/shell.css" />
+    <link rel="stylesheet" href="css/controls.css" />
+    <link rel="stylesheet" href="css/map.css" />
+    <link rel="stylesheet" href="css/terminal.css" />
+    <link rel="stylesheet" href="css/settings.css" />
+    <link rel="stylesheet" href="css/git.css" />
+    <link rel="stylesheet" href="css/usage.css" />
+    <link rel="stylesheet" href="css/chat.css" />
+    <link rel="stylesheet" href="css/xp.css" />
     <script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
   </head>
   <body data-tab="map">
