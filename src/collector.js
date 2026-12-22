@@ -7,6 +7,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { costOf, prettyModel } = require('./pricing');
+
+// The effort levels Claude Code writes on assistant records; anything else in a transcript is ignored.
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const { realInside } = require('./safepath');
 
 const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
@@ -141,6 +144,7 @@ class Transcript {
     this.rest = Buffer.alloc(0);
     this.msgs = new Map(); // message id → { day, model, usage }
     this.model = null;
+    this.effort = null;
     this.aiTitle = null;
     this.customTitle = null;
     this.lastPrompt = '';
@@ -248,6 +252,7 @@ class Transcript {
     if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     this.mark(ts);
     if (typeof m.model === 'string' && m.model && m.model !== '<synthetic>') this.model = m.model;
+    if (EFFORTS.includes(j.effort)) this.effort = j.effort;
     if (m.id && m.usage && m.model !== '<synthetic>') {
       const u = usageOf(m.usage);
       // A reply is written as several records (one per content block) that repeat its usage; the last one wins.
@@ -649,6 +654,7 @@ class Collector {
       jobId: typeof s.jobId === 'string' && ID_RE.test(s.jobId) ? s.jobId : null,
       version: s.version || '',
       model: t && t.model ? prettyModel(t.model) : null,
+      effort: t ? t.effort : null,
       tokens: { ...tot.usage, total: totalTokens(tot.usage) },
       cost: tot.cost,
       context: t ? t.context : 0,

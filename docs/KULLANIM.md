@@ -48,6 +48,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 - **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
 - **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur.
 - **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir.
+- **Efor:** Model menüsünün yanında bir menü daha vardır (`low` … `max`); seçince oturuma `/effort` gönderilir ve yalnız o oturumu etkiler. Mevcut seviye transcript'ten okunur; henüz bir yanıt yoksa seviye yazmaz.
 - **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
 - **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.
 - Altta **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.

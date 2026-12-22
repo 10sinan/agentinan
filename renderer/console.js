@@ -172,7 +172,7 @@
     $('conTitle').innerHTML = s
       ? `<i class="sdot ${D.esc(s.status)}"></i><b>${D.esc(s.name)}</b><span class="pill ${D.esc(s.status)}">${D.LABELS[s.status] || D.esc(s.status)}${
           s.status === 'waiting' && s.waitingFor ? ' · ' + D.esc(s.waitingFor) : ''
-        }</span>${D.modelPicker(s)}`
+        }</span>${D.modelPicker(s)}${D.effortPicker(s)}`
       : `<i class="sdot busy"></i><b>Yeni oturum</b><span class="pill busy">Başlıyor…</span>`;
     $('conNote').textContent = key.startsWith('own:')
       ? 'Bu klasör ilk kez açılıyor: Claude\'un güven sorusunu terminalde cevapla. Agentinan kapanınca bu oturum da kapanır.'

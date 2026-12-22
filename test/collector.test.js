@@ -203,3 +203,15 @@ test('a prompt typed while Claude was working (a queued_command attachment) is a
   );
   assert.strictEqual(t.lastPrompt, 'bir de README güncelle');
 });
+
+test('effort follows the latest assistant record; unknown values are ignored', () => {
+  const f = newFile();
+  const u = { input_tokens: 1, output_tokens: 1 };
+  fs.writeFileSync(f, asst('e1', u, undefined, { effort: 'medium' }));
+  const t = new Transcript(f);
+  t.update();
+  assert.strictEqual(t.effort, 'medium');
+  fs.appendFileSync(f, asst('e2', u, undefined, { effort: 'xhigh' }) + asst('e3', u, undefined, { effort: '<script>' }) + asst('e4', u));
+  t.update();
+  assert.strictEqual(t.effort, 'xhigh');
+});

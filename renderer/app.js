@@ -490,7 +490,7 @@ function renderMapCard() {
       </div>
       <button class="btn sm ghost icon-only" data-act="close" title="Kapat">${icon('x')}</button>
     </div>
-    <div class="mc-chips">${statusPill(s)}${modelPicker(s)}${s.control ? '' : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>`}${hog ? `<span class="pill hot" title="${esc(hog.name)} · %${hog.cpu} işlemci">${icon('flame')}Yoruyor</span>` : ''}</div>
+    <div class="mc-chips">${statusPill(s)}${modelPicker(s)}${effortPicker(s)}${s.control ? '' : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>`}${hog ? `<span class="pill hot" title="${esc(hog.name)} · %${hog.cpu} işlemci">${icon('flame')}Yoruyor</span>` : ''}</div>
     ${s.status === 'waiting' && s.waitingFor ? `<div class="mc-wait">${icon('bell')}${esc(s.waitingFor)}</div>` : ''}
     ${s.lastPrompt ? `<div class="mc-prompt">› ${esc(s.lastPrompt)}</div>` : ''}
     <div class="mc-stats">
@@ -556,7 +556,26 @@ function changeModel(sid, modelId) {
   document.activeElement?.blur();
 }
 document.addEventListener('change', (e) => {
-  if (e.target.matches?.('.model-pick')) changeModel(e.target.dataset.sid, e.target.value);
+  if (e.target.matches?.('.model-pick:not(.effort-pick)')) changeModel(e.target.dataset.sid, e.target.value);
+});
+
+// Effort chip: like the model menu, but sends /effort. Claude Code applies it to this session only.
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+function effortPicker(s) {
+  if (!s.control) return s.effort ? `<span class="pill model-chip" title="Oturumun efor seviyesi">efor ${esc(s.effort)}</span>` : '';
+  const opts = `<option value="" selected hidden>efor${s.effort ? ' ' + esc(s.effort) : ''}</option>` +
+    EFFORTS.map((e) => `<option value="${e}">${e}</option>`).join('');
+  return `<select class="model-pick effort-pick" data-sid="${esc(s.id)}" title="Bu oturumun efor seviyesini değiştir (/effort gönderir; yalnız bu oturumu etkiler)">${opts}</select>`;
+}
+function changeEffort(sid, level) {
+  const s = snap.sessions.find((x) => x.id === sid);
+  if (!s || !s.control || !EFFORTS.includes(level)) return;
+  api.sendLine(s.control, `/effort ${level}`);
+  toast(s.status === 'busy' ? 'Efor değişikliği gönderildi; iş bitince uygulanır' : 'Efor değişikliği gönderildi');
+  document.activeElement?.blur();
+}
+document.addEventListener('change', (e) => {
+  if (e.target.matches?.('.effort-pick')) changeEffort(e.target.dataset.sid, e.target.value);
 });
 
 // Deleting asks twice: the first press arms the button for a few seconds.
@@ -1114,6 +1133,7 @@ window.dash = {
   LABELS,
   esc,
   modelPicker,
+  effortPicker,
   pickerOpen,
   fmtTok,
   fmtCost,
