@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeBody, stepBodies } from './physics.mjs';
 import { branchLayout } from './galaxy.mjs';
+import { isParked, orbitLayout, turn } from './orbits.mjs';
 
 const D = window.dash;
 const host = document.getElementById('scene');
@@ -29,7 +30,7 @@ scene.background = new THREE.Color('#05060b');
 scene.fog = new THREE.FogExp2('#05060b', 0.0011);
 
 const camera = new THREE.PerspectiveCamera(45, 1, 1, 6000);
-camera.position.set(0, 470, 560);
+camera.position.set(0, 580, 690); // far enough back for the whole outer ring
 
 const controls = new OrbitControls(camera, labels.domElement);
 controls.enableDamping = true;
@@ -359,6 +360,8 @@ const ATMO_GEO = new THREE.SphereGeometry(1, 40, 28);
 // sessions in the same folder share a hue: a tint on the surface and a dot on the label
 const projectHue = (cwd) => hash(cwd || '') % 360;
 
+const startAngle = (id) => (hash(id) % 6283) / 1000;
+
 function makePlanet(s) {
   const h = hash(s.id);
   const group = new THREE.Group();
@@ -418,7 +421,7 @@ function makePlanet(s) {
 
   // orbit path, slightly tilted so the system has depth
   const orbit = new THREE.Line(
-    new THREE.BufferGeometry(),
+    orbitGeometry(),
     new THREE.LineBasicMaterial({ color: '#7d8cc4', vertexColors: true, transparent: true, opacity: 0.18, depthWrite: false }),
   );
   scene.add(orbit);
@@ -462,11 +465,13 @@ function makePlanet(s) {
     phys: Object.assign(makeBody(), { anchor: new THREE.Vector3(), off: new THREE.Vector3(), vel: new THREE.Vector3(), target: new THREE.Vector3() }),
     label,
     el,
-    angle: (h % 6283) / 1000,
+    angle: startAngle(s.id),
     tiltX: ((h >> 8) % 100) / 100 * 0.32 - 0.16,
     tiltZ: ((h >> 16) % 100) / 100 * 0.32 - 0.16,
     spin: 0.15 + ((h >> 4) % 10) / 40,
-    radius: 0,
+    radius: 0, // eases to goal.radius, like out and (when parked) angle
+    goal: null, // { radius, slot } from orbitLayout; slot = its angle on the outer ring, null on an inner orbit
+    out: 0, // 0 on its own tilted orbit … 1 parked on the flat outer ring
     size: 10,
     color: STATUS.idle.clone(),
     status: s.status,
@@ -518,18 +523,38 @@ function setContext(p, s) {
   p.ctx.material.color.copy(pct < 0.6 ? CTX_COL.ok : pct < 0.85 ? CTX_COL.mid : CTX_COL.full);
 }
 
+const orbitTilt = new THREE.Euler();
+const tiltOf = (p, out) => out.set(p.tiltX * (1 - p.out), 0, p.tiltZ * (1 - p.out));
+
 function orbitPoint(p, a, out) {
   out.set(Math.cos(a) * p.radius, 0, Math.sin(a) * p.radius);
-  out.applyEuler(new THREE.Euler(p.tiltX, 0, p.tiltZ));
+  out.applyEuler(tiltOf(p, orbitTilt));
   return out;
 }
 
-function setOrbitGeometry(p) {
+// a circle of radius 1: scaled and tilted to the planet's orbit in every frame
+function orbitGeometry() {
   const pts = [];
-  const v = new THREE.Vector3();
-  for (let i = 0; i <= 128; i++) pts.push(orbitPoint(p, (i / 128) * Math.PI * 2, v).clone());
-  p.orbit.geometry.setFromPoints(pts);
-  p.orbit.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pts.length * 3).fill(1), 3));
+  for (let i = 0; i <= 128; i++) pts.push(new THREE.Vector3(Math.cos((i / 128) * Math.PI * 2), 0, Math.sin((i / 128) * Math.PI * 2)));
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pts.length * 3).fill(1), 3));
+  return geo;
+}
+
+// the outer ring, where the sessions that are not working stand still
+const ring = new THREE.Line(orbitGeometry(), new THREE.LineBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+ring.userData.radius = 0;
+scene.add(ring);
+
+// Eases a planet toward its place: between the inner orbits and the outer ring, or to a new radius.
+let sliding = false; // some planet is still on its way: draw at full speed (frameGap)
+function slide(p, dt) {
+  const parked = p.goal.slot !== null;
+  const d = { radius: p.goal.radius - p.radius, out: (parked ? 1 : 0) - p.out, angle: parked ? turn(p.angle, p.goal.slot) : 0 };
+  const far = Math.abs(d.radius) > 0.3 || Math.abs(d.out) > 0.002 || Math.abs(d.angle) > 0.001;
+  const k = far ? 1 - Math.exp(-dt * 2) : 1;
+  for (const key of ['radius', 'out', 'angle']) p[key] += d[key] * k;
+  if (far) sliding = true;
 }
 
 // the orbit line glows brightest right behind its planet and fades along the path it has already travelled
@@ -552,22 +577,31 @@ const planetSize = (s) => Math.max(13, Math.min(26, 13 + 4 * Math.log10(1 + s.to
 
 // quiet: the profile picker changed, so planets come and go without being born or falling into the sun
 function layout(sessions, quiet = false) {
-  const n = sessions.length;
-  sessions.forEach((s, i) => {
+  const { ring: ringRadius, places } = orbitLayout(
+    sessions.map((s) => {
+      const p = planets.get(s.id);
+      return { id: s.id, status: s.status, slot: p ? p.goal.slot : null, angle: p ? p.angle : startAngle(s.id) };
+    }),
+  );
+  if (!ring.userData.radius || firstLayout) ring.scale.setScalar(ringRadius);
+  ring.userData.radius = ringRadius;
+  sessions.forEach((s) => {
     let p = planets.get(s.id);
+    const goal = places.get(s.id);
     if (!p) {
       planets.set(s.id, (p = makePlanet(s)));
+      p.radius = goal.radius;
+      if (goal.slot !== null) {
+        p.angle = goal.slot;
+        p.out = 1;
+      }
       if (!firstLayout) {
         p.bornAt = performance.now();
         sunFlash = 1;
       }
     }
     p.s = s;
-    const r = 120 + i * Math.max(62, Math.min(95, 360 / Math.max(1, n)));
-    if (Math.abs(p.radius - r) > 0.5) {
-      p.radius = r;
-      setOrbitGeometry(p);
-    }
+    p.goal = goal;
     p.size = planetSize(s);
     if (p.status !== s.status) {
       p.statusChangedAt = performance.now();
@@ -760,36 +794,52 @@ const BEAM_MAX = 32;
 const beamGeo = new THREE.BufferGeometry();
 beamGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAM_MAX * BEAM_N * 3), 3));
 beamGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BEAM_MAX * BEAM_N * 3), 3));
-const beams = new THREE.Points(beamGeo, new THREE.PointsMaterial({ size: 9, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+const beams = new THREE.Points(beamGeo, new THREE.PointsMaterial({ size: 15, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 beams.frustumCulled = false;
 scene.add(beams);
+// a thin line under the dots, so the link to the sun reads at a glance
+const beamLineGeo = new THREE.BufferGeometry();
+beamLineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 2 * 3), 3));
+beamLineGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(BEAM_MAX * 2 * 3), 3));
+const beamLines = new THREE.LineSegments(beamLineGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+beamLines.frustumCulled = false;
+scene.add(beamLines);
 const beamDir = new THREE.Vector3();
 
 function updateBeams(t, low) {
   const pos = beamGeo.attributes.position;
   const col = beamGeo.attributes.color;
+  const linePos = beamLineGeo.attributes.position;
+  const lineCol = beamLineGeo.attributes.color;
   let n = 0;
+  let used = 0;
   if (!low) {
-    let used = 0;
     for (const p of planets.values()) {
       if (p.status !== 'busy' || used >= BEAM_MAX) continue;
-      used++;
       const dist = p.group.position.length() || 1;
       beamDir.copy(p.group.position).divideScalar(dist);
       const from = 36; // just outside the sun
       const to = Math.max(from + 1, dist - p.size * 1.3);
+      for (const [k, d] of [from, to].entries()) {
+        linePos.setXYZ(used * 2 + k, beamDir.x * d, beamDir.y * d, beamDir.z * d);
+        lineCol.setXYZ(used * 2 + k, p.color.r, p.color.g, p.color.b);
+      }
+      used++;
       const speed = 0.3 + (hash(p.id) % 10) / 100;
       for (let k = 0; k < BEAM_N; k++) {
         const f = (t * speed + k / BEAM_N) % 1;
         const d = from + (to - from) * f;
         pos.setXYZ(n, beamDir.x * d, beamDir.y * d, beamDir.z * d);
-        const a = Math.sin(f * Math.PI) * 1.4; // fades in near the sun and out near the planet
+        const a = Math.min(1, Math.sin(f * Math.PI) * 2.5) * 2; // bright all the way, fading only right at the two ends
         col.setXYZ(n, p.color.r * a, p.color.g * a, p.color.b * a);
         n++;
       }
     }
   }
   beamGeo.setDrawRange(0, n);
+  beamLineGeo.setDrawRange(0, used * 2);
+  linePos.needsUpdate = true;
+  lineCol.needsUpdate = true;
   pos.needsUpdate = true;
   col.needsUpdate = true;
 }
@@ -961,8 +1011,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Tab') {
-    // planets in orbit order, nearest the sun first
-    const order = [...planets.values()].sort((a, b) => a.radius - b.radius).map((p) => p.id);
+    // planets in orbit order, nearest the sun first, then around the outer ring
+    const order = [...planets.values()].sort((a, b) => a.goal.radius - b.goal.radius || a.goal.slot - b.goal.slot).map((p) => p.id);
     if (!order.length) return;
     e.preventDefault();
     const i = order.indexOf(sel);
@@ -1190,10 +1240,16 @@ const rTime = document.getElementById('replayTime');
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 let lastLive = null; // the newest live snapshot, put back when the replay ends
 
-// A session is on the map from its first to its last active minute (plus a little); busy in the minutes it worked.
+// A session is on the map from its first to its last active minute (plus a little); busy in the minutes it worked and
+// for a moment of replay time after them: short breaks would send its planet to the outer ring and straight back.
 function replaySessions() {
   const T = replay.T;
   const m = Math.floor(T / 60000);
+  const hold = Math.max(1, Math.ceil(((replay.to - replay.from) / 60000 / REPLAY_SECONDS) * 1.5));
+  const worked = (on) => {
+    for (let k = 0; k <= hold; k++) if (on.has(m - k)) return true;
+    return false;
+  };
   const live = new Map(D.snap().sessions.map((s) => [s.id, s]));
   return replay.data.sessions
     .filter((s) => s.start <= T && T <= s.end + 5 * 60000)
@@ -1203,7 +1259,7 @@ function replaySessions() {
         id: s.id,
         name: s.name,
         cwd: s.cwd || '',
-        status: on.has(m) || on.has(m - 1) ? 'busy' : 'idle',
+        status: worked(on) ? 'busy' : 'idle',
         waitingFor: null,
         control: null,
         tokens: live.get(s.id)?.tokens || { output: 0 },
@@ -1705,10 +1761,10 @@ for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown']) window.addE
 
 // Milliseconds between two frames, 0 for every screen refresh: 12 fps while another window has focus or nobody has
 // touched the map for a while (the planets move slowly, so it doesn't show), 30 fps on low quality, full speed
-// otherwise and while the day's replay plays or the sun flares.
+// otherwise and while the day's replay plays, the sun flares or a planet changes orbit.
 function frameGap(now) {
   const low = D.settings().quality === 'low';
-  if (!(replay && replay.playing) && sunFlash <= 0 && (!document.hasFocus() || now - lastInput > IDLE_MS)) return 1000 / 12;
+  if (!(replay && replay.playing) && sunFlash <= 0 && !sliding && (!document.hasFocus() || now - lastInput > IDLE_MS)) return 1000 / 12;
   return low ? 1000 / 30 : 0;
 }
 
@@ -1782,6 +1838,7 @@ function animate(now = 0) {
   stepShift(dt);
 
   if (replay && replay.playing) advanceReplay(dt);
+  sliding = false; // set again below by any planet on its way; stays off while the branch galaxy is open
 
   if (galaxy) {
     // the galaxy's own scene; the solar system is left as it is and picks up again when the galaxy closes
@@ -1826,16 +1883,23 @@ function animate(now = 0) {
   const selected = D.selected();
 
   // each planet travels its orbit (the anchor); physics adds a small springy offset on top of it
+  // (parked planets stand still: only their own spring acts on them, for when you drag one)
   const bodies = [];
+  const parked = [];
   for (const p of planets.values()) {
-    const speed = p.status === 'busy' ? 0.32 : p.status === 'waiting' ? 0 : 0.035;
-    p.angle += (speed * dt * 140) / p.radius;
+    if (p.status === 'busy') p.angle += (0.32 * dt * 140) / p.radius;
+    slide(p, dt);
     orbitPoint(p, p.angle, p.phys.anchor);
     p.phys.radius = p.size;
     p.phys.pull = p.status === 'busy' ? 1 : 0;
-    bodies.push(p.phys);
+    (isParked(p.status) ? parked : bodies).push(p.phys);
   }
   stepBodies(bodies, dt, !low);
+  stepBodies(parked, dt, false);
+  const ringK = Math.min(1, dt * 2);
+  ring.scale.setScalar(ring.scale.x + (ring.userData.radius - ring.scale.x) * ringK);
+  ring.material.color.copy(ORBIT.line);
+  ring.material.opacity += ((parked.length ? 0.16 : 0) - ring.material.opacity) * ringK;
 
   for (const p of planets.values()) {
     p.group.position.copy(p.phys.anchor).add(p.phys.off);
@@ -1858,7 +1922,7 @@ function animate(now = 0) {
       p.group.position.z += (Math.random() - 0.5) * k;
     }
     p.mesh.scale.setScalar(p.size * grow * (p.hot ? 1.15 + Math.sin(t * 9) * 0.06 : 1));
-    p.mesh.rotation.y += dt * p.spin;
+    if (!isParked(p.status)) p.mesh.rotation.y += dt * p.spin;
     if (p.ring) p.ring.scale.setScalar(p.size * grow);
     const boost = p.doneAt ? Math.max(0, 1 - (now - p.doneAt) / 1600) : 0; // the flare after finishing a job
 
@@ -1909,7 +1973,9 @@ function animate(now = 0) {
     p.ctx.scale.setScalar(p.size * grow);
     p.ctx.material.opacity += ((on ? 0.95 : 0.4) - p.ctx.material.opacity) * Math.min(1, dt * 6);
     shadeOrbit(p);
-    p.orbit.material.opacity = p.id === selected ? 0.6 : 0.2;
+    p.orbit.scale.setScalar(p.radius);
+    tiltOf(p, p.orbit.rotation);
+    p.orbit.material.opacity = (p.id === selected ? 0.6 : 0.2) * (1 - p.out); // parked: the shared ring is its line
     p.orbit.material.color.copy(p.id === selected ? ORBIT.selected : ORBIT.line);
 
     // comet trail
@@ -1972,7 +2038,7 @@ function animate(now = 0) {
     p.atmo.scale.setScalar(sc * 1.17);
     p.halo.scale.setScalar(sc * 3.2);
     if (p.ring) p.ring.scale.setScalar(sc);
-    p.orbit.material.opacity = 0.2 * (1 - k);
+    p.orbit.material.opacity = 0.2 * (1 - k) * (1 - p.out);
     p.ctx.material.opacity *= 0.9;
   }
   updateFx(now);
