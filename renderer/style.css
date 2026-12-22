@@ -1831,6 +1831,16 @@ body.low .ml-bar u {
   margin-top: 8px;
   justify-content: center;
 }
+.tlist .tdirs-h {
+  margin-top: 18px;
+}
+.tlist .tdir .ico {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.tlist .tdir:hover .ico {
+  color: var(--accent);
+}
 .tmain {
   flex: 1;
   min-width: 0;
