@@ -12,6 +12,7 @@
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
     "check": "node scripts/check.js",
     "test": "node --test test/*.test.js",
+    "test:ui": "node scripts/ui-test.js",
     "dist": "electron-builder --linux AppImage dir --publish never && sh scripts/build-rpm.sh"
   },
   "devDependencies": {

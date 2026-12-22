@@ -713,14 +713,27 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(pollLoop, POLL_MS);
     // AGENTINAN_SHOT=/path.png: save one screenshot after start-up and quit (for checking the UI). Development only:
     // AGENTINAN_EVAL runs arbitrary script in the page and AGENTINAN_SHOT writes a file, so a packaged app ignores them.
+    // The script's value (if any) goes to stdout as JSON and page errors to stderr ("[page] …"); a script that throws
+    // makes the app exit with code 1 (scripts/ui-test.js relies on all three).
     if (!app.isPackaged && process.env.AGENTINAN_SHOT) {
+      win.webContents.on('console-message', (e) => {
+        if (e.level === 'error') console.error(`[page] ${e.message} (${e.sourceId}:${e.lineNumber})`);
+      });
       // AGENTINAN_SIZE=WxH: shoot at that content size (for checking narrow and short windows)
       const size = /^(\d+)x(\d+)$/.exec(process.env.AGENTINAN_SIZE || '');
       if (size) win.setContentSize(Number(size[1]), Number(size[2]));
       setTimeout(async () => {
         if (process.env.AGENTINAN_SELECT) win.webContents.send('select', process.env.AGENTINAN_SELECT);
         // AGENTINAN_EVAL: page script run before the screenshot, to drive the UI in a test.
-        if (process.env.AGENTINAN_EVAL) await win.webContents.executeJavaScript(process.env.AGENTINAN_EVAL).catch((e) => console.error(e));
+        if (process.env.AGENTINAN_EVAL) {
+          try {
+            const value = await win.webContents.executeJavaScript(process.env.AGENTINAN_EVAL);
+            if (value !== undefined) console.log(JSON.stringify(value));
+          } catch (e) {
+            console.error(e);
+            app.on('will-quit', () => app.exit(1)); // after the clean-up handlers below
+          }
+        }
         if (process.env.AGENTINAN_WAIT) await new Promise((r) => setTimeout(r, Number(process.env.AGENTINAN_WAIT)));
         await new Promise((r) => setTimeout(r, 2500));
         const img = await win.webContents.capturePage();
