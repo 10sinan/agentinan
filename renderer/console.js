@@ -131,7 +131,18 @@
       pendingKey && !list.some((s) => s.control === pendingKey)
         ? `<div class="titem${current === pendingKey ? ' active' : ''}"><i class="sdot busy"></i><div class="tn"><b>Yeni oturum</b><span>Başlıyor…</span></div></div>`
         : '';
-    $('tlist').innerHTML = `<h4>Komut verilebilen</h4>${items}${pending}<button class="btn sm" id="tlistNew">${icon('plus')}Yeni oturum</button>`;
+    // the active profile's folders: a click opens the new-session form on that folder
+    const dirs = D.profileDirs();
+    const folders = dirs.length
+      ? `<h4 class="tdirs-h">Profilin klasörleri</h4>${dirs
+          .map(
+            (d) => `<div class="titem tdir" data-dir="${D.esc(d)}" title="${D.esc(d)}">${icon('folder')}
+              <div class="tn"><b>${D.esc(d.split('/').filter(Boolean).pop() || d)}</b><span>${D.esc(d)}</span></div>
+            </div>`,
+          )
+          .join('')}`
+      : '';
+    $('tlist').innerHTML = `<h4>Komut verilebilen</h4>${items}${pending}<button class="btn sm" id="tlistNew">${icon('plus')}Yeni oturum</button>${folders}`;
   }
 
   function update(retry) {
@@ -194,6 +205,8 @@
 
   $('tlist').addEventListener('click', (e) => {
     if (e.target.closest('#tlistNew')) return openModal();
+    const dir = e.target.closest('.tdir[data-dir]');
+    if (dir) return openModal(dir.dataset.dir);
     const it = e.target.closest('.titem[data-id]');
     if (it) D.select(it.dataset.id);
   });
@@ -230,9 +243,9 @@
   const err = $('newErr');
   const go = $('newGo');
 
-  function openModal() {
+  function openModal(dir) {
     try {
-      cwd.value = D.profileDir() || localStorage.getItem('lastCwd') || '';
+      cwd.value = (typeof dir === 'string' && dir) || D.profileDir() || localStorage.getItem('lastCwd') || '';
     } catch {}
     name.value = '';
     prompt.value = '';

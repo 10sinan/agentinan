@@ -883,9 +883,13 @@ $('profileList').addEventListener('change', (e) => {
   else return;
   saveProfiles(list);
 });
-function profileDir() {
+// the active profile's folders; none for Tümü and Genel
+function profileDirs() {
   const p = (settings.profiles || []).find((x) => x.id === settings.profile);
-  return (p && p.dirs[0]) || '';
+  return p ? [...p.dirs] : [];
+}
+function profileDir() {
+  return profileDirs()[0] || '';
 }
 
 // ---------- selection ----------
@@ -1120,6 +1124,7 @@ window.dash = {
   fullSnap: () => full,
   reveal,
   profileDir,
+  profileDirs,
   hogs: () => snap.hogs || [],
   selected: () => selected,
   select,

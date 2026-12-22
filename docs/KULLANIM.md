@@ -131,6 +131,7 @@ Proje gruplarını ayrı galaksiler olarak gösterir; örneğin okul projeleri b
 - **Profil ekleme:** **Ayarlar → Profiller → Profil ekle**. Her profilin bir adı, rengi ve klasörleri vardır; **Klasör ekle** ile klasör seçilir.
 - **Hangi oturum hangi profilde:** Klasörü bir profilin klasörlerinden birinin içinde olan oturum o profile girer (worktree'ler dahil). Birden çok profile uyarsa listede üstteki kazanır. Hiçbirine uymayanlar **Genel**'dedir.
 - **Seçici:** Üst çubuktaki menüden **Tümü**, bir profil ya da **Genel** seçilir. Harita, Sohbet ve Terminal yalnızca o profilin oturumlarını gösterir; **Yeni oturum** profilin ilk klasörünü önerir. Seçim, Agentinan yeniden açılınca korunur.
+- **Profilin klasörleri:** Terminal sekmesinde, oturum listesinin altında seçili profilin klasörleri durur. Birine tıklayınca **Yeni oturum** penceresi o klasörle açılır.
 - **Bekleyen oturumlar gizlenmez:** Masaüstü bildirimleri ve **Bekleyen** düğmesi bütün profilleri kapsar. Başka profildeki bir oturuma oradan (ya da bildirimden) geçince seçici o oturumun profiline döner.
 - Sezon, Git ve kullanım limitleri bütün profillerde ortaktır. Profil tanımlanmadıysa seçici görünmez. Profili silmek oturumlara dokunmaz.
 
