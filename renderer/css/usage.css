@@ -1,0 +1,622 @@
+/* ---------- theme picker ---------- */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: var(--r);
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: 500 12px var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s, background 0.15s;
+}
+.theme-card:hover {
+  border-color: var(--edge-strong);
+  transform: translateY(-1px);
+}
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 24px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.tc-preview {
+  display: block;
+  width: 100%;
+  align-self: stretch;
+  position: relative;
+  height: 62px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: radial-gradient(circle at 75% 55%, color-mix(in srgb, var(--ta) 25%, transparent), transparent 55%), var(--tb);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.tc-bar {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: 10px;
+  border-radius: 4px;
+  background: var(--ts);
+}
+.tc-line {
+  position: absolute;
+  left: 24px;
+  top: 12px;
+  width: 52%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tt);
+  opacity: 0.75;
+}
+.tc-line.short {
+  top: 24px;
+  width: 30%;
+  background: var(--ta);
+  opacity: 1;
+}
+.tc-sun {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8e0, #ffcf7a 40%, #f08a24);
+  box-shadow: 0 0 10px rgba(246, 184, 96, 0.6);
+}
+.tc-name {
+  display: block;
+  padding: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-sw {
+  display: flex;
+  gap: 4px;
+  padding: 0 2px;
+}
+.tc-sw i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- overheating: a process strains the PC ---------- */
+#heat {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  box-shadow: inset 0 0 160px 40px rgba(255, 42, 18, 0.5), inset 0 0 0 3px rgba(255, 42, 18, 0.85);
+}
+/* the pulse: a second, wider glow faded in and out by opacity only (animating the full-window shadow itself
+   repainted the whole window on every frame) */
+#heat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 260px 80px rgba(255, 42, 18, 0.32), inset 0 0 0 5px rgba(255, 90, 30, 0.95);
+  opacity: 0;
+  animation: heatPulse 1.2s ease-in-out infinite;
+}
+#heat[hidden] {
+  display: none;
+}
+@keyframes heatPulse {
+  50% {
+    opacity: 1;
+  }
+}
+body.overheat .rail .logo {
+  background: radial-gradient(circle at 34% 30%, #fff3c4 0%, #ffb020 30%, #ff3b12 62%, #7a0d00 100%);
+  box-shadow: 0 0 28px rgba(255, 60, 20, 0.9), 0 0 0 4px rgba(255, 60, 20, 0.2);
+  animation: blink 0.8s ease-in-out infinite;
+}
+
+.hog-alert {
+  position: fixed;
+  z-index: 16;
+  right: 16px;
+  bottom: 60px;
+  width: 340px;
+  padding: 10px 12px 12px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid #ff4a2a;
+  box-shadow: 0 0 24px rgba(255, 60, 20, 0.45);
+  font-size: 12px;
+}
+.hog-alert[hidden] {
+  display: none;
+}
+.hm-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-2);
+}
+.hm-top .ico {
+  width: 15px;
+  height: 15px;
+  color: #ff6a3d;
+  animation: blink 0.9s ease-in-out infinite;
+}
+.hm-top b {
+  color: #ff8a5c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-top span {
+  flex: 1;
+  white-space: nowrap;
+}
+.hm-x {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.hm-x:hover {
+  color: var(--text);
+  background: var(--glass-hi);
+}
+.hm-x .ico {
+  width: 13px;
+  height: 13px;
+  color: inherit;
+  animation: none;
+}
+.hm-line {
+  margin-top: 6px;
+  color: var(--text);
+}
+.hm-line code {
+  color: #ffb08a;
+  font-weight: 700;
+}
+.hm-cmd {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+.hog-alert .btn.danger {
+  color: #fff;
+  background: #d8321e;
+  border-color: #ff5a3a;
+}
+.hog-alert .btn.danger:hover {
+  background: #e83b26;
+}
+.hm-more {
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.planet-label .heat {
+  display: block;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font: 800 10px var(--mono);
+  font-style: normal;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: linear-gradient(90deg, #ff2a12, #ff8a1a);
+  box-shadow: 0 0 14px rgba(255, 60, 20, 0.8);
+  text-shadow: none;
+  animation: blink 0.7s ease-in-out infinite;
+}
+.planet-label.hot b {
+  color: #ffb36a;
+}
+.planet-label.hot.faded {
+  opacity: 1;
+}
+
+.hog-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(90deg, rgba(255, 42, 18, 0.55), rgba(255, 138, 26, 0.35));
+  border: 1px solid rgba(255, 90, 50, 0.6);
+  animation: blink 1.1s ease-in-out infinite;
+}
+.hog-pill .ico {
+  width: 14px;
+  height: 14px;
+  color: #ffd25a;
+}
+
+/* Settings → Profiller */
+.prof-row .prof-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.prof-row .prof-color {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.prof-row .prof-name {
+  min-width: 0;
+  width: 220px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--glass-hi);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.prof-row .prof-acts {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ign-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 6px 0 0;
+  padding: 2px 6px 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--glass-hi);
+  color: var(--text-2);
+  font: 11.5px var(--mono);
+  cursor: pointer;
+}
+.ign-chip .ico {
+  width: 12px;
+  height: 12px;
+}
+.ign-chip:hover {
+  border-color: var(--waiting);
+  color: var(--text);
+}
+
+*,
+*::before,
+*::after {
+  font-variant-ligatures: none !important;
+}
+
+/* ---------- plan usage limits in the top bar ---------- */
+.limits {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  font-size: 11.5px;
+}
+.lim {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.lim i {
+  width: 64px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.lim i b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.lim-v {
+  color: var(--text);
+  font-weight: 600;
+  min-width: 3ch;
+  text-align: right;
+}
+.lim-r {
+  color: var(--text-3);
+}
+.lim.warn i b {
+  background: var(--busy);
+}
+.lim.warn .lim-v {
+  color: var(--busy);
+}
+.lim.crit i b {
+  background: var(--waiting);
+}
+.lim.crit .lim-v {
+  color: var(--waiting);
+}
+.lim-age,
+.lim-wait {
+  color: var(--text-3);
+}
+.lim-enable {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px dashed var(--edge-strong);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-3);
+  font: 11.5px var(--font);
+  cursor: pointer;
+}
+.lim-enable:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.lim-list {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.lim-list code {
+  color: var(--text);
+}
+
+
+/* ---------- spending history ---------- */
+.hist-box {
+  width: min(840px, calc(100vw - 48px));
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  position: relative;
+  gap: 12px;
+}
+.hist-title {
+  display: flex;
+  align-items: center;
+}
+.hist-wait {
+  padding: 60px 0;
+  text-align: center;
+  color: var(--text-3);
+}
+.hist-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.htile {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.htile span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.htile b {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.htile em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.hist-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+.hist-sec-head h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.hist-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.hist-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hist-legend i,
+.hist-tip .tt-row i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.hchart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.hchart .hg {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+.hchart .hbase {
+  stroke: var(--text-3);
+  stroke-width: 1;
+}
+.hchart .hax {
+  fill: var(--text-3);
+  font: 10.5px var(--mono);
+}
+.hchart .hhit {
+  fill: transparent;
+}
+.hchart .hhit:hover {
+  fill: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.hist-tip {
+  position: absolute;
+  min-width: 180px;
+  pointer-events: none;
+  font-size: 12px;
+  z-index: 2;
+}
+.hist-tip[hidden] {
+  display: none;
+}
+.hist-tip .tt-head {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+.hist-tip .tt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+.hist-tip .tt-row b {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.hist-tip .tt-total {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.hist-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hp-row {
+  display: grid;
+  grid-template-columns: 150px 1fr 70px 40px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.hp-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.hp-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  overflow: hidden;
+}
+.hp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.hp-row b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hp-row em {
+  font-style: normal;
+  text-align: right;
+  color: var(--text-3);
+}
+.hist-table-wrap {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.hist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.hist-table th,
+.hist-table td {
+  padding: 5px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+.hist-table th:first-child,
+.hist-table td:first-child {
+  text-align: left;
+}
+.hist-table th {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+/* keyboard shortcut pickers in Settings */
+.key-set { display: flex; gap: 8px; align-items: center; }
+.key-btn { min-width: 130px; font-family: 'JetBrains Mono', 'DejaVu Sans Mono', monospace; }
+.key-btn.capturing { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* a background session whose process is gone: shown dimmed until it is woken up */
+.sdot.sleeping {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--idle);
+  opacity: 0.7;
+}
+.pill.sleeping {
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--idle) 5%, transparent);
+  border-color: color-mix(in srgb, var(--idle) 15%, transparent);
+}
+.planet-label.sleeping {
+  --c: var(--text-3);
+  opacity: 0.7;
+}
+.mc-sleep {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 11px;
+  color: var(--text-3);
+  margin-bottom: -4px;
+  line-height: 1.4;
+}
+

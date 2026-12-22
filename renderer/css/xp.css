@@ -1,0 +1,650 @@
+/* ======================================================================
+   Sezon tab (the "xp" view): a panel like the other tabs, the body and the level on the left, boxes on the right.
+   Glow is kept for rewards only (the level-up notice and a new badge).
+   ====================================================================== */
+body.no-xp .tab[data-tab='xp'] {
+  display: none;
+}
+.view[data-view='xp'] {
+  overflow: hidden;
+}
+.xp-wrap {
+  position: absolute;
+  inset: 0;
+  container-type: size; /* the panel inside goes to one column when narrow */
+  --gold: #e8b93a;
+  --silver: #b9c3d6;
+  --bronze: #c98245;
+  --legend: #e05bb8;
+}
+.xp-loading {
+  padding: 80px 0;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+.xp-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--edge-strong);
+  border-top-color: var(--accent);
+  animation: szSpin 0.8s linear infinite;
+}
+@keyframes szSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.t-task {
+  --c: var(--idle);
+}
+.t-commit {
+  --c: var(--green);
+}
+.t-push {
+  --c: var(--accent);
+}
+.t-file {
+  --c: var(--accent-2);
+}
+.t-reply {
+  --c: var(--waiting);
+}
+.t-streak,
+.t-quest {
+  --c: var(--busy);
+}
+
+/* first open of the tab in this run only: a short fade-up, once */
+.sz-intro .sz-side,
+.sz-intro .sz-box {
+  animation: szIn 0.25s ease-out both;
+}
+.sz-intro .sz-box {
+  animation-delay: 60ms;
+}
+@keyframes szIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* a panel like the other tabs: the body and the level on the left, boxes on the right */
+.sz-panel {
+  display: flex;
+}
+.sz-side {
+  width: 320px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--edge);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  overflow-y: auto;
+}
+.sz-sky {
+  width: 100%;
+  height: 220px;
+  flex-shrink: 0;
+}
+.sz-rank {
+  margin: 0;
+  font: 700 28px/1.15 var(--font);
+  color: var(--text);
+}
+.sz-line {
+  font-size: 14px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sz-line b {
+  color: var(--text);
+  font-weight: 700;
+}
+.sz-prog {
+  width: 100%;
+  height: 6px;
+  margin: 8px 0 2px;
+  border-radius: 3px;
+  background: var(--edge);
+  overflow: hidden;
+}
+.sz-prog i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--busy);
+  transition: width 0.6s ease-out;
+}
+.sz-meta {
+  width: 100%;
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 12px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.sz-meta dt,
+.sz-meta dd {
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--edge);
+}
+.sz-meta dt {
+  padding-right: 12px;
+  color: var(--text-3);
+}
+.sz-meta dd {
+  color: var(--text);
+  text-align: right;
+}
+.sz-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overflow-y: auto;
+}
+.sz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* ---------- boxes: a header bar and the content ---------- */
+.sz-box {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+}
+.sz-box > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.sz-box > h3 span {
+  font-weight: 400;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sz-box > :not(h3) {
+  padding: 10px 12px;
+}
+.sz-grow {
+  flex: 1;
+  min-height: 180px;
+}
+.sz-empty {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* narrow (split screen, small window): the side goes on top */
+@container (max-width: 760px) {
+  .sz-panel {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .sz-side {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+    overflow: visible;
+  }
+  .sz-sky {
+    height: 170px;
+  }
+  .sz-main {
+    overflow: visible;
+  }
+  .sz-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* today's quests: one per line */
+.sz-quests {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sz-quest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.sz-ring {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transform: rotate(-90deg);
+}
+.sz-ring circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+.sz-ring .bg {
+  stroke: var(--edge-strong);
+}
+.sz-ring .fg {
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.7s ease-out, stroke 0.3s;
+}
+.sz-quest.done .sz-ring .fg {
+  stroke: var(--green);
+}
+.sz-quest span {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+.sz-quest b {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sz-quest.done span {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.sz-quest.done b {
+  color: var(--green);
+}
+
+/* the week: seven small bars */
+.sz-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.sz-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 58px;
+  gap: 4px;
+}
+.sz-bar {
+  width: 100%;
+  max-width: 28px;
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--edge);
+  transition: height 0.6s ease-out;
+}
+.sz-day.has .sz-bar {
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.sz-day.today.has .sz-bar {
+  background: var(--busy);
+}
+.sz-day span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.sz-day.today span {
+  color: var(--busy);
+  font-weight: 600;
+}
+.sz-day.future span {
+  opacity: 0.5;
+}
+
+/* the last few events */
+.sz-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sz-ev {
+  display: grid;
+  grid-template-columns: 6px 3em 8.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.sz-ev.link {
+  cursor: pointer;
+}
+.sz-ev.link:hover .w {
+  color: var(--text);
+}
+.sz-ev > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.sz-ev time {
+  color: var(--text-3);
+}
+.sz-ev .k {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.sz-ev .w {
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sz-ev b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sz-ev.fresh {
+  animation: szFresh 0.8s ease-out;
+}
+@keyframes szFresh {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* badges: small emblems; the ones not earned yet (under "tümü") are dim */
+.sz-all {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.sz-all:hover {
+  color: var(--text);
+}
+.sz-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sz-bdg {
+  --t: var(--text-3);
+}
+.sz-bdg.tier1 {
+  --t: var(--bronze);
+}
+.sz-bdg.tier2 {
+  --t: var(--silver);
+}
+.sz-bdg.tier3 {
+  --t: var(--gold);
+}
+.sz-bdg.tier4 {
+  --t: var(--legend);
+}
+.sz-bdg > i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t);
+  color: var(--t);
+}
+.sz-bdg > i .ico {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.sz-bdg:not(.on) {
+  opacity: 0.35;
+}
+.sz-bdg:not(.on) > i {
+  border-style: dashed;
+  border-color: var(--text-3);
+  color: var(--text-3);
+}
+/* a badge just earned: the one place, with the level-up, that glows */
+.sz-bdg.new > i {
+  animation: szBadgeNew 1.6s ease-out 2;
+}
+@keyframes szBadgeNew {
+  30% {
+    box-shadow: 0 0 0 2px var(--t), 0 0 16px var(--t);
+  }
+}
+
+/* ---------- comets (XP coming in) ---------- */
+.sz-fly {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9000;
+}
+
+/* ---------- level up: a notice at the top, never covering the screen ---------- */
+.sz-lvl {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 8500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px 10px 10px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--busy) 60%, var(--edge));
+  box-shadow: 0 10px 30px -12px #000, 0 0 26px -6px var(--busy);
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: szLvlIn 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+}
+.sz-lvl.out {
+  animation: szLvlOut 0.3s ease-in both;
+}
+@keyframes szLvlIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.96);
+  }
+}
+@keyframes szLvlOut {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+.sz-lvl canvas {
+  width: 52px;
+  height: 52px;
+}
+.sz-lvl b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sz-lvl span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.sz-lvl s {
+  text-decoration: none;
+  color: var(--text-3);
+}
+
+/* ---------- new badge: a card, then the emblem flies to its place ---------- */
+.sz-unlock {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 8500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 260px;
+  padding: 10px 16px 10px 10px;
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t) 55%, var(--edge));
+  box-shadow: 0 10px 30px -12px #000, 0 0 24px -8px var(--t);
+  animation: szLvlIn2 0.35s cubic-bezier(0.3, 1.3, 0.5, 1) both;
+  transition: opacity 0.4s, transform 0.4s;
+  --t: var(--text-3);
+}
+@keyframes szLvlIn2 {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.sz-unlock.tier1,
+.sz-ghost.tier1 {
+  --t: #c98245;
+}
+.sz-unlock.tier2,
+.sz-ghost.tier2 {
+  --t: #b9c3d6;
+}
+.sz-unlock.tier3,
+.sz-ghost.tier3 {
+  --t: #e8b93a;
+}
+.sz-unlock.tier4,
+.sz-ghost.tier4 {
+  --t: #e05bb8;
+}
+.sz-unlock.out {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.sz-emb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--t);
+  color: var(--t);
+  background: color-mix(in srgb, var(--t) 14%, transparent);
+}
+.sz-emb .ico {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.sz-unlock span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--t);
+}
+.sz-unlock b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sz-unlock small {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.sz-ghost {
+  position: fixed;
+  z-index: 9001;
+  pointer-events: none;
+  box-shadow: 0 0 16px var(--t);
+}
+
+/* ---------- rail tab: level chip and "+XP" ---------- */
+.xp-tab-lv {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font: 700 10px/17px var(--font);
+  text-align: center;
+  color: var(--on-accent);
+  background: var(--busy);
+}
+.tab.xp-ping .ico,
+.tab.xp-ping .xp-tab-lv {
+  animation: szTabPing 0.6s ease-out;
+}
+@keyframes szTabPing {
+  30% {
+    transform: scale(1.3);
+  }
+}
+.xp-gain {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 50;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 700 12px var(--font);
+  color: var(--busy);
+  animation: szGain 1.4s ease-out forwards;
+}
+@keyframes szGain {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(20%, -30px);
+  }
+}
+
+/* calm modes */
+@media (prefers-reduced-motion: reduce) {
+  .xp-wrap *,
+  .xp-wrap,
+  .sz-lvl,
+  .sz-unlock,
+  .xp-gain,
+  .tab.xp-ping .ico,
+  .tab.xp-ping .xp-tab-lv {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* the sun's caption: your Sezon level */
+.sun-label em {
+  font-style: normal;
+  color: var(--busy);
+}

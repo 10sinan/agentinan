@@ -48,7 +48,7 @@ Dar/kısa pencere için `AGENTINAN_SIZE=900x560` ekle; örnek verilerle tüm sek
 ## Dikkat
 
 - `renderer/index.html` CSP'si importmap'in `sha256` özetini taşır: importmap'i değiştirirsen özeti de güncelle (`test/csp.test.js`).
-- `style.css` tek ve büyük (~3900 satır), sınıflar global: kısa sınıf adları çakışabilir (ör. `.today` hem üst çubukta hem Sezon'da). Seçiciyi daralt.
+- Stiller `renderer/css/` altında 10 dosyada; `index.html` sırayla yükler, sıra önemli (sonraki öncekini ezer). Sınıflar yine global: kısa sınıf adları çakışabilir (ör. `.today` hem üst çubukta hem Sezon'da). Seçiciyi daralt.
 - Ekran görüntüsü testleri gerçek oturumlara bağlanabilir: terminal gösterilince pty yeniden boyutlanır, uyuyan oturum seçilince uyanır.
 - `scripts/measure.js` pencereyi ekranında açar; "görünür" satırında fps ≈ 0 ise pencere çizilmemiştir, ölçüm geçersizdir. Sürekli CSS animasyonu (özellikle `box-shadow`/`filter` canlandıran) her sekmede 144 Hz yeniden boyama demektir: `--css` ile A/B ölç.
 - Commit'leme: `.claude/` ve `node_modules` symlink'i (`.gitignore` ikisini de yakalamıyor).
