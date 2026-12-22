@@ -19,6 +19,18 @@ test('a queued command goes out when the session finishes, one per finish', () =
   assert.deepStrictEqual(q.list('abc'), []);
 });
 
+test('a turn that leaves a background shell running (status "shell") is a finished turn too', () => {
+  const q = new CommandQueue(null);
+  q.add('abc', 'run the tests');
+  q.add('abc', 'then commit');
+  q.due([S('busy')]);
+  assert.deepStrictEqual(q.due([S('shell')]).map((x) => x.text), ['run the tests']);
+  assert.deepStrictEqual(q.due([S('shell')]), [], 'one per finish');
+  assert.deepStrictEqual(q.due([S('idle')]), [], 'the shell ending is not another finish');
+  q.due([S('busy')]);
+  assert.deepStrictEqual(q.due([S('shell')]).map((x) => x.text), ['then commit']);
+});
+
 test('a question first: waiting, dormant or not driven by Agentinan gets nothing', () => {
   const q = new CommandQueue(null);
   q.add('abc', 'x');
