@@ -119,7 +119,7 @@ function showWindow(sessionId) {
 let tray = null;
 let quitting = false;
 let traySig = '';
-const STATE_LABEL = { waiting: 'seni bekliyor', busy: 'çalışıyor', idle: 'boşta', sleeping: 'uykuda' };
+const STATE_LABEL = { waiting: 'seni bekliyor', busy: 'çalışıyor', idle: 'boşta', shell: 'arka planda çalışıyor', sleeping: 'uykuda' };
 const STATE_DOT = { waiting: '●', busy: '◐', idle: '○', sleeping: '◌' };
 
 function trayImage(state) {

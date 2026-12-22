@@ -71,6 +71,19 @@ async function checks({ map, sessions }) {
     });
   }
 
+  await check('a status that is also a class name of the page keeps its look', async () => {
+    const s = sessions.find((x) => x.status === 'shell');
+    for (const t of ['terminal', 'chat', 'map']) {
+      tab(t);
+      await new Promise((r) => setTimeout(r, 300));
+      equal(document.querySelectorAll('.shell').length, 1, `elements with the class of the page's frame (${t})`);
+    }
+    if (!map) return;
+    const label = [...document.querySelectorAll('.planet-label')].find((e) => e.querySelector('b').textContent.endsWith(s.name));
+    if (!label.textContent.includes('Arka planda çalışıyor')) throw new Error(`label says "${label.textContent}"`);
+    if (label.offsetWidth > innerWidth / 2) throw new Error('the label is stretched over the window');
+  });
+
   await check('a profile filters the sessions', async () => {
     tab('chat');
     pick('web');
@@ -104,6 +117,11 @@ async function run() {
     { id: 'shop', name: 'Mağaza', color: '#ff9f43', dirs: [path.join(PROJECTS, 'shop-api')] },
   ];
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), profiles, profile: 'tumu' }));
+
+  // "shell": the status of a session with a command running in the background
+  const blog = SESSIONS.find((s) => s.project === 'blog');
+  blog.status = 'shell';
+  fs.writeFileSync(blog.file, JSON.stringify({ ...JSON.parse(fs.readFileSync(blog.file, 'utf8')), status: 'shell' }));
 
   const sessions = SESSIONS.map((s) => ({ name: s.name || s.project, project: s.project, status: s.status, vscode: !!s.vscode }));
   const env = appEnv();
