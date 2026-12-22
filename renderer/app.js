@@ -854,7 +854,7 @@ $('profileList').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-a]')?.dataset.a;
   if (a === 'del') return saveProfiles(list.filter((x) => x !== p), settings.profile === p.id ? { profile: PROF.TUMU } : {});
   if (a === 'dir') {
-    const dir = await api.pickFolder();
+    const dir = await api.pickFolder('profile');
     if (!dir || p.dirs.includes(dir)) return;
     p.dirs.push(dir);
     saveProfiles(list);

@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('agentinan', {
   onSettingsChanged: (fn) => ipcRenderer.on('settings-changed', () => fn()),
 
   // sessions Agentinan starts and talks to
-  pickFolder: () => ipcRenderer.invoke('pick-folder'),
+  pickFolder: (kind) => ipcRenderer.invoke('pick-folder', kind),
   startSession: (opts) => ipcRenderer.invoke('session:start', opts),
   stopSession: (key) => ipcRenderer.invoke('session:stop', key),
   renameSession: (id, title) => ipcRenderer.invoke('session:rename', id, title), // → { data } or { error }
