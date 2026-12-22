@@ -611,7 +611,7 @@ function layout(sessions, quiet = false) {
     setContext(p, s);
     const waiting = s.status === 'waiting' && s.waitingFor ? ` · ${D.esc(s.waitingFor)}` : '';
     p.el.style.setProperty('--proj', `hsl(${projectHue(s.cwd)} 70% 62%)`);
-    p.el.className = `planet-label ${s.status}${s.id === D.selected() ? ' sel' : ''}`;
+    p.el.className = `planet-label ${D.statusClass(s.status)}${s.id === D.selected() ? ' sel' : ''}`;
     p.el.innerHTML = `<b>${s.control ? '<i class="ctl">›_</i>' : ''}${D.esc(s.name)}</b><span>${D.LABELS[s.status] || D.esc(s.status)}${waiting} · ${D.fmtTok(s.context)} bağlam</span>`;
     syncMoons(p, s.subagents.filter((a) => a.active).length);
     // a process this session started is straining the PC: the planet overheats

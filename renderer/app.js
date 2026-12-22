@@ -8,7 +8,10 @@ const statusColors = () => {
   const t = window.themes.current();
   return { busy: t.busy, waiting: t.waiting, idle: t.idle };
 };
-const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', sleeping: 'Uykuda' };
+const LABELS = { busy: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Boşta', shell: 'Arka planda çalışıyor', sleeping: 'Uykuda' };
+// A status as a CSS class. Claude Code can add new ones ("shell" was also the class of the page's frame, which tore the
+// label off its planet), so only the ones with a style of their own pass; the others look idle.
+const statusClass = (status) => (['busy', 'waiting', 'sleeping'].includes(status) ? status : 'idle');
 const TITLES = { map: 'Harita', terminal: 'Terminal', chat: 'Sohbet', git: 'Git', xp: 'Sezon', settings: 'Ayarlar' };
 
 let snap = { sessions: [], today: { tokens: 0, cost: 0, byModel: {} } };
@@ -67,7 +70,7 @@ function toast(text) {
 }
 
 const statusPill = (s) =>
-  `<span class="pill ${esc(s.status)}"><i class="sdot ${esc(s.status)}"></i>${LABELS[s.status] || esc(s.status)}</span>`;
+  `<span class="pill ${statusClass(s.status)}"><i class="sdot ${statusClass(s.status)}"></i>${LABELS[s.status] || esc(s.status)}</span>`;
 
 
 
@@ -483,7 +486,7 @@ function renderMapCard() {
   const scroll = el.querySelector('.mc-more-body')?.scrollTop || 0;
   el.innerHTML = `
     <div class="mc-head">
-      <i class="sdot ${esc(s.status)}"></i>
+      <i class="sdot ${statusClass(s.status)}"></i>
       <div class="mc-title">
         <div class="mc-name-row"><span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span><button class="btn sm ghost icon-only mc-rename" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button></div>
         <div class="mc-meta" title="${esc(s.cwd)}">${esc(s.project)} · ${ago(s.statusSince)}</div>
@@ -1114,6 +1117,7 @@ window.dash = {
     return statusColors();
   },
   LABELS,
+  statusClass,
   esc,
   modelPicker,
   pickerOpen,
