@@ -24,15 +24,16 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 | --- | --- |
 | Turuncu gezegen, arkasında kuyruk izi | Çalışıyor |
 | Kırmızı, nabız gibi atan halka | Sizi bekliyor (onay ya da cevap) |
-| Mavi gezegen | Boşta |
-| Soluk gezegen | Uykuda (bkz. [uyuyan oturumlar](#oturum-başlatma-ve-komut-verme)) |
+| Mavi gezegen, dış halkada sabit | Boşta |
+| Soluk gezegen, dış halkada sabit | Uykuda (bkz. [uyuyan oturumlar](#oturum-başlatma-ve-komut-verme)) |
 | Etrafında dönen aylar | Çalışan alt ajanlar |
 | Gezegenden uçuşan yazılar | O anda yapılan araç çağrıları |
 | Etiketteki `›_` işareti | Agentinan'dan komut verilebilen oturum |
 
-- **Bağlantılar:** Aynı klasörde çalışan oturumlar aynı rengi paylaşır ve aralarında projenin renginde ince bir ışık hattı olur. Çalışan gezegenlere güneşten enerji ışını akar. İki oturum son 15 dakikada aynı dosyaya yazdıysa aralarında kırmızı, yanıp sönen bir hat ve "olası çakışma" etiketi çıkar (aynı dosyanın farklı worktree'lerdeki kopyaları çakışma sayılmaz).
+- **Yörüngeler:** Çalışan oturumlar güneşin etrafında, iç yörüngelerde döner; sizi bekleyen oturum iç yörüngede durur. Boşta ve uykuda olanlar dış halkada dönmeden bekler; işe başlayan içeri, işi biten dışarı kayar.
+- **Bağlantılar:** Aynı klasörde çalışan oturumlar aynı rengi paylaşır ve aralarında projenin renginde ince bir ışık hattı olur. Çalışan gezegenlere güneşten noktalı bir enerji ışını akar. İki oturum son 15 dakikada aynı dosyaya yazdıysa aralarında kırmızı, yanıp sönen bir hat ve "olası çakışma" etiketi çıkar (aynı dosyanın farklı worktree'lerdeki kopyaları çakışma sayılmaz).
 - **Sürükle-bırak:** Bir gezegeni **güneşe** bırakırsanız *Durdur* (Claude'a Esc) ya da *Oturumu kapat* seçenekleri çıkar. **Başka bir gezegene** bırakırsanız ilk oturumun son cevabı ikincisine komut olarak gönderilmek üzere bir pencerede açılır; göndermeden önce düzenleyebilirsiniz. Hiçbir şey onaysız yapılmaz.
-- **Fizik:** Gezegenler birbirini hafifçe iter ve çeker; bir gezegeni tutup sürükleyebilirsiniz, bırakınca yaylanarak yörüngesine döner. Bu sadece görseldir, oturumlara dokunmaz.
+- **Fizik:** İç yörüngedeki gezegenler birbirini hafifçe iter ve çeker; bir gezegeni tutup sürükleyebilirsiniz, bırakınca yaylanarak yörüngesine döner. Bu sadece görseldir, oturumlara dokunmaz.
 - **Güneş:** Sezon seviyenizle büyür, rengi unvanınızla değişir (koyu turuncudan beyaza, sonra mavi-beyaz ve mora); seviye atlayınca parlar.
 - **Aşırı ısınma:** Bilgisayarı yoran bir işlemin sahibi olan gezegen titrer, kızarır, kıvılcım ve kırmızı şok dalgaları saçar (bkz. [zorlanma uyarısı](#uyarılar-ve-bildirimler)).
 - **Günü oynat:** Sağ üstteki düğme bugünün oturumlarını hızlıca yeniden oynatır.
