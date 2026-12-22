@@ -570,7 +570,7 @@
   const LOG_ROWS = 40; // the box scrolls
   function renderLog(x, prev) {
     const old = new Set(prev && prev.season.start === x.season.start ? prev.feed.map(evKey) : []);
-    const live = new Set(D.snap().sessions.map((s) => s.project));
+    const live = new Set(D.fullSnap().sessions.map((s) => s.project)); // every profile: a click switches to it
     $('szLog').innerHTML = x.feed.length
       ? x.feed
           .slice(0, LOG_ROWS)
@@ -931,8 +931,9 @@
   document.addEventListener('click', (e) => {
     const row = e.target.closest('.sz-ev.link');
     if (!row) return;
-    const s = D.snap().sessions.find((x) => x.project === row.dataset.project);
+    const s = D.fullSnap().sessions.find((x) => x.project === row.dataset.project);
     if (!s) return;
+    D.reveal(s.id); // switches to its profile if it is hidden
     D.select(s.id);
     D.setTab('map');
   });
