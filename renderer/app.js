@@ -533,17 +533,19 @@ function renderMapCard() {
 }
 
 // Model chip: shows the model a session is using; for sessions Agentinan controls it is a menu that sends /model.
+// Claude Code's aliases always point at the family's newest model, so a new release needs no edit here. Fable has no
+// alias, so its id is the one line to bump.
 const MODELS = [
-  ['Opus 5.5', 'claude-opus-5-5'],
-  ['Sonnet 5.5', 'claude-sonnet-5-5'],
-  ['Haiku 5.5', 'claude-haiku-5-5'],
+  ['Opus (en yeni)', 'opus'],
+  ['Sonnet (en yeni)', 'sonnet'],
+  ['Haiku (en yeni)', 'haiku'],
   ['Fable 5.2', 'claude-fable-5-2'],
 ];
 function modelPicker(s) {
   if (!s.control) return `<span class="pill model-chip" title="Agentinan dışında açılan oturumun modeli buradan değiştirilemez">${esc(s.model || 'model yok')}</span>`;
-  const known = MODELS.some(([n]) => n === s.model);
-  const opts = (known || !s.model ? '' : `<option value="" selected hidden>${esc(s.model)}</option>`) +
-    MODELS.map(([n, id]) => `<option value="${id}"${n === s.model ? ' selected' : ''}>${n}</option>`).join('');
+  // the first option is the session's own model, so the closed menu always names it
+  const opts = (s.model ? `<option value="" selected hidden>${esc(s.model)}</option>` : '') +
+    MODELS.map(([n, id]) => `<option value="${id}">${n}</option>`).join('');
   return `<select class="model-pick" data-sid="${esc(s.id)}" title="Bu oturumun modelini değiştir (/model gönderir)">${opts}</select>`;
 }
 // a redraw would close an open menu

@@ -35,3 +35,27 @@ test('prettyModel', () => {
   assert.strictEqual(prettyModel('claude-sonnet-5-5'), 'Sonnet 5.5');
   assert.strictEqual(prettyModel(null), '?');
 });
+
+test('prettyModel reads the name from the id, without a price row', () => {
+  assert.strictEqual(prettyModel('claude-opus-5-6'), 'Opus 5.6');
+  assert.strictEqual(prettyModel('claude-sonnet-6'), 'Sonnet 6');
+  assert.strictEqual(prettyModel('claude-opus-5-6-20260101'), 'Opus 5.6');
+  assert.strictEqual(prettyModel('claude-opus-4-20250514'), 'Opus 4');
+  assert.strictEqual(prettyModel('claude-opus-5-6[1m]'), 'Opus 5.6');
+  assert.strictEqual(prettyModel('claude-3-5-haiku-20241022'), 'Haiku 3.5');
+  assert.strictEqual(prettyModel('gpt-4'), 'gpt-4');
+});
+
+test('priceKey: a newer minor version is not mistaken for the shorter id in the table', () => {
+  // "claude-opus-5-6" starts with the "claude-opus-5" row but is a different model
+  assert.strictEqual(priceKey('claude-opus-5-6'), 'claude-opus-5-5');
+  assert.strictEqual(priceKey('claude-opus-5'), 'claude-opus-5');
+  assert.strictEqual(priceKey('claude-opus-5-20260101'), 'claude-opus-5');
+  assert.strictEqual(priceKey('claude-sonnet-6'), 'claude-sonnet-5-5');
+});
+
+test('priceKey: the family fallback is the highest version in the table', () => {
+  assert.strictEqual(priceKey('claude-opus-9'), 'claude-opus-5-5');
+  assert.strictEqual(priceKey('claude-fable-9'), 'claude-fable-5-2');
+  assert.strictEqual(priceKey('claude-mythos-9'), 'claude-mythos-5-2');
+});
