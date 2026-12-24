@@ -32,6 +32,39 @@ test('ladder: the ranks passed, the one you are in, and the ones to come', () =>
   assert.deepStrictEqual([first.name, first.level, first.accent], ['r0', 1, V.rankTint(1, RANKS).accent]);
 });
 
+test('celebrate: remembers the highest level ever, also when its transcripts are gone', () => {
+  const x = (level, best) => ({ ...xpOf({ level }), lifetime: { bestWeekLevel: best } });
+  let { seen } = V.celebrate(null, x(3, 27), null);
+  assert.strictEqual(seen.best, 27);
+  ({ seen } = V.celebrate(seen, x(4, 0), null));
+  assert.strictEqual(seen.best, 27, 'kept');
+  ({ seen } = V.celebrate(seen, x(30, 0), null));
+  assert.strictEqual(seen.best, 30);
+  assert.strictEqual(V.celebrate({ season: 100, level: 1, best: 'x' }, x(2, 0), null).seen.best, 2, 'a broken record counts as nothing');
+});
+
+test('ladder and rankName: a strange rank is a secret until it was reached once, in any season', () => {
+  const ranks = [{ level: 1, name: 'A' }, { level: 5, name: 'B', odd: 'x' }, { level: 9, name: 'C', odd: 'y' }];
+  const names = (level, best) => V.ladder(level, ranks, best).map((r) => r.name).join(' ');
+  assert.strictEqual(names(1), 'A ??? ???');
+  assert.strictEqual(names(5), 'A B ???');
+  assert.strictEqual(names(1, 5), 'A B ???', 'reached in an earlier season');
+  assert.notStrictEqual(V.ladder(1, ranks)[1].accent, V.rankTint(5, ranks).accent, 'its colour is a secret too');
+  assert.strictEqual(V.rankName(ranks[2], 8), '???');
+  assert.strictEqual(V.rankName(ranks[2], 9), 'C');
+});
+
+test('rankTint: every rank of the game has its own colours; the body stops growing before it leaves its picture', () => {
+  const ranks = require('../src/xp').score([], Date.now()).ranks;
+  assert.strictEqual(new Set(ranks.map((r) => V.rankTint(r.level, ranks).accent)).size, ranks.length);
+  let last = 0;
+  for (let l = 1; l < 60; l++) {
+    const r = V.bodyRadius(l, ranks);
+    assert.ok(r >= last && r <= 70, `level ${l}: ${r}`);
+    last = r;
+  }
+});
+
 test('rankTint: one colour pair per rank, the same inside a rank', () => {
   const tints = RANKS.map((x) => V.rankTint(x.level, RANKS));
   assert.strictEqual(new Set(tints.map((t) => t.accent)).size, RANKS.length);
@@ -88,7 +121,7 @@ const badge = (id, earnedAt = null) => ({ id, earnedAt });
 
 test('celebrate: the first run announces nothing, but remembers what was already earned', () => {
   const r = V.celebrate(null, xpOf({ level: 4, badges: [badge('a', 5), badge('b')] }), null);
-  assert.deepStrictEqual(r, { seen: { season: 100, level: 4, announced: ['a'], badges: [] }, toast: false, levelUp: null, badges: [] });
+  assert.deepStrictEqual(r, { seen: { season: 100, level: 4, best: 4, announced: ['a'], badges: [] }, toast: false, levelUp: null, badges: [] });
   assert.strictEqual(V.celebrate('junk', xpOf(), null).seen.season, 100, 'a non-object record starts again');
 });
 

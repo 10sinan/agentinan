@@ -14,8 +14,8 @@
   const $ = (id) => document.getElementById(id);
   const esc = D.esc;
   const icon = (n) => window.icon(n);
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const calm = () => reducedMotion || document.body.classList.contains('low');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = () => reducedMotion.matches || document.body.classList.contains('low');
   const fmt = (n) => Math.round(n).toLocaleString('tr-TR');
   const off = () => document.body.classList.contains('no-xp');
 
@@ -31,8 +31,8 @@
   const TIERS = ['', 'Bronz', 'Gümüş', 'Altın', 'Efsane'];
   const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
   // body kinds in rank order (src/xp.js RANKS); used when the data has no ranks list yet
-  const KINDS = ['dust', 'asteroid', 'moon', 'planet', 'star', 'supernova', 'galaxy', 'blackhole'];
-  const DEFAULT_RANKS = [1, 3, 5, 8, 12, 16, 20, 25].map((level, i) => ({ level, name: ['Toz Bulutu', 'Asteroit', 'Ay', 'Gezegen', 'Yıldız', 'Süpernova', 'Galaksi', 'Kara Delik'][i] }));
+  const KINDS = ['dust', 'asteroid', 'moon', 'planet', 'star', 'supernova', 'galaxy', 'blackhole', 'wormhole', 'twin', 'rewind', 'eye'];
+  const DEFAULT_RANKS = [1, 3, 5, 8, 12, 16, 20, 25, 27, 30, 33, 37].map((level, i) => ({ level, name: ['Toz Bulutu', 'Asteroit', 'Ay', 'Gezegen', 'Yıldız', 'Süpernova', 'Galaksi', 'Kara Delik', 'Solucan Deliği', 'Paralel Evren', 'Zaman Kırılması', 'Bilinmeyen'][i] }));
 
   // what the person has already been shown, so a level-up or a badge is celebrated once
   const SEEN = 'xp.seen';
@@ -54,6 +54,14 @@
   const ranks = () => (data && data.ranks) || DEFAULT_RANKS;
   const rankIndex = (level) => V.rankIndex(level, ranks());
   const bodyRadius = (level) => V.bodyRadius(level, ranks());
+  const bestLevel = (x) => Math.max(x.season.level, (seen && seen.best) || 0);
+
+  // the strange events of the highest ranks (renderer/strange.js); here the comet flies backwards or the name breaks up
+  const S = window.strange;
+  const odd = S.make();
+  const oddOn = () => D.settings().oddEvents !== false && !calm() && !off();
+  const oddKinds = () => (oddOn() && data ? S.unlocked(data.season.level, ranks()).filter((k) => k === 'rewind' || k === 'eye') : []);
+  const GLITCH = 2.4; // seconds
 
   // ---------- colours ----------
   let C = {};
@@ -311,8 +319,29 @@
       ctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
       ctx.stroke();
       disk(true);
+    } else {
+      const blink = oddOn() ? Math.min(1, Math.abs((t % 7) - 6.8) / 0.12) : 1;
+      window.strangeBodies[kind](ctx, x, y, r, t, { C, glow, withAlpha, dots: sh.dots, look, blink });
     }
     ctx.restore();
+  }
+
+  // where the eye of the last rank looks: toward the pointer, a little behind it
+  const look = { x: 0, y: 0 };
+  const pointer = { x: 0, y: 0 };
+  window.addEventListener('pointermove', (e) => ((pointer.x = e.clientX), (pointer.y = e.clientY)), { passive: true });
+  function moveLook(dt) {
+    let to = { x: 0, y: 0 };
+    if (oddOn() && KINDS[rankIndex(sky.level)] === 'eye') {
+      const b = sky.canvas.getBoundingClientRect();
+      const dx = pointer.x - (b.left + b.width / 2);
+      const dy = pointer.y - (b.top + b.height / 2);
+      const d = Math.max(160, Math.hypot(dx, dy));
+      to = { x: dx / d, y: dy / d };
+    }
+    const k = Math.min(1, dt * 6);
+    look.x += (to.x - look.x) * k;
+    look.y += (to.y - look.y) * k;
   }
 
   // The level orbit around a body: dim all round, bright as far as `frac`, with a comet at its end. Drawn in two
@@ -323,7 +352,8 @@
     return { x: o.x + px * Math.cos(o.tilt) - py * Math.sin(o.tilt), y: o.y + px * Math.sin(o.tilt) + py * Math.cos(o.tilt), front: Math.sin(a) > 0 };
   }
   const ORBIT_START = Math.PI / 2; // the front, under the body
-  function drawOrbit(ctx, o, frac, front) {
+  // turn: how far the comet is off its place (a strange event sends it the wrong way round)
+  function drawOrbit(ctx, o, frac, front, turn = 0) {
     const N = 160;
     ctx.lineCap = 'round';
     for (let i = 0; i < N; i++) {
@@ -341,10 +371,11 @@
       ctx.stroke();
     }
     // the comet and its tail
-    const head = ORBIT_START + frac * Math.PI * 2;
+    const head = ORBIT_START + frac * Math.PI * 2 + turn;
+    const back = turn ? -1 : 1; // its tail is behind it, whichever way it flies
     if (orbitPoint(o, head).front !== front) return;
     for (let k = 24; k >= 0; k--) {
-      const p = orbitPoint(o, head - k * 0.022);
+      const p = orbitPoint(o, head - back * k * 0.022);
       ctx.fillStyle = withAlpha(k ? C.busy : '#ffffff', k ? 0.5 * (1 - k / 24) : 1);
       ctx.beginPath();
       ctx.arc(p.x, p.y, k ? 3.2 * (1 - k / 26) : 3.6, 0, Math.PI * 2);
@@ -389,6 +420,11 @@
     else sky.frac = sky.target;
     sky.pulse = Math.max(0, sky.pulse - dt * 1.6);
     sky.intro = Math.min(1, sky.intro + dt * 3.5); // ≈ 300 ms, first open only
+    const was = odd.kind;
+    S.step(odd, dt, oddKinds(), document.hasFocus());
+    const turn = odd.kind === 'rewind' ? S.comet(S.progress(odd)) : 0;
+    if (was === 'eye' || odd.kind === 'eye') breakName(now);
+    moveLook(dt);
     const ctx = sky.ctx;
     ctx.clearRect(0, 0, sky.w, sky.h);
     const g = skyGeom();
@@ -396,11 +432,20 @@
     const scale = (0.35 + 0.65 * e) * (1 + 0.12 * Math.sin(sky.pulse * Math.PI));
     ctx.save();
     ctx.globalAlpha = e;
-    drawOrbit(ctx, g.orbit, sky.frac, false);
+    drawOrbit(ctx, g.orbit, sky.frac, false, turn);
     drawBody(ctx, KINDS[rankIndex(sky.level)], g.x, g.y, g.r * scale, calm() ? 0 : t);
-    drawOrbit(ctx, g.orbit, sky.frac, true);
+    drawOrbit(ctx, g.orbit, sky.frac, true, turn);
     ctx.restore();
     if (!calm() || sky.intro < 1 || sky.frac !== sky.target || sky.pulse) skyRun();
+  }
+  // the letters of the rank's name break up for a moment, then it is the plain name again
+  let brokenAt = 0;
+  function breakName(now) {
+    const k = odd.kind === 'eye' ? odd.t / GLITCH : 1;
+    if (!data || (k < 1 && now - brokenAt < 80)) return;
+    if (k < 1) brokenAt = now;
+    const name = S.glitch(data.season.rank, k);
+    if ($('szRank').textContent !== name) $('szRank').textContent = name;
   }
   function skyRun() {
     if (!sky.raf && sky.ctx) sky.raf = requestAnimationFrame(skyFrame);
@@ -486,7 +531,7 @@
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    const r = { dust: 0.3, asteroid: 0.36, moon: 0.36, planet: 0.25, star: 0.24, supernova: 0.2, galaxy: 0.22, blackhole: 0.22 }[kind] * size;
+    const r = { dust: 0.3, asteroid: 0.36, moon: 0.36, planet: 0.25, star: 0.24, supernova: 0.2, galaxy: 0.22, blackhole: 0.22, wormhole: 0.3, twin: 0.3, rewind: 0.36, eye: 0.36 }[kind] * size;
     drawBody(ctx, kind, size / 2, size / 2, r, 1.3);
     return c;
   }
@@ -509,7 +554,7 @@
     const l = x.lifetime || {};
     const rows = [
       ['Sonraki seviye', `${fmt(left)} XP kaldı`],
-      ['Sonraki unvan', s.nextRank ? `${esc(s.nextRank.name)} · seviye ${s.nextRank.level}` : 'en yüksek unvan'],
+      ['Sonraki unvan', s.nextRank ? `${esc(V.rankName(x.ranks.find((r) => r.level === s.nextRank.level), bestLevel(x)))} · seviye ${s.nextRank.level}` : 'en yüksek unvan'],
       ['Seri', st.days ? `${st.days} gün${st.mult > 1 ? ` · XP ×${st.mult.toFixed(1)}` : ''}` : 'yok'],
       ['Sezon bitimine', `${seasonLeft(s)}`, `Sezon ${day(s.start)} – ${day(s.end - 1)}`],
       ['Toplam', `${fmt(l.xp || 0)} XP`, l.bestWeekLevel ? `En iyi sezon: seviye ${l.bestWeekLevel}` : ''],
@@ -519,10 +564,10 @@
 
   // every rank with the level and the XP it starts at; the current one is marked, the passed ones ticked
   function renderRanks(x) {
-    $('szRanks').innerHTML = V.ladder(x.season.level, x.ranks)
+    $('szRanks').innerHTML = V.ladder(x.season.level, x.ranks, bestLevel(x))
       .map(
         (r) => `<li class="${r.state}" style="--c:${r.accent}"${r.state === 'now' ? ' aria-current="step"' : ''}>
-          <i>${r.state === 'done' ? icon('check') : ''}</i><b>${esc(r.name)}</b><span>seviye ${r.level}</span><em>${fmt(r.xp)} XP</em></li>`,
+          <i>${r.state === 'done' ? icon('check') : ''}</i><b>${esc(r.name)}</b><span>Sv ${r.level}</span><em>${fmt(r.xp)} XP</em></li>`,
       )
       .join('');
   }
@@ -822,6 +867,8 @@
     wave();
     const fromRank = ranks()[rankIndex(from.level)].name;
     const changed = fromRank !== to.rank;
+    const event = ranks()[rankIndex(to.level)].odd;
+    if (changed && event) S.soon(odd, event);
     const el = document.createElement('div');
     el.className = 'sz-lvl';
     el.innerHTML = `<canvas></canvas><div><b>Seviye ${to.level}</b><span>${changed ? `<s>${esc(fromRank)}</s> → ${esc(to.rank)}` : esc(to.rank)}${data ? ` · ${fmt(data.season.xp)} XP` : ''}</span></div>`;
@@ -1000,9 +1047,15 @@
     tint();
   });
 
-  // for trying the effects by hand (and the screenshot test): xpDemo('levelup' | 'badge' | 'comet')
-  window.xpDemo = (what) => {
+  // for trying the effects by hand (and the screenshot test): xpDemo('levelup' | 'badge' | 'comet'),
+  // xpDemo('level', 37) until the next real XP, xpDemo('strange', 'rewind' | 'eye')
+  window.xpDemo = (what, arg) => {
     if (!data) return;
+    if (what === 'strange') S.start(odd, arg);
+    if (what === 'level') {
+      const next = ranks().find((r) => r.level > arg);
+      handle({ ...data, season: { ...data.season, level: arg, rank: ranks()[rankIndex(arg)].name, nextRank: next || null } });
+    }
     if (what === 'levelup') levelUp({ level: Math.max(1, data.season.level - 1), frac: 0.6 }, { level: data.season.level, rank: data.season.rank, frac: data.season.need ? data.season.into / data.season.need : 0 });
     if (what === 'badge') badgeToast(data.badges.find((b) => b.earnedAt) || data.badges[0]);
     if (what === 'comet') cometsFor(data.feed.slice(0, 3), data.feed.slice(0, 3).reduce((s, e) => s + e.xp, 0));

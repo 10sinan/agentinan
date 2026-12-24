@@ -16,6 +16,11 @@ test('valid values pass through unchanged', () => {
   assert.deepEqual(sanitize(p), p);
 });
 
+test('oddEvents: on or off', () => {
+  assert.deepStrictEqual(sanitize({ oddEvents: false }), { oddEvents: false });
+  assert.deepStrictEqual(sanitize({ oddEvents: 1 }), {});
+});
+
 test('rankColors: on or off', () => {
   assert.deepStrictEqual(sanitize({ rankColors: false }), { rankColors: false });
   assert.deepStrictEqual(sanitize({ rankColors: 'yes' }), {});

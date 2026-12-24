@@ -20,23 +20,32 @@
     { accent: '#ff8fd6', accent2: '#ffb8e6' }, // Süpernova: pink
     { accent: '#b184ff', accent2: '#d3b5ff' }, // Galaksi: violet
     { accent: '#4ff0cf', accent2: '#c79bff' }, // Kara Delik: turquoise and violet
+    { accent: '#7f8bff', accent2: '#8ff0ff' }, // Solucan Deliği: indigo and ice
+    { accent: '#c8f760', accent2: '#ff7ad9' }, // Paralel Evren: lime and its opposite
+    { accent: '#f0dcc0', accent2: '#b9a6ff' }, // Zaman Kırılması: old paper
+    { accent: '#f25cff', accent2: '#8dffb0' }, // Bilinmeyen: magenta and a sick green
   ];
   const rankTint = (level, ranks) => RANK_TINTS[Math.min(rankIndex(level, ranks), RANK_TINTS.length - 1)];
 
+  // The strange ranks (src/xp.js: odd) keep their name and colour to themselves until they were reached once.
+  const SECRET = { name: '???', accent: '#7c8296' };
+  const isSecret = (r, best) => !!r.odd && r.level > best;
+  const rankName = (r, best) => (isSecret(r, best) ? SECRET.name : r.name);
+
   // The list of ranks on the Sezon tab: each with its colour and whether it is passed ('done'), the current one ('now')
-  // or still to come ('next').
-  function ladder(level, ranks) {
+  // or still to come ('next'). best: the highest level of any season.
+  function ladder(level, ranks, best = level) {
     const at = rankIndex(level, ranks);
-    return ranks.map((r, i) => ({ ...r, accent: rankTint(r.level, ranks).accent, state: i < at ? 'done' : i === at ? 'now' : 'next' }));
+    return ranks.map((r, i) => ({ ...r, name: rankName(r, best), accent: isSecret(r, best) ? SECRET.accent : rankTint(r.level, ranks).accent, state: i < at ? 'done' : i === at ? 'now' : 'next' }));
   }
 
   // the body's radius: bigger with every rank and, a little, with every level inside it. The growth inside a rank
-  // stays under the 5 px a new rank adds, so a level-up never makes the body smaller.
+  // stays under the 5 px a new rank adds, so a level-up never makes the body smaller. At 70 px its picture is full.
   function bodyRadius(level, ranks) {
     const i = rankIndex(level, ranks);
     const inRank = level - ranks[i].level;
     const span = (ranks[i + 1] ? ranks[i + 1].level : ranks[i].level + 5) - ranks[i].level;
-    return 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 5;
+    return Math.min(70, 30 + i * 5 + Math.min(1, inRank / Math.max(1, span)) * 5);
   }
 
   // what is left of the season: "3 gün", or the hours on its last day
@@ -70,11 +79,13 @@
   // What a new XP picture `x` brings, given what was already shown (`seen`, kept in localStorage) and the previous
   // picture of this run (`prev`). Returns { seen, toast, levelUp, badges }: the updated record, whether to say a new
   // season began, the level-up to show ({ from, to }) and the badges to announce. A level or badge is celebrated once.
+  // seen.best is the highest level of any season, kept because Claude Code deletes old transcripts.
   function celebrate(seen, x, prev) {
+    const best = Math.max(Number.isFinite(seen && seen.best) ? seen.best : 0, x.season.level, (x.lifetime && x.lifetime.bestWeekLevel) || 0);
     if (!seen || typeof seen !== 'object' || Array.isArray(seen)) {
       // first run: what was earned before counts as already announced (the badge wall still marks it new)
       return {
-        seen: { season: x.season.start, level: x.season.level, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] },
+        seen: { season: x.season.start, level: x.season.level, best, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] },
         toast: false,
         levelUp: null,
         badges: [],
@@ -82,6 +93,7 @@
     }
     let toast = false;
     let levelUp = null;
+    seen.best = best;
     if (seen.season !== x.season.start) {
       toast = !!prev;
       seen.season = x.season.start;
@@ -103,7 +115,7 @@
     return { seen, toast, levelUp, badges };
   }
 
-  const api = { rankIndex, rankTint, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
+  const api = { rankIndex, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

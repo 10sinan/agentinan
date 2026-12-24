@@ -167,7 +167,7 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .sz-ranks li {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) 72px 72px;
+  grid-template-columns: 12px minmax(0, 1fr) 40px 68px;
   align-items: center;
   gap: 6px;
   padding: 3px 6px;
