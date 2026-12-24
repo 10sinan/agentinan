@@ -788,8 +788,10 @@ function refilter() {
 function reveal(id) {
   if (snap.sessions.some((x) => x.id === id)) return;
   const s = full.sessions.find((x) => x.id === id);
-  if (!s) return;
-  settings = { ...settings, profile: PROF.profileOf(s.cwd, settings.profiles || []) };
+  if (s) showProfileOf(s.cwd);
+}
+function showProfileOf(dir) {
+  settings = { ...settings, profile: PROF.profileOf(dir, settings.profiles || []) };
   renderProfilePick();
   refilter();
   api.setSettings({ profile: settings.profile });
@@ -1131,6 +1133,7 @@ window.dash = {
   snap: () => snap,
   fullSnap: () => full,
   reveal,
+  showProfileOf,
   profileDir,
   profileDirs,
   hogs: () => snap.hogs || [],

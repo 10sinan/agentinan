@@ -10,7 +10,7 @@
 //   KEEP=1 npm run test:ui           keep the sample folder (its path is printed)
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
 
 const MAP = !process.argv.includes('--no-map');
@@ -106,6 +106,30 @@ async function checks({ map, sessions }) {
     await until(() => names(D.snap().sessions) === web, 'only the profile\'s session in the snapshot');
     await until(() => texts('.ch-card .ch-name') === web, 'only the profile\'s session in Sohbet');
   });
+  await check('Git lists the repositories of the profile, with or without a session', async () => {
+    const listed = () => [...((visible($('gRepo')) && $('gRepo').options) || [])].map((o) => o.value.split('/').pop()).filter((v) => v && v !== '+add').sort().join(', ');
+    tab('git');
+    await until(() => listed() === 'no-session, weather-app', "the profile's repositories");
+    pick('shop');
+    await until(() => listed() === 'shop-api', "the other profile's repository");
+    await until(() => $('gRepo').value.endsWith('/shop-api'), 'it is the chosen one');
+    // a commit ends in the repository it began in, also when another profile is picked right after the click
+    await until(() => !$('gCommit').disabled, 'shop-api has changes to commit');
+    $('gMsg').value = 'ui-test commit';
+    $('gCommit').click();
+    pick('web');
+    await until(() => $('gMsg').value === '', 'the commit is done');
+    const subjects = async (name) => {
+      const root = (await window.agentinan.git.repos()).data.find((r) => r.name === name).root;
+      return ((await window.agentinan.git.log(root)).data || []).map((c) => c.subject);
+    };
+    if (!(await subjects('shop-api')).includes('ui-test commit')) throw new Error('the commit is not in shop-api');
+    if ((await subjects('weather-app')).includes('ui-test commit')) throw new Error('the commit went to the other repository');
+    pick('empty');
+    await until(() => visible($('gEmpty')) && $('gEmpty').textContent.includes('Bu profilde depo yok'), 'the note for a profile without repositories');
+    pick('web');
+    await until(() => listed() === 'no-session, weather-app', 'back again');
+  });
   await check('a waiting session in another profile stays reachable', async () => {
     equal(D.settings().profile, 'web', 'active profile');
     if (D.snap().sessions.some((s) => s.name === waiting.name)) throw new Error('the waiting session is not in another profile');
@@ -127,10 +151,13 @@ async function checks({ map, sessions }) {
 
 async function run() {
   build();
+  execFileSync('git', ['init', '-q', path.join(PROJECTS, 'no-session')]);
+  for (const [k, v] of [['user.name', 'Demo'], ['user.email', 'demo@example.com']]) execFileSync('git', ['-C', path.join(PROJECTS, 'shop-api'), 'config', k, v]); // it gets a commit
   const file = path.join(DATA, 'settings.json');
   const profiles = [
-    { id: 'web', name: 'Web', color: '#4fa3ff', dirs: [path.join(PROJECTS, 'weather-app')] },
+    { id: 'web', name: 'Web', color: '#4fa3ff', dirs: [path.join(PROJECTS, 'weather-app'), path.join(PROJECTS, 'no-session')] },
     { id: 'shop', name: 'Mağaza', color: '#ff9f43', dirs: [path.join(PROJECTS, 'shop-api')] },
+    { id: 'empty', name: 'Boş', color: '#9aa5b1', dirs: [path.join(PROJECTS, 'nothing-here')] },
   ];
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), profiles, profile: 'tumu' }));
 

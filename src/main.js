@@ -635,7 +635,13 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.handle(
       'git:repos',
-      wrap(() => gitApi.repos([...(lastSnap ? lastSnap.sessions.map((s) => s.cwd) : []), ...settings.gitRepos])),
+      wrap(() =>
+        gitApi.repos([
+          ...(lastSnap ? lastSnap.sessions.map((s) => s.cwd) : []),
+          ...(settings.profiles || []).flatMap((p) => p.dirs), // a profile's folders, also when no session is open there
+          ...settings.gitRepos,
+        ]),
+      ),
     );
     ipcMain.handle(
       'git:add-repo',

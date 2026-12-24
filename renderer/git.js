@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = D.esc;
 
+  let all = []; // every repository; repos holds only the active profile's (renderer/profiles.js)
   let repos = [];
   let repo = null; // root path of the chosen repository
   let status = null;
@@ -30,18 +31,34 @@
   // ---------- repositories ----------
   async function loadRepos() {
     const list = await call(G.repos(), true);
-    if (!list) return;
-    repos = list;
+    if (!list) return false;
+    all = list;
+    return pickRepo();
+  }
+
+  // Shows the active profile's repositories. When the chosen one isn't among them another is chosen: true then.
+  function pickRepo() {
+    const { profiles, profile } = D.settings();
+    repos = window.profiles.filterRepos(all, profiles, profile);
+    const was = repo;
     if (!repo || !repos.some((r) => r.root === repo)) {
       const s = D.snap().sessions.find((x) => x.id === D.selected());
       const fromSel = s && repos.find((r) => s.cwd === r.root || s.cwd.startsWith(r.root + '/'));
       repo = (fromSel || repos[0] || {}).root || null;
+      sel = null;
+      commit = null;
+      status = null; // of the other repository
+      lastBody = '';
     }
     renderRepos();
+    return repo !== was;
   }
 
   function renderRepos() {
     $('gEmpty').hidden = repos.length > 0;
+    const text = $('gEmpty').querySelectorAll('h2, p');
+    text[0].textContent = all.length ? 'Bu profilde depo yok' : 'Git deposu bulunamadı';
+    text[1].textContent = `${all.length ? 'Seçili profildeki' : 'Oturumlarının çalıştığı'} klasörlerde git deposu yok. Bir depoyu elle ekleyebilirsin.`;
     for (const el of document.querySelectorAll('.git-panel > .gchanges, .git-panel > .gview')) el.hidden = !repos.length;
     if (status) renderHead();
   }
@@ -71,6 +88,10 @@
     const root = await call(G.addRepo());
     if (!root) return renderHead();
     await loadRepos();
+    if (!repos.some((r) => r.root === root)) {
+      D.showProfileOf(root); // it is in another profile: go there, or it would be hidden at once
+      pickRepo();
+    }
     selectRepo(root);
   };
   $('gEmptyAdd').onclick = addRepo;
@@ -86,8 +107,9 @@
   // ---------- status and file lists ----------
   async function refresh(full) {
     if (!repo) return;
+    const asked = repo;
     const st = await call(G.status(repo), true);
-    if (!st) return;
+    if (!st || repo !== asked) return; // another repository was chosen meanwhile
     status = st;
     renderHead();
     renderFiles();
@@ -112,6 +134,7 @@
   // staged, unstaged and untracked files as one list (a file changed on both sides appears once); conflicts stay apart
   function changedFiles() {
     const s = status;
+    if (!s) return [];
     const seen = new Map();
     for (const f of s.unstaged) seen.set(f.path, { ...f, kind: 'head' });
     for (const f of s.staged) if (!seen.has(f.path)) seen.set(f.path, { ...f, kind: 'head' });
@@ -150,20 +173,22 @@
   });
 
   // the map launches a comet from the planets working in this repository
-  const gitEvent = (action) => window.dispatchEvent(new CustomEvent('dash:git', { detail: { root: repo, action } }));
+  const gitEvent = (root, action) => window.dispatchEvent(new CustomEvent('dash:git', { detail: { root, action } }));
 
-  // Eşitle: fetch, then pull (fast-forward only) if behind, then push if ahead; stops at the first error
+  // Eşitle: fetch, then pull (fast-forward only) if behind, then push if ahead; stops at the first error.
+  // Like a commit it ends in the repository it began in, whatever is chosen meanwhile.
   async function sync() {
+    const root = repo;
     busy = true;
     renderHead();
     D.toast('Eşitleniyor…');
-    let ok = (await call(G.fetch(repo))) !== null;
-    let st = ok && (await call(G.status(repo)));
-    if (st && st.behind) ok = (await call(G.pull(repo))) !== null;
-    if (ok) st = await call(G.status(repo));
+    let ok = (await call(G.fetch(root))) !== null;
+    let st = ok && (await call(G.status(root)));
+    if (st && st.behind) ok = (await call(G.pull(root))) !== null;
+    if (ok) st = await call(G.status(root));
     const pushed = ok && st && st.ahead;
-    if (pushed) ok = (await call(G.push(repo))) !== null;
-    if (ok && pushed) gitEvent('push');
+    if (pushed) ok = (await call(G.push(root))) !== null;
+    if (ok && pushed) gitEvent(root, 'push');
     busy = false;
     if (ok) D.toast('Eşitlendi');
     await refresh(true);
@@ -178,7 +203,8 @@
   async function doCommit() {
     if (busy) return;
     const msg = $('gMsg').value.trim();
-    if (!repo || !status) return;
+    const root = repo;
+    if (!root || !status) return;
     if (!msg) {
       $('gMsg').focus();
       return D.toast('Önce bir commit mesajı yaz');
@@ -186,14 +212,14 @@
     busy = true;
     $('gCommit').disabled = true;
     // the commit always takes every change; staging stays out of sight
-    const staged = (await call(G.stage(repo, 'all'))) !== null;
-    const ok = staged ? await call(G.commit(repo, msg)) : null;
+    const staged = (await call(G.stage(root, 'all'))) !== null;
+    const ok = staged ? await call(G.commit(root, msg)) : null;
     busy = false;
     if (ok !== null) {
       $('gMsg').value = '';
       sel = null;
       D.toast('Commit atıldı');
-      gitEvent('commit');
+      gitEvent(root, 'commit');
     }
     await refresh(true);
     loadRepos();
@@ -239,8 +265,9 @@
     if (!sel) sel = all[0] || null;
     if (!sel) return setBody(`<div class="gnote">Gösterilecek değişiklik yok.</div>`, '');
     renderFiles();
-    const text = await call(G.diff(repo, sel.path, sel.kind), true);
-    if (mode !== 'diff') return;
+    const root = repo;
+    const text = await call(G.diff(root, sel.path, sel.kind), true);
+    if (mode !== 'diff' || repo !== root || !sel) return;
     const label = { head: 'değişiklik', untracked: 'yeni dosya', conflict: 'çakışma' }[sel.kind] || '';
     if (sel.kind === 'conflict')
       return setBody(`<pre class="chead">${esc(text || 'Çakışma işaretleri dosyanın içinde (<<<<<<< / >>>>>>>).')}</pre>`, `${icon('file')}<b>${esc(sel.path)}</b><span>${label}</span>`);
@@ -318,8 +345,9 @@
   async function loadHistory() {
     if (!repo) return;
     if (commit) return showCommit(commit);
-    const rows = await call(G.log(repo), true);
-    if (mode !== 'history' || commit) return;
+    const root = repo;
+    const rows = await call(G.log(root), true);
+    if (mode !== 'history' || commit || repo !== root) return;
     if (!rows || !rows.length) return setBody(`<div class="gnote">Bu depoda henüz commit yok.</div>`, '');
     // every row's graph gets the same width so the commit subjects line up
     const gw = `style="width:${Math.max(...rows.map((r) => r.graph.trimEnd().length)) * 9 + 6}px"`;
@@ -335,7 +363,7 @@
 
   async function showCommit(hash) {
     const text = await call(G.show(repo, hash));
-    if (!text || mode !== 'history') return;
+    if (!text || mode !== 'history' || commit !== hash) return;
     const cut = text.indexOf('\ndiff --git');
     const header = cut >= 0 ? text.slice(0, cut) : text;
     const back = `<button class="btn sm" id="gBack">← Geçmişe dön</button>`;
@@ -362,9 +390,17 @@
   async function poll() {
     if (D.tab() !== 'git') return;
     tick++;
-    if (tick % 3 === 0) await loadRepos();
-    await refresh(false);
+    const moved = tick % 3 === 0 && (await loadRepos());
+    await refresh(moved);
   }
+  // another profile was picked in the top bar
+  let shownProfile = D.settings().profile;
+  window.addEventListener('dash:snapshot', () => {
+    const p = D.settings().profile;
+    if (p === shownProfile) return;
+    shownProfile = p;
+    if (D.tab() === 'git' && pickRepo()) refresh(true);
+  });
   window.addEventListener('dash:tab', async (e) => {
     clearInterval(timer);
     if (e.detail !== 'git') return;

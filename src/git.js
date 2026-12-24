@@ -142,12 +142,15 @@ class Git {
   async repos(dirs, fresh = false) {
     if (fresh) for (const d of dirs) roots.delete(d);
     const out = [];
-    const seen = new Set();
+    const seen = new Map(); // root → its entry
     for (const d of dirs) {
       if (typeof d !== 'string' || !path.isAbsolute(d)) continue;
       const r = await rootOf(d);
-      if (!r || seen.has(r)) continue;
-      seen.add(r);
+      if (!r) continue;
+      if (seen.has(r)) {
+        seen.get(r).dirs.push(d);
+        continue;
+      }
       this.known.add(r);
       let changes = 0;
       let branch = '';
@@ -156,7 +159,9 @@ class Git {
         changes = st.staged.length + st.unstaged.length + st.untracked.length + st.conflicts.length;
         branch = st.branch;
       } catch {}
-      out.push({ root: r, name: path.basename(r), changes, branch });
+      const entry = { root: r, name: path.basename(r), changes, branch, dirs: [d] }; // dirs: the folders it was found from
+      seen.set(r, entry);
+      out.push(entry);
     }
     return out;
   }

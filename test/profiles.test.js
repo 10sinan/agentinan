@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { profileOf, filterSnapshot, GENEL, TUMU } = require('../renderer/profiles.js');
+const { profileOf, filterSnapshot, filterRepos, GENEL, TUMU } = require('../renderer/profiles.js');
 
 const P = [
   { id: 'okul', name: 'Okul', color: '#3366ff', dirs: ['/home/u/okul'] },
@@ -122,4 +122,22 @@ test('schema: the profile list is copied, not shared', () => {
 test('sanitize drops reserved and repeated profile ids, keeping the first', () => {
   const p = (id) => ({ id, name: id, color: '#123456', dirs: [] });
   assert.deepStrictEqual(sanitize({ profiles: [p('okul'), p('tumu'), p('genel'), p('okul'), p('is')] }).profiles, [p('okul'), p('is')]);
+});
+
+test('filterRepos: a profile shows its own repositories, Genel the rest, Tümü all', () => {
+  const R = (root, dirs = [root]) => ({ root, dirs });
+  const repos = [R('/home/u/okul/odev'), R('/home/u/is/api'), R('/srv/x')];
+  const roots = (active, list = P) => filterRepos(repos, list, active).map((r) => r.root);
+  assert.deepStrictEqual(roots('okul'), ['/home/u/okul/odev']);
+  assert.deepStrictEqual(roots('is'), ['/home/u/is/api']);
+  assert.deepStrictEqual(roots(GENEL), ['/srv/x']);
+  for (const a of [TUMU, undefined, 'silinmis']) assert.strictEqual(roots(a).length, 3, String(a));
+  assert.strictEqual(filterRepos(repos, undefined, GENEL).length, 3, 'no profiles: everything is in Genel');
+});
+
+test('filterRepos: a repository also belongs to the profile of a folder inside it', () => {
+  const mono = { root: '/home/u/mono', dirs: ['/home/u/mono/ders'] };
+  const list = [{ id: 'ders', name: 'Ders', color: '#3366ff', dirs: ['/home/u/mono/ders'] }];
+  assert.strictEqual(filterRepos([mono], list, 'ders').length, 1);
+  assert.strictEqual(filterRepos([mono], P, 'okul').length, 0);
 });
