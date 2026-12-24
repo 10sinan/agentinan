@@ -111,6 +111,45 @@ async function checks({ map, sessions }) {
     equal(document.querySelectorAll('#szRanks li.done').length, x.ranks.filter((r) => r.level < x.season.level && r.name !== x.season.rank).length, 'passed ranks');
   });
 
+  await check('the strange ranks: a secret until reached, their events run, end and can be switched off', async () => {
+    const real = window.xpLast;
+    const secrets = () => [...document.querySelectorAll('#szRanks li b')].filter((b) => b.textContent === '???').length;
+    equal(secrets(), 4, 'secret ranks');
+    // a window that is not on a screen may get no frames: a timer drives them here
+    const raf = [window.requestAnimationFrame, window.cancelAnimationFrame];
+    window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
+    window.cancelAnimationFrame = clearTimeout;
+    const wide = [...document.querySelectorAll('#szRanks li')].map((li) => li.offsetHeight);
+    try {
+      window.xpDemo('level', 40);
+      equal(secrets(), 0, 'secret ranks at the top');
+      equal($('szRank').textContent, 'Bilinmeyen', 'the top rank');
+      const tall = [...document.querySelectorAll('#szRanks li')].map((li) => li.offsetHeight);
+      equal(tall.join(), wide.join(), 'heights of the rows with the long names');
+      tab('chat');
+      tab('xp');
+      window.xpDemo('strange', 'eye');
+      await until(() => $('szRank').textContent !== 'Bilinmeyen', 'the name breaks up');
+      await until(() => $('szRank').textContent === 'Bilinmeyen', 'the name is whole again');
+      if (!map) return;
+      tab('map');
+      const now = () => window.orbitScreen.strangeNow();
+      const seen = { wormhole: () => now().id, twin: () => now().twin, rewind: () => now().turn < -0.05, eye: () => now().eye };
+      for (const kind of Object.keys(seen)) {
+        window.orbitScreen.strange(kind);
+        await until(seen[kind], `${kind} is seen`);
+        if (kind === 'wormhole') equal(sessions.find((s) => s.id === now().id)?.status === 'waiting', false, 'a waiting planet flies');
+        $('oddEvents').click();
+        await until(() => !now().kind && !now().id && !now().twin && !now().eye && !now().turn, `${kind} ends when switched off`);
+        $('oddEvents').click();
+        await until(() => D.settings().oddEvents, 'switched on again');
+      }
+    } finally {
+      [window.requestAnimationFrame, window.cancelAnimationFrame] = raf;
+      window.xpDemo('level', real.season.level);
+    }
+  });
+
   await check('a profile filters the sessions', async () => {
     tab('chat');
     pick('web');

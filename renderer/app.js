@@ -916,6 +916,7 @@ function applySettings() {
   $('xpOn').checked = settings.xp !== false;
   $('nXp').checked = settings.notifyXp !== false;
   $('rankColors').checked = settings.rankColors !== false;
+  $('oddEvents').checked = settings.oddEvents !== false;
   document.body.classList.toggle('no-xp', settings.xp === false);
   if (settings.xp === false && tab === 'xp') setTab('map');
   renderKeys();
@@ -1022,6 +1023,7 @@ $('restoreShells').onchange = () => saveSettings({ restoreShells: $('restoreShel
 $('xpOn').onchange = () => saveSettings({ xp: $('xpOn').checked });
 $('nXp').onchange = () => saveSettings({ notifyXp: $('nXp').checked });
 $('rankColors').onchange = () => saveSettings({ rankColors: $('rankColors').checked });
+$('oddEvents').onchange = () => saveSettings({ oddEvents: $('oddEvents').checked });
 
 // ---------- keyboard shortcuts ----------
 const KEY_DEFAULTS = { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' };

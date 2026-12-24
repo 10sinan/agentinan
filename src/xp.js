@@ -157,8 +157,9 @@ const weekStart = (ms) => {
 };
 
 // ---- levels ----
-// Reaching level n+1 from n takes need(n) XP: each level costs 50 more than the last. The top rank (level 25) is at
-// 15 000 XP, which a busy week reaches.
+// Reaching level n+1 from n takes need(n) XP: each level costs 50 more than the last. Kara Delik (level 25) is at
+// 15 000 XP, which a busy week reaches. The ranks above it are a secret until they are reached, and each brings a
+// strange event to the map or the Sezon tab (the third value, renderer/strange.js).
 const need = (n) => 50 * n;
 const RANKS = [
   [1, 'Toz Bulutu'],
@@ -169,6 +170,10 @@ const RANKS = [
   [16, 'Süpernova'],
   [20, 'Galaksi'],
   [25, 'Kara Delik'],
+  [27, 'Solucan Deliği', 'wormhole'],
+  [30, 'Paralel Evren', 'twin'],
+  [33, 'Zaman Kırılması', 'rewind'],
+  [37, 'Bilinmeyen', 'eye'],
 ];
 function rankOf(level) {
   let r = RANKS[0][1];
@@ -424,7 +429,7 @@ function score(allEvents, now = Date.now()) {
       earnedAt: earned.get(b.id) || null,
     })),
     xpTable: { ...XP, fileCap: FILE_CAP },
-    ranks: RANKS.map(([level, name]) => ({ level, name, xp: xpAt(level) })), // the ladder on the Sezon tab, lowest first
+    ranks: RANKS.map(([level, name, odd = null]) => ({ level, name, xp: xpAt(level), odd })), // the ladder on the Sezon tab, lowest first
     // today's quests with their progress
     quests: (() => {
       const d = days.get(dayKey(now));

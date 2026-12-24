@@ -154,6 +154,8 @@ test('the rank ladder for the Sezon tab: lowest first, and the season rank is on
   assert.strictEqual(x.ranks[0].level, 1);
   assert.ok(x.ranks.some((r) => r.name === x.season.rank));
   for (const xp of [0, 500, 5000, 50000]) assert.ok(x.ranks.some((r) => r.name === levelOf(xp).rank));
+  const S = require('../renderer/strange.js');
+  assert.deepStrictEqual(x.ranks.filter((r) => r.odd).map((r) => r.odd), Object.keys(S.SECONDS), 'every strange event belongs to a rank');
   for (const r of x.ranks) assert.deepStrictEqual([levelOf(r.xp).level, levelOf(r.xp).into], [r.level, 0], `${r.name} starts exactly at its XP`);
 });
 

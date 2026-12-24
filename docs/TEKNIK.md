@@ -91,6 +91,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/limits.js](../src/limits.js) | Plan limitleri: status line betiği, ayara ekleme / kaldırma, okuma |
 | [test/](../test) | Birim ve entegrasyon testleri (`npm test`) |
 | [src/xp.js](../src/xp.js), [renderer/xp.js](../renderer/xp.js) | Sezon: XP, seviye, rozetler ve günlük görevler; Sezon sekmesi |
+| [renderer/strange.js](../renderer/strange.js), [renderer/strange3d.mjs](../renderer/strange3d.mjs), [renderer/strangebodies.js](../renderer/strangebodies.js) | Gizli unvanların garip olayları: zamanlama ve hareket, haritadaki nesneler, Sezon'daki gök cisimleri |
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |

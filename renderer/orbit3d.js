@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeBody, stepBodies } from './physics.mjs';
 import { branchLayout } from './galaxy.mjs';
 import { isParked, orbitLayout, turn } from './orbits.mjs';
+import { makeEye, makeTwin } from './strange3d.mjs';
 
 const D = window.dash;
 const host = document.getElementById('scene');
@@ -199,8 +200,11 @@ scene.add(sunGroup);
 
 // The sun is you: it grows with your Sezon level (up to almost twice its size) and its light follows the rank,
 // from a deep orange dust cloud to a white-hot star, then blue-white and violet. A level-up flares it.
-const SUN_TONES = ['#ff8a3a', '#ff9d3a', '#ffb340', '#ffc357', '#ffd77a', '#ffeab0', '#aec6ff', '#b394ff'];
-const sunGrow = { scale: 1, target: 1, tone: new THREE.Color('#ffb340'), now: new THREE.Color('#ffb340'), level: 0, rank: '' };
+const SUN_TONES = ['#ff8a3a', '#ff9d3a', '#ffb340', '#ffc357', '#ffd77a', '#ffeab0', '#aec6ff', '#b394ff', '#8f9bff', '#d2f58a', '#f0dcc0', '#f07bff'];
+const sunGrow = { scale: 1, target: 1, tone: new THREE.Color('#ffb340'), now: new THREE.Color('#ffb340'), level: 0, rank: '', odd: [] };
+// the strange events of the highest ranks (renderer/strange.js), see stepStrange
+const S = window.strange;
+const odd = Object.assign(S.make(), { id: null }); // id: the planet in the wormhole
 const HALO_BASE = new THREE.Color('#ff9a2e');
 const tmpColor = new THREE.Color();
 const hsl = {};
@@ -210,6 +214,7 @@ function onXp(x) {
     sunGrow.tone.set('#ffb340');
     sunGrow.level = 0;
     sunGrow.rank = '';
+    sunGrow.odd = [];
     return;
   }
   const lv = x.season.level;
@@ -217,8 +222,10 @@ function onXp(x) {
   let idx = 0;
   ranks.forEach((r, i) => lv >= r.level && (idx = i));
   if (sunGrow.level && lv > sunGrow.level) sunFlash = 1;
+  if (sunGrow.level && lv > sunGrow.level && x.season.rank !== sunGrow.rank && ranks[idx].odd) S.soon(odd, ranks[idx].odd);
   sunGrow.level = lv;
   sunGrow.rank = x.season.rank;
+  sunGrow.odd = S.unlocked(lv, ranks);
   sunGrow.target = 1 + Math.min(0.6, 0.03 * (lv - 1)); // level 21 and up: 1.6× (the first orbit stays clear)
   sunGrow.tone.set(SUN_TONES[Math.min(idx, SUN_TONES.length - 1)]);
 }
@@ -563,7 +570,7 @@ function shadeOrbit(p) {
   if (!col) return;
   const n = col.count - 1;
   const TAU = Math.PI * 2;
-  const head = ((p.angle % TAU) + TAU) % TAU;
+  const head = (((p.angle + timeTurn) % TAU) + TAU) % TAU;
   for (let i = 0; i <= n; i++) {
     const behind = (((head - (i / n) * TAU) % TAU) + TAU) % TAU / TAU; // 0 at the planet, →1 all the way round
     const v = 0.3 + 0.7 * (1 - behind) ** 4;
@@ -1731,6 +1738,53 @@ gxFetch.onclick = async () => {
 };
 window.addEventListener('dash:galaxy', (e) => openGalaxy(e.detail && e.detail.id));
 
+// ---------- strange events ----------
+const twin = makeTwin(scene, GLOW, sunMesh.material.map);
+const eye = makeEye(sunGroup);
+const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
+let timeTurn = 0; // how far (radians) every planet is behind its place, while time runs backwards
+const twinSide = new THREE.Vector3(1, 0, 0);
+const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+window.addEventListener('pointermove', (e) => ((pointer.x = e.clientX), (pointer.y = e.clientY)), { passive: true });
+
+// a planet that wants something from you, or that you are busy with, never leaves its place
+const mayFly = (p) => p.status !== 'waiting' && !p.hot && !p.bornAt && !p.phys.held && p.id !== D.selected() && p.id !== hoverId;
+
+function stepStrange(dt, low) {
+  const flyers = [...planets.values()].filter(mayFly);
+  const on = !low && !stillness.matches && !replay && !(drag && drag.active) && D.settings().oddEvents !== false;
+  const kinds = on ? sunGrow.odd.filter((k) => k !== 'wormhole' || odd.kind === k || flyers.length) : [];
+  const may = document.hasFocus() && planets.size > 0 && !document.querySelector('.modal:not([hidden])');
+  const was = odd.kind;
+  S.step(odd, dt, kinds, may);
+  if (odd.kind === 'wormhole') {
+    if (!odd.id && flyers.length) odd.id = flyers[Math.floor(Math.random() * flyers.length)].id;
+    const p = planets.get(odd.id);
+    if (!p || p.status === 'waiting' || p.hot) S.stop(odd); // its session ended or needs you
+  }
+  if (odd.kind !== 'wormhole') odd.id = null;
+  const k = S.progress(odd);
+
+  // cut short, the planets glide back to their places instead of jumping
+  const glide = Math.abs(timeTurn) < 0.001 ? 0 : timeTurn * (1 - Math.min(1, dt * 5));
+  const turned = odd.kind === 'rewind' ? S.rewind(k) : glide;
+  dust.rotation.y -= turned - timeTurn; // the dust and the stars go with the planets
+  stars.rotation.y -= (turned - timeTurn) * 0.3;
+  timeTurn = turned;
+
+  if (odd.kind === 'twin') {
+    if (was !== 'twin' || !twin.group.visible) twinSide.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+    twin.update(S.fade(k), { planets: planets.values(), right: twinSide, far: (ring.userData.radius || 300) * 0.75, color: sunGrow.now, scale: sunGrow.scale });
+  } else twin.update(0);
+
+  if (odd.kind === 'eye') {
+    const at = onScreen(tmp.set(0, 0, 0), 30);
+    const r = host.getBoundingClientRect();
+    const aim = (d) => Math.max(-0.5, Math.min(0.5, Math.atan(d / 400)));
+    eye.update(S.lid(k), { camera, yaw: aim(pointer.x - r.left - at.x), pitch: aim(pointer.y - r.top - at.y), scale: sunGrow.scale, dt });
+  } else eye.update(0);
+}
+
 // ---------- animation ----------
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
@@ -1761,10 +1815,10 @@ for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown']) window.addE
 
 // Milliseconds between two frames, 0 for every screen refresh: 12 fps while another window has focus or nobody has
 // touched the map for a while (the planets move slowly, so it doesn't show), 30 fps on low quality, full speed
-// otherwise and while the day's replay plays, the sun flares or a planet changes orbit.
+// otherwise and while the day's replay plays, the sun flares, a planet changes orbit or something strange happens.
 function frameGap(now) {
   const low = D.settings().quality === 'low';
-  if (!(replay && replay.playing) && sunFlash <= 0 && !sliding && (!document.hasFocus() || now - lastInput > IDLE_MS)) return 1000 / 12;
+  if (!(replay && replay.playing) && sunFlash <= 0 && !sliding && !odd.kind && (!document.hasFocus() || now - lastInput > IDLE_MS)) return 1000 / 12;
   return low ? 1000 / 30 : 0;
 }
 
@@ -1819,6 +1873,9 @@ window.orbitScreen = {
     return at && { ...at, color: `hsl(${projectHue(p.s && p.s.cwd)} 70% 62%)` };
   },
   sun: () => toPage(new THREE.Vector3(0, 0, 0)),
+  // a strange event now, for trying it by hand and for the UI test
+  strange: (kind) => S.start(odd, kind),
+  strangeNow: () => ({ kind: odd.kind, id: odd.id, twin: twin.group.visible, eye: eye.group.visible, turn: timeTurn }),
   flare() {
     sunFlash = Math.max(sunFlash, 0.7);
   },
@@ -1841,6 +1898,7 @@ function animate(now = 0) {
   sliding = false; // set again below by any planet on its way; stays off while the branch galaxy is open
 
   if (galaxy) {
+    if (odd.kind) S.stop(odd);
     // the galaxy's own scene; the solar system is left as it is and picks up again when the galaxy closes
     updateGalaxy(dt, t, now, low);
     focus.lerp(tmp.set(0, 0, 0), Math.min(1, dt * 2.5));
@@ -1879,6 +1937,7 @@ function animate(now = 0) {
   sunHalo2.scale.setScalar((80 + Math.sin(t * 1.7) * 4) * sunGrow.scale);
   dust.rotation.y += dt * 0.006;
   if (!low) updateShooters(t, dt);
+  stepStrange(dt, low);
 
   const selected = D.selected();
 
@@ -1889,7 +1948,7 @@ function animate(now = 0) {
   for (const p of planets.values()) {
     if (p.status === 'busy') p.angle += (0.32 * dt * 140) / p.radius;
     slide(p, dt);
-    orbitPoint(p, p.angle, p.phys.anchor);
+    orbitPoint(p, p.angle + timeTurn, p.phys.anchor);
     p.phys.radius = p.size;
     p.phys.pull = p.status === 'busy' ? 1 : 0;
     (isParked(p.status) ? parked : bodies).push(p.phys);
@@ -1913,6 +1972,12 @@ function animate(now = 0) {
         p.group.position.multiplyScalar(e).applyAxisAngle(UP, (1 - e) * 2.4);
         grow = Math.max(0.04, e);
       }
+    }
+    if (p.id === odd.id) {
+      const w = S.wormhole(S.progress(odd));
+      p.group.position.multiplyScalar(w.dist).applyAxisAngle(UP, w.turn);
+      grow *= w.size;
+      if (!w.dist) sunFlash = 1;
     }
     if (p.hot) {
       // shake
@@ -1981,9 +2046,9 @@ function animate(now = 0) {
     // comet trail
     const pos = p.trail.geometry.attributes.position;
     const col = p.trail.geometry.attributes.color;
-    const fade = p.status === 'busy' && !p.bornAt ? 1 : 0;
+    const fade = p.status === 'busy' && !p.bornAt && p.id !== odd.id ? 1 : 0;
     for (let k = 0; k < p.trailN; k++) {
-      orbitPoint(p, p.angle - (k + 1) * 0.012, tmp);
+      orbitPoint(p, p.angle + timeTurn - (k + 1) * 0.012, tmp);
       pos.setXYZ(k, tmp.x, tmp.y, tmp.z);
       const a = fade * (1 - k / p.trailN) ** 1.6;
       col.setXYZ(k, p.color.r * a, p.color.g * a, p.color.b * a);
@@ -2064,7 +2129,8 @@ function animate(now = 0) {
 
   // camera focus eases toward the selected planet
   const sp = selected && planets.get(selected);
-  if (sp) focus.lerp(sp.group.position, Math.min(1, dt * 2.5));
+  // (its own place while it is in the wormhole: the camera doesn't fly along)
+  if (sp) focus.lerp(sp.id === odd.id ? sp.phys.anchor : sp.group.position, Math.min(1, dt * 2.5));
   else focus.lerp(tmp.set(0, 0, 0), Math.min(1, dt * 2.5));
   camDir.subVectors(focus, controls.target);
   controls.target.add(camDir);
