@@ -47,7 +47,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 
 - Durum, model, bağlam doluluğu, çıkış token'ı, tahmini maliyet ve araç sayısı.
 - **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
-- **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur.
+- **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir (başlattığı bir komut arka planda hâlâ çalışıyor olsa da). Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur.
 - **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir. Opus, Sonnet ve Haiku seçenekleri Claude Code takma adlarıdır (`opus`, `sonnet`, `haiku`), yani her zaman ailenin en yeni modeline gider.
 - **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
 - **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.
@@ -120,7 +120,7 @@ Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesapl
 
 ## Uyarılar ve bildirimler
 
-- **Bildirimler:** "Seni beklediğinde bildir" ve "Bitirdiğinde bildir" ayarları **Ayarlar** sekmesinde. "Bitti" bildirimi, pencere öndeyken gönderilmez. Bekleyen oturumlar üst çubuktaki **Bekleyen** düğmesinde de listelenir.
+- **Bildirimler:** "Seni beklediğinde bildir" ve "Bitirdiğinde bildir" ayarları **Ayarlar** sekmesinde. "Bitti" bildirimi, pencere öndeyken gönderilmez; arka planda hâlâ çalışan bir komut varsa bildirim bunu söyler. Bekleyen oturumlar üst çubuktaki **Bekleyen** düğmesinde de listelenir.
 - **Zorlanma uyarısı:** Bir Claude Code oturumunun başlattığı bir işlem (test, sunucu, derleme…) uzun süre bir işlemci çekirdeğinin neredeyse tamamını (varsayılan: %90, 15 saniye) ya da belleğin büyük kısmını (varsayılan: %30) kullanırsa pencerenin kenarlarında kırmızı ışık yanıp söner, sağ altta bir kart çıkar ve masaüstü bildirimi gelir. Karttan işlemi durdurabilir ya da o programı yok sayabilirsiniz. Oturumlarla ilgisi olmayan programlar uyarı vermez. Sınırlar Ayarlar'dan değiştirilir.
 - **Kullanım limitleri:** Pro / Max planının 5 saatlik ve haftalık limitinin ne kadarının kullanıldığı ve ne zaman sıfırlanacağı üst çubukta görünür; %80 ve %95'te bildirim gelir. Açmak için **Ayarlar → Kullanım limitleri → Etkinleştir**: Agentinan `~/.claude/settings.json` dosyasına (yedeğini alarak) bir `statusLine` ekler. Kaldırınca eski hali geri gelir.
 - **Bugünün toplamı:** Üst çubukta, kapanmış oturumlar da dahil, model bazında token ve tahmini maliyet. Maliyet API liste fiyatlarıyla hesaplanan bir tahmindir; Pro ya da Max aboneliğinde bu tutarı ödemezsiniz.

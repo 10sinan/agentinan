@@ -1,5 +1,6 @@
 // "Bitince gönder": commands waiting for a session to finish what it is doing. When a session Agentinan drives goes
-// from busy to idle, the first command in its queue is sent as a new prompt; the next one waits for the next finish.
+// from busy to idle (or shell, see atPrompt), the first command in its queue is sent as a new prompt; the next one
+// waits for the next finish.
 // A session that stops to ask something (waiting) gets nothing: the question comes first.
 // The queues are kept in a file, so they survive a restart of Agentinan (resumed sessions keep their id).
 const fs = require('fs');
@@ -9,6 +10,11 @@ const { promptLine, MAX_PROMPT } = require('./promptline');
 const MAX_ITEMS = 10; // per session
 const MAX_LEN = MAX_PROMPT; // per command, like the command box
 const MAX_SESSIONS = 50;
+
+// Claude is done and takes the next prompt. "shell": done too, but a command it started still runs in the background
+// (a dev server may never end, so waiting for idle could take forever).
+const atPrompt = (status) => status === 'idle' || status === 'shell';
+const turnEnded = (was, now) => was === 'busy' && atPrompt(now);
 
 const cleanText = (t) => (typeof t === 'string' ? promptLine(t) : ''); // one line, no control characters
 const validId = (id) => typeof id === 'string' && /^[\w.:-]{1,200}$/.test(id);
@@ -66,7 +72,7 @@ class CommandQueue {
   }
 
   // Called with each snapshot's sessions. Returns the commands to send now ([{ id, control, text }]) and takes them
-  // off their queues: one per session that has just finished (busy → idle) and that Agentinan can type into.
+  // off their queues: one per session that has just finished (turnEnded) and that Agentinan can type into.
   due(sessions) {
     const out = [];
     for (const s of sessions || []) {
@@ -74,7 +80,7 @@ class CommandQueue {
       this.last.set(s.id, s.status);
       const list = this.q.get(s.id);
       if (!list || !list.length || !s.control || s.dormant) continue;
-      if (was === 'busy' && s.status === 'idle') out.push({ id: s.id, control: s.control, text: list.shift() });
+      if (turnEnded(was, s.status)) out.push({ id: s.id, control: s.control, text: list.shift() });
       if (!list.length) this.q.delete(s.id);
     }
     if (out.length) this.save();
@@ -82,4 +88,4 @@ class CommandQueue {
   }
 }
 
-module.exports = { CommandQueue, MAX_ITEMS, MAX_LEN };
+module.exports = { CommandQueue, atPrompt, turnEnded, MAX_ITEMS, MAX_LEN };

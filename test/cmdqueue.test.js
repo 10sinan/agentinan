@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { CommandQueue, MAX_ITEMS, MAX_LEN } = require('../src/cmdqueue');
+const { CommandQueue, atPrompt, turnEnded, MAX_ITEMS, MAX_LEN } = require('../src/cmdqueue');
 
 const S = (status, extra = {}) => ({ id: 'abc', control: 'bg:abc', status, ...extra });
 
@@ -17,6 +17,24 @@ test('a queued command goes out when the session finishes, one per finish', () =
   q.due([S('busy')]);
   assert.deepStrictEqual(q.due([S('idle')]).map((x) => x.text), ['then commit']);
   assert.deepStrictEqual(q.list('abc'), []);
+});
+
+test('a session whose background command still runs has finished its turn too', () => {
+  const q = new CommandQueue(null);
+  q.add('abc', 'one');
+  q.add('abc', 'two');
+  q.due([S('busy')]);
+  assert.deepStrictEqual(q.due([S('shell')]).map((x) => x.text), ['one']);
+  assert.deepStrictEqual(q.due([S('idle')]), [], 'the background command ended: that is not another finish');
+  q.due([S('busy')]);
+  assert.deepStrictEqual(q.due([S('shell')]).map((x) => x.text), ['two']);
+});
+
+test('what counts as the end of a turn', () => {
+  assert.ok(turnEnded('busy', 'idle') && turnEnded('busy', 'shell'));
+  for (const [was, now] of [['shell', 'idle'], ['idle', 'shell'], ['waiting', 'idle'], ['shell', 'busy'], ['busy', 'waiting'], [undefined, 'idle']])
+    assert.ok(!turnEnded(was, now), `${was} → ${now}`);
+  assert.deepStrictEqual(['idle', 'shell', 'busy', 'waiting', 'sleeping'].filter(atPrompt), ['idle', 'shell']);
 });
 
 test('a question first: waiting, dormant or not driven by Agentinan gets nothing', () => {
