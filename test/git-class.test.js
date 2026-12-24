@@ -36,6 +36,7 @@ test('repos finds the repository root from a subfolder and counts changes', asyn
   fs.writeFileSync(path.join(work, 'new.txt'), 'n');
   const g = new Git();
   const repos = await g.repos([path.join(work, 'sub'), work, '/nonexistent', 'relative/path']);
+  assert.deepStrictEqual(repos[0].dirs, [path.join(work, 'sub'), work], 'the folders it was found from');
   assert.strictEqual(repos.length, 1);
   assert.strictEqual(repos[0].root, work);
   assert.strictEqual(repos[0].branch, 'main');
