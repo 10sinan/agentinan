@@ -913,6 +913,7 @@ function applySettings() {
   $('restoreShells').checked = settings.restoreShells !== false;
   $('xpOn').checked = settings.xp !== false;
   $('nXp').checked = settings.notifyXp !== false;
+  $('rankColors').checked = settings.rankColors !== false;
   document.body.classList.toggle('no-xp', settings.xp === false);
   if (settings.xp === false && tab === 'xp') setTab('map');
   renderKeys();
@@ -1018,6 +1019,7 @@ $('restoreOwn').onchange = () => saveSettings({ restoreOwn: $('restoreOwn').chec
 $('restoreShells').onchange = () => saveSettings({ restoreShells: $('restoreShells').checked });
 $('xpOn').onchange = () => saveSettings({ xp: $('xpOn').checked });
 $('nXp').onchange = () => saveSettings({ notifyXp: $('nXp').checked });
+$('rankColors').onchange = () => saveSettings({ rankColors: $('rankColors').checked });
 
 // ---------- keyboard shortcuts ----------
 const KEY_DEFAULTS = { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' };

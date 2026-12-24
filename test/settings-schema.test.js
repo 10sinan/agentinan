@@ -16,6 +16,11 @@ test('valid values pass through unchanged', () => {
   assert.deepEqual(sanitize(p), p);
 });
 
+test('rankColors: on or off', () => {
+  assert.deepStrictEqual(sanitize({ rankColors: false }), { rankColors: false });
+  assert.deepStrictEqual(sanitize({ rankColors: 'yes' }), {});
+});
+
 test('unknown keys are dropped, including prototype tricks', () => {
   const out = sanitize(JSON.parse('{"evil":1,"__proto__":{"x":1},"constructor":{"y":1},"trayKeep":true}'));
   assert.deepEqual(out, { trayKeep: true });

@@ -26,6 +26,11 @@ test('levelOf: exactly on a threshold is the next level, one below is not', () =
   assert.strictEqual(levelOf(startOf(3) + 0.9).into, 0, 'fractions are cut');
 });
 
+test('a good week reaches the top rank: 15 000 XP, and each level costs a little more than the last', () => {
+  assert.strictEqual(startOf(25), 15000);
+  for (let n = 1; n < 40; n++) assert.ok(need(n + 1) > need(n) && need(n + 1) - need(n) <= 50, `level ${n}`);
+});
+
 test('ranks change exactly at levels 3, 5, 8, 12, 16, 20 and 25', () => {
   const rankAt = (n) => levelOf(startOf(n)).rank;
   const pairs = [[1, 'Toz Bulutu'], [2, 'Toz Bulutu'], [3, 'Asteroit'], [4, 'Asteroit'], [5, 'Ay'], [7, 'Ay'], [8, 'Gezegen'], [12, 'Yıldız'], [16, 'Süpernova'], [20, 'Galaksi'], [24, 'Galaksi'], [25, 'Kara Delik'], [40, 'Kara Delik']];

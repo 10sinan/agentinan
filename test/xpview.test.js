@@ -22,6 +22,14 @@ test('bodyRadius: +5 per rank, and a little more inside a rank', () => {
   assert.strictEqual(V.bodyRadius(100, RANKS), V.bodyRadius(1000, RANKS), 'the top rank stops growing');
 });
 
+test('rankTint: one colour pair per rank, the same inside a rank', () => {
+  const tints = RANKS.map((x) => V.rankTint(x.level, RANKS));
+  assert.strictEqual(new Set(tints.map((t) => t.accent)).size, RANKS.length);
+  for (const t of tints) assert.ok(/^#[0-9a-f]{6}$/.test(t.accent) && /^#[0-9a-f]{6}$/.test(t.accent2));
+  assert.strictEqual(V.rankTint(11, RANKS), V.rankTint(8, RANKS));
+  assert.strictEqual(V.rankTint(99, RANKS), V.rankTint(25, RANKS));
+});
+
 test('bodyRadius never shrinks on a level-up, also when it reaches a new rank', () => {
   for (let l = 2; l <= 40; l++) assert.ok(V.bodyRadius(l, RANKS) > V.bodyRadius(l - 1, RANKS) || l > 30, `level ${l} is bigger than ${l - 1}`);
   assert.ok(V.bodyRadius(8, RANKS) > V.bodyRadius(7, RANKS), 'Gezegen is bigger than the last Ay level');

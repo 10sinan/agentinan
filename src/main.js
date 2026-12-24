@@ -44,6 +44,7 @@ const DEFAULTS = {
   restoreShells: true, // reopen the drawer's terminals (same folders, fresh shells) when it starts again
   xp: true, // the XP tab: weekly seasons, levels and badges worked out from the transcripts
   notifyXp: true, // a notification on a level-up or a new badge
+  rankColors: true, // the page's accent colour follows the Sezon rank
   keys: { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' }, // keyboard shortcuts, changeable in Settings
   uiScale: 100, // the whole window's text size, %
   termFont: 13, // the terminals' font, px

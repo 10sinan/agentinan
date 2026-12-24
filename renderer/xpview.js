@@ -9,6 +9,20 @@
     return i;
   }
 
+  // The page's accent colours for each rank, lowest first (renderer/themes.js tint()). Kept away from the status
+  // colours (busy orange, waiting red, idle blue), which stay the theme's.
+  const RANK_TINTS = [
+    { accent: '#9fb0cf', accent2: '#c3cde0' }, // Toz Bulutu: dusty blue-grey
+    { accent: '#d99a6c', accent2: '#e8bd9a' }, // Asteroit: copper
+    { accent: '#d5dbe8', accent2: '#aebbd6' }, // Ay: silver
+    { accent: '#7fd069', accent2: '#b5e38f' }, // Gezegen: green
+    { accent: '#f2d14e', accent2: '#ffe79a' }, // Yıldız: gold
+    { accent: '#ff8fd6', accent2: '#ffb8e6' }, // Süpernova: pink
+    { accent: '#b184ff', accent2: '#d3b5ff' }, // Galaksi: violet
+    { accent: '#4ff0cf', accent2: '#c79bff' }, // Kara Delik: turquoise and violet
+  ];
+  const rankTint = (level, ranks) => RANK_TINTS[Math.min(rankIndex(level, ranks), RANK_TINTS.length - 1)];
+
   // the body's radius: bigger with every rank and, a little, with every level inside it. The growth inside a rank
   // stays under the 5 px a new rank adds, so a level-up never makes the body smaller.
   function bodyRadius(level, ranks) {
@@ -82,7 +96,7 @@
     return { seen, toast, levelUp, badges };
   }
 
-  const api = { rankIndex, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
+  const api = { rankIndex, rankTint, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

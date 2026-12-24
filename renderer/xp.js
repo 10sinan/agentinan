@@ -784,11 +784,29 @@
     });
   }
 
+  // the page's accent colour follows the rank (Settings → Renk unvanla değişsin); until the settings are here, the
+  // colours of the last run stay
+  function tint() {
+    const on = D.settings().rankColors;
+    if (on === false || off()) window.themes.tint(null);
+    else if (on && data) window.themes.tint(V.rankTint(data.season.level, ranks()));
+  }
+
+  // a ring of light in the rank's colour that runs over the page once
+  function wave() {
+    if (calm() || document.hidden) return;
+    const el = document.createElement('i');
+    el.className = 'sz-wave';
+    el.addEventListener('animationend', () => el.remove());
+    document.body.appendChild(el);
+  }
+
   // ---------- level up: a notice at the top that goes away by itself ----------
   // The small body in it changes from the old rank's to the new one's; it never covers the screen.
   function levelUp(from, to) {
     if (off()) return;
-    document.querySelector('.sz-lvl')?.remove();
+    document.querySelectorAll('.sz-lvl, .sz-wave').forEach((e) => e.remove());
+    wave();
     const fromRank = ranks()[rankIndex(from.level)].name;
     const changed = fromRank !== to.rank;
     const el = document.createElement('div');
@@ -883,6 +901,8 @@
     window.xpLast = x;
     window.dispatchEvent(new CustomEvent('dash:xp', { detail: x })); // the map's sun grows with the level
 
+    tint();
+
     // a level or a badge is celebrated once (renderer/xpview.js celebrate())
     const c = V.celebrate(seen, x, prev);
     seen = c.seen;
@@ -964,6 +984,7 @@
   window.addEventListener('dash:settings', () => {
     if (off()) handle(null);
     else if (!data) api.xp().then(handle);
+    tint();
   });
 
   // for trying the effects by hand (and the screenshot test): xpDemo('levelup' | 'badge' | 'comet')

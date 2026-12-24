@@ -84,6 +84,22 @@ async function checks({ map, sessions }) {
     if (label.offsetWidth > innerWidth / 2) throw new Error('the label is stretched over the window');
   });
 
+  await check('the page takes the colour of the rank, and a level-up sends one wave', async () => {
+    const accent = () => document.documentElement.style.getPropertyValue('--accent');
+    const theme = window.themes.list.find((t) => t.id === D.settings().theme).accent;
+    await until(() => window.xpLast, 'the XP data');
+    const x = window.xpLast;
+    equal(accent(), window.xpView.rankTint(x.season.level, x.ranks).accent, 'accent with rank colours');
+    if (accent() === theme) throw new Error('the rank has the colour of the theme');
+    $('rankColors').click();
+    await until(() => accent() === theme, "the theme's own colour with rank colours off");
+    $('rankColors').click();
+    await until(() => accent() !== theme, 'the rank colour again');
+    window.xpDemo('levelup');
+    equal(document.querySelectorAll('.sz-wave').length, 1, 'waves');
+    await until(() => !document.querySelector('.sz-wave'), 'the wave is gone');
+  });
+
   await check('a profile filters the sessions', async () => {
     tab('chat');
     pick('web');
