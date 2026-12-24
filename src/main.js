@@ -15,7 +15,7 @@ const { isDirectory } = require('./safepath');
 const { sanitize } = require('./settings-schema');
 const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
-const { CommandQueue } = require('./cmdqueue');
+const { CommandQueue, atPrompt } = require('./cmdqueue');
 const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
 const { promptLine } = require('./promptline');
 
@@ -376,7 +376,7 @@ function poll() {
       if (!was || was === s.status) continue;
       if (s.status === 'waiting' && settings.notifyWaiting) {
         notify(`${s.name} seni bekliyor`, s.waitingFor ? `Bekliyor: ${s.waitingFor}` : 'Onay ya da cevap gerekiyor', s.id);
-      } else if (was === 'busy' && s.status === 'idle' && settings.notifyDone && !focused) {
+      } else if (was === 'busy' && atPrompt(s.status) && settings.notifyDone && !focused) {
         notify(`${s.name} bitirdi`, s.lastText || 'Sıra sende', s.id);
       }
     }
@@ -492,14 +492,14 @@ if (!app.requestSingleInstanceLock()) {
         return { error: e.message || String(e) };
       }
     };
-    // Queue a command for when the session finishes; one that is already idle gets it right away.
+    // Queue a command for when the session finishes; one that is already at its prompt gets it right away.
     ipcMain.handle(
       'queue:add',
       wrap((id, text) => {
         const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
         if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
         if (!promptLine(text)) throw new Error('Komut boş');
-        if (s.status === 'idle' && !s.dormant && !cmdQueue.list(id).length) {
+        if (atPrompt(s.status) && !s.dormant && !cmdQueue.list(id).length) {
           terminals.sendLine(s.control, text);
           return { sent: true };
         }
