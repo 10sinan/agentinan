@@ -145,6 +145,7 @@ class Transcript {
     this.customTitle = null;
     this.lastPrompt = '';
     this.lastPromptAt = 0; // when the latest prompt was typed: the start of the current turn
+    this.lastReplyAt = 0; // Claude's latest reply; error notices Claude Code writes itself (a limit, a failed request) don't count
     this.lastText = '';
     this.chat = []; // { you, at, claude, claudeAt }: the latest turns, for the Sohbet view
     this.chatRev = 0; // grows whenever chat changes, so the page knows when to ask for it again
@@ -247,6 +248,7 @@ class Transcript {
     const m = j.message || {};
     if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     this.mark(ts);
+    if (ts && !j.isSidechain && m.model !== '<synthetic>') this.lastReplyAt = Math.max(this.lastReplyAt, ts);
     if (typeof m.model === 'string' && m.model && m.model !== '<synthetic>') this.model = m.model;
     if (m.id && m.usage && m.model !== '<synthetic>') {
       const u = usageOf(m.usage);
@@ -657,6 +659,7 @@ class Collector {
       context: t ? t.context : 0,
       lastPrompt: t ? t.lastPrompt : '',
       lastPromptAt: t ? t.lastPromptAt : 0,
+      lastReplyAt: t ? t.lastReplyAt : 0,
       lastText: t ? t.lastText : '',
       chatRev: t ? t.chatRev : 0,
       recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],
