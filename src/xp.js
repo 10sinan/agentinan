@@ -157,8 +157,9 @@ const weekStart = (ms) => {
 };
 
 // ---- levels ----
-// Reaching level n+1 from n takes need(n) XP; the first levels come quickly, later ones slower.
-const need = (n) => Math.round((60 * Math.pow(n, 1.35)) / 10) * 10;
+// Reaching level n+1 from n takes need(n) XP: each level costs 50 more than the last. The top rank (level 25) is at
+// 15 000 XP, which a busy week reaches.
+const need = (n) => 50 * n;
 const RANKS = [
   [1, 'Toz Bulutu'],
   [3, 'Asteroit'],

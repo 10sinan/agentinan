@@ -224,7 +224,8 @@
     }),
   ];
 
-  let current = THEMES[0];
+  let current = THEMES[0]; // with the rank's colours in it, when there are any
+  let rank = null; // { accent, accent2 } from the Sezon rank (tint()), over the theme's own
 
   // xterm.js theme object (transparent background so the glass shows through)
   function xtermTheme(t = current) {
@@ -239,7 +240,8 @@
   }
 
   function applyTheme(id) {
-    current = THEMES.find((t) => t.id === id) || THEMES[0];
+    const theme = THEMES.find((t) => t.id === id) || THEMES[0];
+    current = rank ? { ...theme, ...rank, onAccent: '#0b0d1a' } : theme;
     const t = current;
     const css = {
       '--bg': t.bg,
@@ -259,11 +261,27 @@
     return t;
   }
 
-  window.themes = { list: THEMES, apply: applyTheme, current: () => current, xterm: xtermTheme };
+  // The accent colours of the Sezon rank over the theme's; null: the theme's own. Kept for the next start, like the theme.
+  function tint(t) {
+    if ((t && t.accent) === (rank && rank.accent)) return;
+    rank = t ? { accent: t.accent, accent2: t.accent2 } : null;
+    applyTheme(current.id);
+    try {
+      if (rank) localStorage.setItem('rankTint', JSON.stringify(rank));
+      else localStorage.removeItem('rankTint');
+    } catch {}
+  }
+
+  window.themes = { list: THEMES, apply: applyTheme, tint, current: () => current, xterm: xtermTheme };
 
   // Apply the last theme right away (before the settings arrive) so the page never flashes the default colours.
   try {
+    const hex = (c) => /^#[0-9a-f]{6}$/.test(c);
+    const t = JSON.parse(localStorage.getItem('rankTint'));
+    if (t && hex(t.accent) && hex(t.accent2)) rank = { accent: t.accent, accent2: t.accent2 };
+  } catch {}
+  try {
     const saved = localStorage.getItem('theme');
-    if (saved) applyTheme(saved);
+    if (saved || rank) applyTheme(saved);
   } catch {}
 })();
