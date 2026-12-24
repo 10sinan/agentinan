@@ -175,6 +175,12 @@ function rankOf(level) {
   for (const [l, name] of RANKS) if (level >= l) r = name;
   return r;
 }
+// the XP at which `level` starts
+function xpAt(level) {
+  let xp = 0;
+  for (let n = 1; n < level; n++) xp += need(n);
+  return xp;
+}
 function levelOf(xp) {
   let level = 1;
   let rest = Math.max(0, Math.floor(xp));
@@ -418,7 +424,7 @@ function score(allEvents, now = Date.now()) {
       earnedAt: earned.get(b.id) || null,
     })),
     xpTable: { ...XP, fileCap: FILE_CAP },
-    ranks: RANKS.map(([level, name]) => ({ level, name })), // the ladder on the Sezon tab, lowest first
+    ranks: RANKS.map(([level, name]) => ({ level, name, xp: xpAt(level) })), // the ladder on the Sezon tab, lowest first
     // today's quests with their progress
     quests: (() => {
       const d = days.get(dayKey(now));

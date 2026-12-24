@@ -23,6 +23,13 @@
   ];
   const rankTint = (level, ranks) => RANK_TINTS[Math.min(rankIndex(level, ranks), RANK_TINTS.length - 1)];
 
+  // The list of ranks on the Sezon tab: each with its colour and whether it is passed ('done'), the current one ('now')
+  // or still to come ('next').
+  function ladder(level, ranks) {
+    const at = rankIndex(level, ranks);
+    return ranks.map((r, i) => ({ ...r, accent: rankTint(r.level, ranks).accent, state: i < at ? 'done' : i === at ? 'now' : 'next' }));
+  }
+
   // the body's radius: bigger with every rank and, a little, with every level inside it. The growth inside a rank
   // stays under the 5 px a new rank adds, so a level-up never makes the body smaller.
   function bodyRadius(level, ranks) {
@@ -96,7 +103,7 @@
     return { seen, toast, levelUp, badges };
   }
 
-  const api = { rankIndex, rankTint, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
+  const api = { rankIndex, rankTint, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

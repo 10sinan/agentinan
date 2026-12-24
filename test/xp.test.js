@@ -154,6 +154,7 @@ test('the rank ladder for the Sezon tab: lowest first, and the season rank is on
   assert.strictEqual(x.ranks[0].level, 1);
   assert.ok(x.ranks.some((r) => r.name === x.season.rank));
   for (const xp of [0, 500, 5000, 50000]) assert.ok(x.ranks.some((r) => r.name === levelOf(xp).rank));
+  for (const r of x.ranks) assert.deepStrictEqual([levelOf(r.xp).level, levelOf(r.xp).into], [r.level, 0], `${r.name} starts exactly at its XP`);
 });
 
 test('daily quests: three a day on different counters, the same all day; done once, XP on top of the day', () => {
