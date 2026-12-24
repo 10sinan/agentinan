@@ -82,3 +82,38 @@ test('a background session whose process is gone is described as sleeping, from 
   assert.strictEqual(c.dormant({ id: '../x', jobId: 'aaaaaaaa', cwd }), null);
   assert.strictEqual(c.dormant({ id: SID, jobId: 'a;rm -rf', cwd }), null);
 });
+
+test('the 15-second day scan keeps an earlier day\'s subagent transcripts only while their session is shown', () => {
+  fs.rmSync(sessDir, { recursive: true, force: true });
+  fs.mkdirSync(sessDir);
+  sessionFile(process.pid);
+  const sub = path.join(projDir, SID, 'subagents', 'agent-old.jsonl');
+  fs.mkdirSync(path.dirname(sub), { recursive: true });
+  fs.writeFileSync(sub, reply.replace('"m1"', '"m2"') + '\n');
+  const old = new Date(Date.now() - 3 * 86400_000);
+  fs.utimesSync(sub, old, old);
+  const c = new Collector();
+  const scan = () => {
+    c.lastDayScan = 0; // the next snapshot scans again
+    return c.snapshot();
+  };
+  assert.strictEqual(c.snapshot().sessions[0].tokens.output, 100);
+  const t = c.transcripts.get(sub);
+  assert.ok(t);
+  assert.strictEqual(scan().sessions[0].tokens.output, 100);
+  assert.strictEqual(c.transcripts.get(sub), t); // same object: not read from the start again
+
+  // a sleeping session is described after snapshot() returns; its subagents are kept as well
+  fs.rmSync(path.join(sessDir, `${process.pid}.json`));
+  const asleep = { id: SID, jobId: 'aaaaaaaa', cwd, name: 'uyuyan', at: 1 };
+  c.snapshot();
+  c.dormant(asleep);
+  scan();
+  c.dormant(asleep);
+  assert.strictEqual(c.transcripts.get(sub), t);
+
+  // the session is gone: forgotten at the next scan
+  c.snapshot();
+  scan();
+  assert.strictEqual(c.transcripts.has(sub), false);
+});

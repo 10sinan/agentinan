@@ -346,6 +346,7 @@ class Collector {
   constructor() {
     this.transcripts = new Map(); // file → Transcript
     this.fileOf = new Map(); // sessionId → transcript file
+    this.shownSubs = new Set(); // subagent transcripts of the sessions described since the last snapshot began
     this.lastDayScan = 0;
   }
 
@@ -476,6 +477,7 @@ class Collector {
       if (!n.endsWith('.jsonl')) continue;
       const f = path.join(dir, n);
       const t = this.transcript(f);
+      this.shownSubs.add(f);
       const meta = readJSON(f.replace(/\.jsonl$/, '.meta.json')) || {};
       let mtime = 0;
       try {
@@ -510,10 +512,11 @@ class Collector {
       }
     };
     walk(PROJ_DIR, 0);
-    // forget transcripts from earlier days that no running session uses (keeps memory and per-poll work flat)
-    const live = new Set(this.fileOf.values());
+    // forget transcripts from earlier days that no session on screen uses (keeps memory and per-poll work flat); the
+    // subagents of a shown session stay, or the next poll would read each of them again from the start
+    const live = new Set([...this.fileOf.values(), ...this.shownSubs]);
     for (const [file, t] of this.transcripts) {
-      if (live.has(file)) continue; // a live session's subagent files are read again on the next poll
+      if (live.has(file)) continue;
       try {
         if (fs.statSync(file).mtimeMs >= start.getTime()) continue;
       } catch {}
@@ -682,6 +685,7 @@ class Collector {
       this.lastDayScan = now;
       this.scanToday();
     }
+    this.shownSubs.clear(); // filled again below, and by dormant() for the sleeping sessions
 
     let files = [];
     try {
