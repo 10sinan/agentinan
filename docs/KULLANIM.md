@@ -114,9 +114,9 @@ Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesapl
 - **Sezon:** Her pazartesi yenisi başlar: XP ve seviye sıfırlanır, rozetler kalıcıdır.
 - **Gök cismi:** Seviyeniz unvanla birlikte değişen bir gök cismidir (Toz Bulutu → Asteroit → Ay → Gezegen → Yıldız → Süpernova → Galaksi → Kara Delik). Etrafındaki yörüngede dönen kuyruklu yıldız sonraki seviyeye ne kadar kaldığını gösterir.
 - **Renk:** Düğmeler, seçili sekme ve vurgular unvanın rengini alır; her yeni unvan yeni bir renk getirir, pazartesi baştan başlar. "Çalışıyor / Seni bekliyor / Boşta" renkleri temada kalır. **Ayarlar → Renk unvanla değişsin** ile kapatılabilir.
-- **Seviyeler:** Her seviye bir öncekinden 50 XP fazla ister; en yüksek unvan Kara Delik (seviye 25) 15.000 XP'dedir.
+- **Seviyeler:** Her seviye bir öncekinden 50 XP fazla ister; en yüksek unvan Kara Delik (seviye 25) 15.000 XP'dedir. Sol alttaki **Unvanlar** listesi bütün unvanları, başladıkları seviyeyi ve XP'yi gösterir; geçtikleriniz işaretli, bulunduğunuz unvan parlaktır.
 - **Günlük görevler:** Her gün üç küçük hedef ("2 commit at", "5 görev bitir" gibi); biten görev ek XP verir ve bildirim gelir.
-- **Sayfa:** Solda gök cismi, seviye ve kısa bir bilgi listesi; sağda bugünün görevleri, haftanın XP çubukları, son olaylar ve rozetler (**tümü** ile kazanılmayanlar da sönük görünür). Son olaylarda bir satıra tıklayınca o projenin gezegeni haritada açılır.
+- **Sayfa:** Solda gök cismi, seviye, kısa bir bilgi listesi ve unvanlar; sağda bugünün görevleri, haftanın XP çubukları, son olaylar ve rozetler (**tümü** ile kazanılmayanlar da sönük görünür). Son olaylarda bir satıra tıklayınca o projenin gezegeni haritada açılır.
 - **Hareket:** XP kazanınca sayı yukarı sayar ve işin yapıldığı yerden bir kuyruklu yıldız uçar. Seviye atlayınca üstte kısa bir bildirim çıkar ve ekrandan bir kez unvanın renginde bir ışık dalgası geçer; yeni rozetin amblemi yerine uçar.
 - **Ayarlar → Sezon ve rozetler**'den kapatılabilir.
 

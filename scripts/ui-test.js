@@ -100,6 +100,17 @@ async function checks({ map, sessions }) {
     await until(() => !document.querySelector('.sz-wave'), 'the wave is gone');
   });
 
+  await check('Sezon lists every rank and marks the one you are in', async () => {
+    tab('xp');
+    const x = window.xpLast;
+    await until(() => document.querySelectorAll('#szRanks li').length === x.ranks.length, 'every rank');
+    const now = document.querySelectorAll('#szRanks li.now');
+    equal(now.length, 1, 'marked ranks');
+    equal(now[0].querySelector('b').textContent, x.season.rank, 'the marked rank');
+    equal(document.querySelector('.sz-prog').offsetHeight, 6, 'height of the progress bar above the list');
+    equal(document.querySelectorAll('#szRanks li.done').length, x.ranks.filter((r) => r.level < x.season.level && r.name !== x.season.rank).length, 'passed ranks');
+  });
+
   await check('a profile filters the sessions', async () => {
     tab('chat');
     pick('web');

@@ -22,6 +22,16 @@ test('bodyRadius: +5 per rank, and a little more inside a rank', () => {
   assert.strictEqual(V.bodyRadius(100, RANKS), V.bodyRadius(1000, RANKS), 'the top rank stops growing');
 });
 
+test('ladder: the ranks passed, the one you are in, and the ones to come', () => {
+  const states = (level) => V.ladder(level, RANKS).map((r) => r.state).join(' ');
+  assert.strictEqual(states(1), 'now next next next next next next next');
+  assert.strictEqual(states(9), 'done done done now next next next next');
+  assert.strictEqual(states(12), 'done done done done now next next next', 'exactly on the threshold');
+  assert.strictEqual(states(99), 'done done done done done done done now');
+  const [first] = V.ladder(1, RANKS);
+  assert.deepStrictEqual([first.name, first.level, first.accent], ['r0', 1, V.rankTint(1, RANKS).accent]);
+});
+
 test('rankTint: one colour pair per rank, the same inside a rank', () => {
   const tints = RANKS.map((x) => V.rankTint(x.level, RANKS));
   assert.strictEqual(new Set(tints.map((t) => t.accent)).size, RANKS.length);

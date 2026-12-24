@@ -424,6 +424,8 @@
           <div class="sz-line" id="szLine"></div>
           <div class="sz-prog"><i id="szBar"></i></div>
           <dl class="sz-meta" id="szMeta"></dl>
+          <h3 class="sz-ranks-head">Unvanlar</h3>
+          <ol class="sz-ranks" id="szRanks"></ol>
         </aside>
         <div class="sz-main">
           <div class="sz-row">
@@ -513,6 +515,16 @@
       ['Toplam', `${fmt(l.xp || 0)} XP`, l.bestWeekLevel ? `En iyi sezon: seviye ${l.bestWeekLevel}` : ''],
     ];
     $('szMeta').innerHTML = rows.map(([k, v, tip]) => `<dt>${k}</dt><dd${tip ? ` title="${esc(tip)}"` : ''}>${v}</dd>`).join('');
+  }
+
+  // every rank with the level and the XP it starts at; the current one is marked, the passed ones ticked
+  function renderRanks(x) {
+    $('szRanks').innerHTML = V.ladder(x.season.level, x.ranks)
+      .map(
+        (r) => `<li class="${r.state}" style="--c:${r.accent}"${r.state === 'now' ? ' aria-current="step"' : ''}>
+          <i>${r.state === 'done' ? icon('check') : ''}</i><b>${esc(r.name)}</b><span>seviye ${r.level}</span><em>${fmt(r.xp)} XP</em></li>`,
+      )
+      .join('');
   }
 
   // today's three quests, one per line; a small ring fills (CSS transition) when its count changes
@@ -632,6 +644,7 @@
     } else sky.target = frac;
     skyRun();
     renderHero(x, prev);
+    renderRanks(x);
     renderQuests(x);
     renderWeek(x);
     renderLog(x, prev);
