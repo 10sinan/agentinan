@@ -46,6 +46,17 @@ test('a turn that starts and ends between two checks is a finished turn too', ()
   assert.deepStrictEqual(at('idle', 400, 450), [], 'a dismissed question is still not a finish');
 });
 
+test('finished: every session that has just finished, also without a queue, a control or being seen busy', () => {
+  const q = new CommandQueue(null);
+  const at = (...sessions) => (q.due(sessions), q.finished.map((s) => s.id));
+  const seen = S('busy', { id: 'seen', control: null });
+  const quick = (lastPromptAt, lastReplyAt) => S('idle', { id: 'quick', lastPromptAt, lastReplyAt });
+  assert.deepStrictEqual(at(seen, quick(100, 150)), []);
+  assert.deepStrictEqual(at({ ...seen, status: 'idle' }, quick(200, 150)), ['seen'], 'the quick one has no reply yet');
+  assert.deepStrictEqual(at({ ...seen, status: 'idle' }, quick(200, 250)), ['quick']);
+  assert.deepStrictEqual(at({ ...seen, status: 'idle' }, quick(200, 250)), [], 'told once');
+});
+
 test('a question first: waiting, dormant or not driven by Agentinan gets nothing', () => {
   const q = new CommandQueue(null);
   q.add('abc', 'x');

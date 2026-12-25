@@ -24,6 +24,7 @@ class CommandQueue {
     this.q = new Map(); // session id → [text]
     this.last = new Map(); // session id → status seen at the previous check
     this.turn = new Map(); // session id → lastPromptAt of the latest turn already dealt with
+    this.finished = []; // the sessions that had just finished at the latest due(), queue or not (the Ana agent sums them up)
     if (!file) return;
     try {
       const j = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -86,13 +87,16 @@ class CommandQueue {
   // Agentinan can type into.
   due(sessions) {
     const out = [];
+    this.finished = [];
     for (const s of sessions || []) {
       const was = this.last.get(s.id);
       this.last.set(s.id, s.status);
       const missed = this.missedTurn(s, was);
+      const done = (was === 'busy' && atPrompt(s.status)) || missed;
+      if (done) this.finished.push(s);
       const list = this.q.get(s.id);
       if (!list || !list.length || !s.control || s.dormant) continue;
-      if ((was === 'busy' && atPrompt(s.status)) || missed) out.push({ id: s.id, control: s.control, text: list.shift() });
+      if (done) out.push({ id: s.id, control: s.control, text: list.shift() });
       if (!list.length) this.q.delete(s.id);
     }
     if (out.length) this.save();

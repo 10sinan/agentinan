@@ -401,7 +401,6 @@ function poll() {
     for (const s of snap.sessions) {
       const was = prev.get(s.id);
       if (!was || was === s.status) continue;
-      if (was === 'busy' && atPrompt(s.status)) mainAgent?.finished(s);
       if (s.status === 'waiting' && settings.notifyWaiting) {
         notify(`${s.name} seni bekliyor`, s.waitingFor ? `Bekliyor: ${s.waitingFor}` : 'Onay ya da cevap gerekiyor', s.id);
       } else if (was === 'busy' && atPrompt(s.status) && settings.notifyDone && !focused) {
@@ -413,7 +412,9 @@ function poll() {
 
   // "Bitince gönder": a session that has just finished gets the next command waiting for it
   if (cmdQueue) {
-    for (const c of cmdQueue.due(snap.sessions)) {
+    const due = cmdQueue.due(snap.sessions);
+    for (const s of cmdQueue.finished) mainAgent?.finished(s); // also turns too quick to be seen busy
+    for (const c of due) {
       terminals.sendLine(c.control, c.text);
       const s = snap.sessions.find((x) => x.id === c.id);
       if (settings.notifyDone) notify(`${s ? s.name : 'Oturum'}: sıradaki komut gönderildi`, c.text, c.id);
