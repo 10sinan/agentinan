@@ -154,3 +154,23 @@ test('the queue goes on after a turn too quick to be seen busy, but not after a 
     fs.rmSync(file, { force: true });
   }
 });
+
+test('today: a reply copied into another transcript (a forked conversation) is counted once, like in the history', () => {
+  const day = (c) => c.snapshot().today;
+  const before = day(new Collector());
+  assert.strictEqual(before.output, 50);
+  const own = reply.replace('"m1"', '"m2"');
+  const copy = path.join(projDir, 'fork.jsonl');
+  fs.writeFileSync(copy, reply + '\n' + own + '\n');
+  try {
+    const c = new Collector();
+    const after = day(c);
+    assert.strictEqual(after.output, 100, 'm1 once, plus the reply only the fork has');
+    assert.strictEqual(after.tokens, 300);
+    assert.ok(Math.abs(after.cost - 2 * before.cost) < 1e-12);
+    assert.strictEqual(after.byModel['Sonnet 5.5'].output, 100);
+    assert.strictEqual(after.output, c.history(1).output);
+  } finally {
+    fs.rmSync(copy);
+  }
+});
