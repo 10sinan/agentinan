@@ -60,8 +60,8 @@ const PAGE = {
   profile: (v) => typeof v === 'string' && ID_RE.test(v), // the active one: 'tumu', 'genel' or a profile id
   keys,
 };
-// Only the main process sets these (the Source Control "add repository" dialog).
-const INTERNAL = { gitRepos: list(200, (p) => typeof p === 'string' && path.isAbsolute(p) && p.length <= 4096) };
+// Only the main process sets these (the Source Control "add repository" dialog, the Ana agent's Başlat and Durdur).
+const INTERNAL = { gitRepos: list(200, (p) => typeof p === 'string' && path.isAbsolute(p) && p.length <= 4096), mainAgent: bool };
 
 // A copy of `obj` with only the allowed keys whose values are valid. `internal` also allows main-only keys
 // (used when reading settings.json, which main wrote).

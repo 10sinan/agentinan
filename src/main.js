@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { Collector, CLAUDE_DIR } = require('./collector');
 const { XpTracker } = require('./xp');
-const { Terminals } = require('./terminals');
+const { Terminals, claudeBin, childEnv } = require('./terminals');
 const { Shells } = require('./shells');
 const { findLinks } = require('./links');
 const { Git } = require('./git');
@@ -18,6 +18,7 @@ const { ownSessionList } = require('./ownsessions');
 const { CommandQueue, atPrompt } = require('./cmdqueue');
 const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
 const { promptLine } = require('./promptline');
+const { MainAgent, recentSessions, runClaude } = require('./mainagent');
 
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto'); // native Wayland when available (Fedora's default session)
 // One data folder (~/.config/agentinan) for both `npm start` and the packaged app, whose name is "Agentinan":
@@ -45,6 +46,7 @@ const DEFAULTS = {
   xp: true, // the XP tab: weekly seasons, levels and badges worked out from the transcripts
   notifyXp: true, // a notification on a level-up or a new badge
   rankColors: true, // the page's accent colour follows the Sezon rank
+  mainAgent: false, // the Ana agent in the Sohbet tab: it uses tokens, so it is switched on there
   oddEvents: true, // the strange events of the highest ranks, on the map and the Sezon tab
   keys: { dock: 'Ctrl+Q', newSession: 'Ctrl+Shift+N' }, // keyboard shortcuts, changeable in Settings
   uiScale: 100, // the whole window's text size, %
@@ -322,6 +324,8 @@ const monitor = new Monitor();
 let hogs = [];
 let limits = null; // created once the app knows its data folder
 let cmdQueue = null; // "Bitince gönder" commands (src/cmdqueue.js), created with the data folder too
+let mainAgent = null; // the Ana agent in the Sohbet tab (src/mainagent.js), created with the data folder too
+let mainAgentDir = ''; // the empty folder its claude runs in
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
 
 // XP: recomputed at most every few seconds (only appended transcript lines are read); the page gets it when it changed.
@@ -361,10 +365,31 @@ function resendQueue() {
   win.webContents.send('snapshot', lastSnap);
 }
 
+function createMainAgent() {
+  const dir = path.join(app.getPath('userData'), 'main-agent');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    mainAgentDir = fs.realpathSync(dir); // as Claude Code reports it
+  } catch (e) {
+    console.error('main agent folder not created', e);
+  }
+  mainAgent = new MainAgent({
+    run: (prompt) => runClaude({ bin: claudeBin(), cwd: mainAgentDir, env: childEnv() }, prompt),
+    sessions: () => lastSnap?.sessions || [],
+    answerOf: (s) => collector.chat(s.id, s.cwd, 1).turns[0]?.claude,
+    changed: (state) => toWindow('main-agent', state),
+  });
+  if (settings.mainAgent) mainAgent.start(false);
+}
+
 function poll() {
   let snap;
   try {
-    snap = addDormant(annotate(collector.snapshot()));
+    snap = collector.snapshot();
+    // the Ana agent's own runs are registered like any session while they last (seconds): not one of the user's
+    if (mainAgentDir) snap.sessions = snap.sessions.filter((s) => s.cwd !== mainAgentDir);
+    addDormant(annotate(snap));
+    snap.recent = recentSessions(snap.sessions).map((s) => s.id); // "Şu an" above the Ana agent
     snap.links = findLinks(snap.sessions);
   } catch (e) {
     console.error('snapshot failed', e);
@@ -376,6 +401,7 @@ function poll() {
     for (const s of snap.sessions) {
       const was = prev.get(s.id);
       if (!was || was === s.status) continue;
+      if (was === 'busy' && atPrompt(s.status)) mainAgent?.finished(s);
       if (s.status === 'waiting' && settings.notifyWaiting) {
         notify(`${s.name} seni bekliyor`, s.waitingFor ? `Bekliyor: ${s.waitingFor}` : 'Onay ya da cevap gerekiyor', s.id);
       } else if (was === 'busy' && atPrompt(s.status) && settings.notifyDone && !focused) {
@@ -450,6 +476,7 @@ if (!app.requestSingleInstanceLock()) {
     loadSettings();
     limits = new Limits(app.getPath('userData'));
     cmdQueue = new CommandQueue(path.join(app.getPath('userData'), 'queue.json'));
+    createMainAgent();
     // every handler registered below (and later) only answers the app's own page
     guardIpc(ipcMain, path.join(__dirname, '..', 'renderer', 'index.html'), (ch, url) => console.error(`ipc '${ch}' refused from ${url}`));
     ipcMain.handle('settings:get', () => settings);
@@ -495,20 +522,42 @@ if (!app.requestSingleInstanceLock()) {
       }
     };
     // Queue a command for when the session finishes; one that is already at its prompt gets it right away.
+    const queueCommand = (id, text) => {
+      const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
+      if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
+      if (!promptLine(text)) throw new Error('Komut boş');
+      if (atPrompt(s.status) && !s.dormant && !cmdQueue.list(id).length) {
+        terminals.sendLine(s.control, text);
+        return { sent: true };
+      }
+      if (!cmdQueue.add(id, text)) throw new Error('Sıra dolu ya da komut boş');
+      resendQueue();
+      return { queued: cmdQueue.list(id).length };
+    };
+    ipcMain.handle('queue:add', wrap(queueCommand));
+    // The Ana agent: switched on and off here only, so the setting always matches what runs.
+    const switchMainAgent = (on) => {
+      if (on) mainAgent.start(true);
+      else mainAgent.stop();
+      settings.mainAgent = on;
+      saveSettings();
+      return true;
+    };
+    ipcMain.handle('main-agent:get', () => mainAgent.state());
+    ipcMain.handle('main-agent:start', wrap(() => switchMainAgent(true)));
+    ipcMain.handle('main-agent:stop', wrap(() => switchMainAgent(false)));
+    ipcMain.handle('main-agent:ask', wrap((text) => mainAgent.ask(String(text ?? ''))));
+    // A task it suggested, answered by the user: this is the only way one reaches a session.
     ipcMain.handle(
-      'queue:add',
-      wrap((id, text) => {
-        const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
-        if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
-        if (!promptLine(text)) throw new Error('Komut boş');
-        if (atPrompt(s.status) && !s.dormant && !cmdQueue.list(id).length) {
-          terminals.sendLine(s.control, text);
-          return { sent: true };
-        }
-        if (!cmdQueue.add(id, text)) throw new Error('Sıra dolu ya da komut boş');
-        resendQueue();
-        return { queued: cmdQueue.list(id).length };
-      }),
+      'main-agent:task',
+      wrap((messageId, taskId, text) =>
+        mainAgent.task(messageId, taskId, text === null ? null : String(text ?? ''), (id, line) => {
+          const s = liveSession(id);
+          if (!s.dormant || !s.control) return queueCommand(id, line).sent ? 'sent' : 'queued';
+          if (!terminals.sendLine(s.control, line)) throw new Error('Oturum uyandırılamadı'); // sleeping: wakes up with it
+          return 'sent';
+        }),
+      ),
     );
     ipcMain.handle(
       'queue:remove',
@@ -754,6 +803,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => (quitting = true));
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => {
+    mainAgent?.stop(); // a run in progress would outlive the app
     saveOwnSessions();
     terminals.disposeAll();
     shells.disposeAll();

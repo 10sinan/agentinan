@@ -65,7 +65,7 @@ const SHOTS = {
     await holdMap(innerWidth, ${SESSIONS.length});
     quiet(); scrub();
   })()`,
-  chat: () => `(async () => { window.dash.setTab('chat'); await wait(3000); quiet(); scrub(); })()`,
+  chat: () => `(async () => { window.dash.setTab('chat'); document.getElementById('maStart').click(); await wait(5000); quiet(); scrub(); })()`,
   // the map on the left, a session's terminal on the right (with fewer planets: the map has half the room)
   split: () => `(async () => {
     // nothing selected: the terminal shows the first session (weather-app) and the camera stays where it is

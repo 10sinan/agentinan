@@ -71,6 +71,44 @@ async function checks({ map, sessions }) {
     });
   }
 
+  await check('Sohbet: the Ana agent on the left, a task it suggests waits for Gönder', async () => {
+    tab('chat');
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+    if (box('.ma').right > box('.ch-side').left + 1) throw new Error('the two halves are not side by side');
+    if (Math.abs(box('.ma').width - box('.ch-side').width) > 2) throw new Error('the two halves are not the same width');
+    await until(() => document.querySelectorAll('#maNow .ma-row b').length >= sessions.filter((s) => s.status === 'busy' || s.status === 'waiting').length, 'the working sessions under Şu an');
+    if (texts('#maNow .ma-row b').includes('docs-site')) throw new Error('a session idle for long is listed');
+    equal(visible($('maForm')), false, 'the message box before Başlat');
+    $('maStart').click();
+    await until(() => document.querySelector('#maThread .ch-typing'), 'the first overview is being written');
+    for (const end = Date.now() + 1900; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) equal(names(D.fullSnap().sessions), all, 'sessions while the Ana agent runs');
+    await until(() => document.querySelector('#maThread .ch-msg.claude b'), 'the overview');
+    equal(document.querySelectorAll('.ma-task').length, 0, 'tasks nobody asked for');
+    $('maText').value = 'weather-app testleri çalıştırsın';
+    $('maForm').requestSubmit();
+    await until(() => document.querySelector('.ma-task [data-act="send"]'), 'the suggested task');
+    const target = D.fullSnap().sessions.find((s) => s.name === 'weather-app').id;
+    const queued = () => ((D.fullSnap().queue || {})[target] || []).join();
+    await new Promise((r) => setTimeout(r, 1800)); // a poll later still nothing went out
+    equal(queued(), '', 'commands sent without approval');
+    document.querySelector('.ma-task [data-act="edit"]').click();
+    const area = document.querySelector('.ma-task textarea');
+    area.value = 'düzenlenmiş görev';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    area.setSelectionRange(3, 3);
+    const before = document.querySelectorAll('#maThread .ch-msg.claude').length;
+    window.agentinan.mainAgent.ask('kim ne yapıyor?');
+    await until(() => document.querySelectorAll('#maThread .ch-msg.claude').length > before, 'an answer that comes while a task is edited');
+    const now = document.activeElement;
+    equal(`${now.closest('.ma-task') && now.value} ${now.selectionStart}`, 'düzenlenmiş görev 3', 'the text and cursor being edited');
+    now.closest('.ma-task').querySelector('[data-act="send"]').click();
+    await until(() => queued() === 'düzenlenmiş görev', 'the edited task waits for the busy session');
+    equal(document.querySelectorAll('.ma-task.done [data-act]').length, 0, 'buttons on an answered task');
+    await window.agentinan.queueRemove(target, 0);
+    $('maStop').click();
+    await until(() => visible($('maOff')) && !visible($('maForm')), 'switched off');
+  });
+
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {

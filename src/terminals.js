@@ -238,4 +238,4 @@ class Terminals {
   }
 }
 
-module.exports = { Terminals };
+module.exports = { Terminals, claudeBin, childEnv };
