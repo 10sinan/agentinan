@@ -443,8 +443,24 @@ function screen(s) {
   lines.push('@RULE@', `${C.dim}>${C.reset} `, '@RULE@', `  ${C.purple}⏵⏵ auto mode on${C.reset}${C.dim} (shift+tab to cycle)${C.reset}`);
   return lines.join('\n') + '\n';
 }
+const MAIN_AGENT_REPLY =
+  '**weather-app**: hava durumu kartına 12 saatlik tahmin şeridini ekledi, şimdi testleri çalıştırıyor.\\n**shop-api**: indirim kodu için migration yazdı, çalıştırmak için onayını bekliyor.\\n**mobile-app**: giriş ekranındaki klavye sorununu düzeltiyor.';
 const FAKE_CLAUDE = `#!/bin/bash
-# Stand-in for claude in the screenshot demo: "attach <job>" draws a sample screen, everything else does nothing.
+DEMO_REPLY='${MAIN_AGENT_REPLY}'
+# Stand-in for claude in the screenshot demo: "attach <job>" draws a sample screen, "-p" answers as the Ana agent (and is
+# registered as a session meanwhile, as the real one is), everything else does nothing.
+if [ "$1" = -p ]; then
+  prompt=$(cat)
+  id=$(printf '%s' "$prompt" | grep -B1 '"ad": "weather-app"' | sed -n 's/.*"id": "\\([^"]*\\)".*/\\1/p' | head -1)
+  s="$CLAUDE_CONFIG_DIR/sessions/$$.json"
+  printf '{"pid":%s,"sessionId":"main-agent-run","cwd":"%s","name":"main-agent","status":"busy"}' "$$" "$PWD" > "$s"
+  sleep 2
+  rm -f "$s"
+  tasks=
+  case "$prompt" in *"yeni mesajı"*) tasks='{"sessionId":"'$id'","text":"Testleri çalıştır ve sonucu özetle."}' ;; esac
+  printf '{"is_error":false,"total_cost_usd":0.013,"structured_output":{"reply":"%s","tasks":[%s]}}' "$DEMO_REPLY" "$tasks"
+  exit 0
+fi
 [ "$1" = attach ] || exit 0
 f="$HOME/.demo/screen-$2.txt"
 [ -f "$f" ] || exit 0

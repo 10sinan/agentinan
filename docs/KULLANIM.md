@@ -67,7 +67,21 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 
 ## Sohbet
 
-Komut verilebilen bütün oturumlar yan yana, birer sohbet kartı olarak görünür.
+Ekran ikiye bölünür: solda **Ana agent**, sağda komut verilebilen bütün oturumlar, birer sohbet kartı olarak. Pencere darsa ikisi alt alta geçer.
+
+### Ana agent
+
+Diğer oturumların ne yaptığını size kısaca anlatan yardımcı. **Başlat** ile açılır, **Durdur** ile kapanır; siz başlatana kadar kapalıdır.
+
+- **Şu an:** Üstteki liste çalışan ve sizi bekleyen oturumları, bir de son 1 dakikada iş yapanları gösterir. Canlıdır, token harcamaz, ana agent kapalıyken de görünür. Uzun süredir boşta ya da uykuda olanlar listelenmez.
+- **Özet:** Bir oturum işini bitirince ne yaptığını birkaç satırla yazar; 15 saniye içinde bitenler tek özette toplanır. "Kim ne yapıyor?" gibi sorular da sorabilirsiniz.
+- **Görev:** "web-site'a testleri çalıştırt" derseniz görevi hazırlar ve bir kart çıkar: **Gönder**, **Düzenle** ya da **Vazgeç**. Siz **Gönder** demeden hiçbir oturuma bir şey gitmez. Çalışan oturum görevi işini bitirince alır (Bitince sırası), uyuyan oturum görevle uyanır.
+- **Sınırları:** Dosya açamaz, komut çalıştıramaz; yalnızca Agentinan'ın ona verdiği bilgiyi görür. Yeni oturum açmaz. VS Code'da ya da başka terminalde açılan oturumları anlatır ama onlara görev veremez. Agentinan kapalıyken biten işleri özetlemez.
+- **Maliyet:** Her özet ya da cevap Sonnet ile kısa bir Claude çalıştırmasıdır ve kullanım limitinizden harcar. Agentinan açıldığından beri tahmini toplam, panelin üstünde yazar; üst çubuktaki günlük toplama ve Sezon'a girmez.
+- Seçili profil ne olursa olsun bütün oturumları kapsar. Konuşma Agentinan kapanınca silinir.
+
+### Oturumlar
+
 
 - Her kartta son mesajlarınız (sağda) ve Claude'un cevapları (solda) vardır; altındaki kutudan o oturuma ayrı cevap yazabilirsiniz.
 - En alttaki kutu yazdığınızı seçili oturumların **hepsine** gönderir (Ctrl+Enter), örneğin "bu proje ne işe yarıyor?" her projeye.

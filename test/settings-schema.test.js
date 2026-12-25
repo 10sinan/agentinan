@@ -54,6 +54,12 @@ test('gitRepos is main-only: refused from the page, accepted when main reads its
   assert.deepEqual(sanitize({ gitRepos: ['relative'] }, { internal: true }), {});
 });
 
+test('mainAgent is main-only: it costs tokens, so only its own buttons switch it', () => {
+  assert.deepEqual(sanitize({ mainAgent: true }), {});
+  assert.deepEqual(sanitize({ mainAgent: true }, { internal: true }), { mainAgent: true });
+  assert.deepEqual(sanitize({ mainAgent: 'yes' }, { internal: true }), {});
+});
+
 test('non-objects give an empty patch', () => {
   for (const v of [null, undefined, 'str', 5, [1, 2]]) assert.deepEqual(sanitize(v), {});
 });

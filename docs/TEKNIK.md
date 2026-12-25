@@ -20,6 +20,7 @@ Agentinan'ın hangi dosyaları okuyup yazdığı, nasıl çalıştığı ve kodu
 | Dosya | Ne zaman |
 | --- | --- |
 | `~/.config/agentinan/` (`settings.json`, `own-sessions.json`, `bg-sessions.json`, `shells.json`, `queue.json`) | Kendi ayarları, yeniden açılacak ve uyuyan oturumlar, terminal çekmecesi, Bitince sırası |
+| `~/.config/agentinan/main-agent/` | Ana agentın çalıştığı boş klasör; içine bir şey yazılmaz |
 | `~/.config/agentinan/Local Storage/` | Arayüz tercihleri (son sekme, ekran bölme, Sohbet seçimi) ve oturum notları |
 | `~/.config/agentinan/limits.json`, `statusline.sh`, `statusline-next` | Yalnızca "Kullanım limitleri" açıksa |
 | `~/.claude/settings.json` | Yalnızca **Kullanım limitleri**'ni siz açar ya da kapatırsanız: `statusLine` alanı eklenir / eski haline döner, diğer alanlara dokunulmaz |
@@ -39,6 +40,7 @@ Dışarıya dokunduğu yerler sadece sizin açtığınız özelliklerdir:
 - **Kullanım limitleri** açılırsa `~/.claude/settings.json` dosyasına bir `statusLine` ekler (yazmadan önce yedek alınır, ayrıntılar yukarıda).
 - **Git sekmesi** commit, push, pull ve fetch yapar; bunlar `git` programını çalıştırır, push / pull / fetch ağa bağlanır.
 - **Yeni oturum** Claude Code başlatır.
+- **Ana agent** açılırsa bir oturum bitince ya da siz yazınca `claude -p` çalıştırır. Claude'a giden veri: sürmekte olan, son 1 dakikada çalışmış ve yeni biten oturumların adı, proje adı, durumu, son isteği, son cevabı (en çok 1500 karakter), son araç çağrılarının kısa adı ve değişen dosyaların adı; görev verilebilecek diğer oturumların kimliği, adı, projesi ve durumu; ana agentla son birkaç mesajınız. Çalıştırma araçsızdır (`--tools ""`), hook, eklenti, `CLAUDE.md` ve MCP yüklemez (`--safe-mode`, `--strict-mcp-config`) ve sohbet kaydı bırakmaz (`--no-session-persistence`). İstem komut satırına değil stdin'e yazılır.
 - **Ad değiştirme** sohbet dosyasının sonuna bir başlık kaydı ekler; **Sil**, onay istedikten sonra sohbet dosyasını çöp kutusuna taşır.
 
 Okunan dosyalar:
@@ -93,6 +95,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/xp.js](../src/xp.js), [renderer/xp.js](../renderer/xp.js) | Sezon: XP, seviye, rozetler ve günlük görevler; Sezon sekmesi |
 | [renderer/strange.js](../renderer/strange.js), [renderer/strange3d.mjs](../renderer/strange3d.mjs), [renderer/strangebodies.js](../renderer/strangebodies.js) | Gizli unvanların garip olayları: zamanlama ve hareket, haritadaki nesneler, Sezon'daki gök cisimleri |
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
+| [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Ana agent: Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
 | [scripts/sample-data.js](../scripts/sample-data.js) | Geliştirme betiklerinin ortak örnek verisi (geçici klasörde) |

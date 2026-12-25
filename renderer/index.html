@@ -107,20 +107,41 @@
 
           <section class="view" data-view="chat">
             <div class="panel glass-panel chat-panel">
-              <div class="ch-top">
-                <div class="ch-people" id="chPeople"></div>
-                <button class="ch-all-btn" id="chPeopleAll" title="Hepsini seç ya da bırak">Tümü</button>
-              </div>
-              <div class="ch-grid" id="chGrid"></div>
-              <div class="ch-none" id="chNone" hidden>Sohbette oturum yok: yukarıdan seç.</div>
-              <form class="ch-all" id="chAll">
-                <textarea id="chAllText" rows="2" maxlength="4000"></textarea>
-                <button class="btn primary" id="chAllGo" disabled>Gönder</button>
-              </form>
-              <div class="tempty" id="chEmpty" hidden>
-                <div class="tempty-icon"><i data-icon="chat"></i></div>
-                <h2>Konuşabileceğin oturum yok</h2>
-                <p>Sohbet, Agentinan'dan başlatılan oturumlarla çalışır. VS Code'da açtığın bir oturumu haritadaki kartından Agentinan'a alabilirsin.</p>
+              <section class="ma" aria-label="Ana agent">
+                <div class="ma-head">
+                  <i data-icon="orbit"></i><b>Ana agent</b>
+                  <span class="ma-cost" id="maCost" title="Ana agentın Agentinan açıldığından beri tahmini maliyeti (API liste fiyatıyla)"></span>
+                  <button class="btn sm ghost" id="maStop" title="Ana agentı kapat: özet yazmaz, token harcamaz" hidden>Durdur</button>
+                </div>
+                <div class="ma-now" id="maNow"></div>
+                <div class="ch-thread" id="maThread"></div>
+                <div class="ma-off" id="maOff" hidden>
+                  <h2>Kim ne yapıyor, kısaca anlatsın</h2>
+                  <p>Bir oturum işini bitirince burada özetler, sorularını cevaplar ve istersen diğer oturumlara görev hazırlar. Görevler sen <b>Gönder</b> demeden gitmez.</p>
+                  <p>Her özet, oturumların son mesajlarını Claude'a gönderir ve kullanım limitinden harcar.</p>
+                  <button class="btn primary" id="maStart"><i data-icon="play"></i>Başlat</button>
+                </div>
+                <form class="ch-reply" id="maForm" hidden>
+                  <input id="maText" maxlength="4000" autocomplete="off" placeholder="Ana agent'a yaz… (kim ne yapıyor?)" />
+                  <button class="btn sm primary icon-only" title="Gönder (Enter)"><i data-icon="send"></i></button>
+                </form>
+              </section>
+              <div class="ch-side">
+                <div class="ch-top">
+                  <div class="ch-people" id="chPeople"></div>
+                  <button class="ch-all-btn" id="chPeopleAll" title="Hepsini seç ya da bırak">Tümü</button>
+                </div>
+                <div class="ch-grid" id="chGrid"></div>
+                <div class="ch-none" id="chNone" hidden>Sohbette oturum yok: yukarıdan seç.</div>
+                <form class="ch-all" id="chAll">
+                  <textarea id="chAllText" rows="2" maxlength="4000"></textarea>
+                  <button class="btn primary" id="chAllGo" disabled>Gönder</button>
+                </form>
+                <div class="tempty" id="chEmpty" hidden>
+                  <div class="tempty-icon"><i data-icon="chat"></i></div>
+                  <h2>Konuşabileceğin oturum yok</h2>
+                  <p>Sohbet, Agentinan'dan başlatılan oturumlarla çalışır. VS Code'da açtığın bir oturumu haritadaki kartından Agentinan'a alabilirsin.</p>
+                </div>
               </div>
             </div>
           </section>
@@ -387,6 +408,7 @@
     <script src="console.js"></script>
     <script src="dock.js"></script>
     <script src="chat.js"></script>
+    <script src="mainagent.js"></script>
     <script src="git.js"></script>
     <script src="hog.js"></script>
     <script src="history.js"></script>

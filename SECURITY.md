@@ -20,6 +20,7 @@ Okuduğu ve yazdığı şeyler:
 - `~/.claude/sessions/*.json` ve `~/.claude/projects/**.jsonl`: Claude Code'un yazdığı dosyalar. Agentinan bunları **güvenilmeyen girdi** sayar: pid ve oturum kimlikleri doğrulanır, ekrana basılan her değer kaçışlanır.
 - `~/.config/agentinan/`: kendi ayarları (`settings.json`) ve kapanışta kaydedilen oturum/terminal listesi.
 - Kullanıcının isteğiyle: `claude` süreçleri ve kabuklar başlatır, git komutları çalıştırır, sohbet dosyasını yeniden adlandırır ya da siler.
+- Ana agent açıksa oturumların son mesajlarını `claude -p` ile Claude'a gönderir. Bu metinler güvenilmeyen girdidir: çalıştırma araçsızdır, önerdiği görev yalnızca kullanıcı **Gönder** deyince, komut alabilen mevcut bir oturuma tek satır düz metin olarak gider.
 
 ## Alınan önlemler
 

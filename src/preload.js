@@ -27,6 +27,15 @@ contextBridge.exposeInMainWorld('agentinan', {
   sendLine: (key, text) => ipcRenderer.send('term:line', { key, text }),
   queueAdd: (id, text) => ipcRenderer.invoke('queue:add', id, text), // → { data: { sent } | { queued } } or { error }
   queueRemove: (id, index) => ipcRenderer.invoke('queue:remove', id, index),
+  // the Ana agent in the Sohbet tab (src/mainagent.js); its state is { enabled, running, cost, messages }
+  mainAgent: {
+    get: () => ipcRenderer.invoke('main-agent:get'),
+    start: () => ipcRenderer.invoke('main-agent:start'), // these four resolve to { data } or { error }
+    stop: () => ipcRenderer.invoke('main-agent:stop'),
+    ask: (text) => ipcRenderer.invoke('main-agent:ask', text),
+    task: (messageId, taskId, text) => ipcRenderer.invoke('main-agent:task', messageId, taskId, text), // text null: dropped
+    onChange: (fn) => ipcRenderer.on('main-agent', (_e, s) => fn(s)),
+  },
   resize: (key, cols, rows) => ipcRenderer.send('term:resize', { key, cols, rows }),
   // plain shells in the bottom drawer
   shellOpen: (cwd) => ipcRenderer.invoke('shell:open', cwd), // → { data: { id, cwd, name } } or { error }
