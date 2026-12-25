@@ -117,3 +117,40 @@ test('the 15-second day scan keeps an earlier day\'s subagent transcripts only w
   scan();
   assert.strictEqual(c.transcripts.has(sub), false);
 });
+
+test('the queue goes on after a turn too quick to be seen busy, but not after a failed one', () => {
+  const { CommandQueue } = require('../src/cmdqueue');
+  const id = 'aaaaaaaa-bbbb-4ccc-8ddd-ffffffffffff';
+  const file = path.join(projDir, `${id}.jsonl`);
+  const sess = path.join(sessDir, '9.json');
+  const t0 = Date.now() - 60_000;
+  const turn = (sec, model) =>
+    fs.appendFileSync(
+      file,
+      [
+        { type: 'user', timestamp: new Date(t0 + sec * 1000).toISOString(), message: { content: `soru ${sec}` } },
+        { type: 'assistant', timestamp: new Date(t0 + sec * 1000 + 900).toISOString(), message: { id: `q${sec}`, model, usage: {}, content: [{ type: 'text', text: 'ok' }] } },
+      ]
+        .map((x) => JSON.stringify(x) + '\n')
+        .join(''),
+    );
+  fs.writeFileSync(sess, JSON.stringify({ pid: process.pid, sessionId: id, cwd, status: 'idle' }));
+  try {
+    const c = new Collector();
+    const q = new CommandQueue(null);
+    q.add(id, 'one');
+    q.add(id, 'two');
+    const check = () => q.due(c.snapshot().sessions.filter((s) => s.id === id).map((s) => ({ ...s, control: 'bg:x' }))).map((x) => x.text);
+    turn(1, 'claude-sonnet-5-5');
+    assert.deepStrictEqual(check(), [], 'first sight');
+    turn(10, 'claude-sonnet-5-5');
+    assert.deepStrictEqual(check(), ['one']);
+    assert.deepStrictEqual(check(), []);
+    turn(20, '<synthetic>'); // "limit reached": sending the rest would only burn the queue
+    assert.deepStrictEqual(check(), []);
+    assert.deepStrictEqual(q.list(id), ['two']);
+  } finally {
+    fs.rmSync(sess, { force: true });
+    fs.rmSync(file, { force: true });
+  }
+});

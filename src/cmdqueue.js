@@ -23,6 +23,7 @@ class CommandQueue {
     this.file = file;
     this.q = new Map(); // session id → [text]
     this.last = new Map(); // session id → status seen at the previous check
+    this.turn = new Map(); // session id → lastPromptAt of the latest turn already dealt with
     if (!file) return;
     try {
       const j = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -69,16 +70,29 @@ class CommandQueue {
     return Object.fromEntries(this.q);
   }
 
+  // A turn can start and end between two checks (they are 5 s apart while the window is hidden), so "busy" is never
+  // seen. The transcript still shows it: a prompt newer than the last known one, with a reply after it.
+  missedTurn(s, was) {
+    const prompt = s.lastPromptAt || 0;
+    const known = this.turn.get(s.id);
+    const quiet = known !== undefined && atPrompt(was) && atPrompt(s.status);
+    if (quiet && prompt > known && !(s.lastReplyAt > prompt)) return false; // no reply yet: look again at the next check
+    this.turn.set(s.id, prompt);
+    return quiet && prompt > known;
+  }
+
   // Called with each snapshot's sessions. Returns the commands to send now ([{ id, control, text }]) and takes them
-  // off their queues: one per session that has just finished (busy → idle or shell) and that Agentinan can type into.
+  // off their queues: one per session that has just finished (busy → idle or shell, or a missed turn) and that
+  // Agentinan can type into.
   due(sessions) {
     const out = [];
     for (const s of sessions || []) {
       const was = this.last.get(s.id);
       this.last.set(s.id, s.status);
+      const missed = this.missedTurn(s, was);
       const list = this.q.get(s.id);
       if (!list || !list.length || !s.control || s.dormant) continue;
-      if (was === 'busy' && atPrompt(s.status)) out.push({ id: s.id, control: s.control, text: list.shift() });
+      if ((was === 'busy' && atPrompt(s.status)) || missed) out.push({ id: s.id, control: s.control, text: list.shift() });
       if (!list.length) this.q.delete(s.id);
     }
     if (out.length) this.save();

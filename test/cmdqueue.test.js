@@ -31,6 +31,21 @@ test('a turn that leaves a background shell running (status "shell") is a finish
   assert.deepStrictEqual(q.due([S('shell')]).map((x) => x.text), ['then commit']);
 });
 
+test('a turn that starts and ends between two checks is a finished turn too', () => {
+  const q = new CommandQueue(null);
+  for (const t of ['one', 'two', 'three']) q.add('abc', t);
+  const at = (status, lastPromptAt, lastReplyAt) => q.due([S(status, { lastPromptAt, lastReplyAt })]).map((x) => x.text);
+  assert.deepStrictEqual(at('idle', 100, 150), [], 'first sight: an old turn is not news');
+  assert.deepStrictEqual(at('busy', 200, 150), []);
+  assert.deepStrictEqual(at('idle', 200, 150), ['one'], 'the reply is not in the transcript yet');
+  assert.deepStrictEqual(at('idle', 200, 250), [], 'the same turn, its reply read late: not a second finish');
+  assert.deepStrictEqual(at('idle', 300, 250), [], 'prompt in, no reply yet');
+  assert.deepStrictEqual(at('idle', 300, 350), ['two'], 'answered without ever being seen busy');
+  assert.deepStrictEqual(at('idle', 300, 350), [], 'one per finish');
+  assert.deepStrictEqual(at('waiting', 400, 450), []);
+  assert.deepStrictEqual(at('idle', 400, 450), [], 'a dismissed question is still not a finish');
+});
+
 test('a question first: waiting, dormant or not driven by Agentinan gets nothing', () => {
   const q = new CommandQueue(null);
   q.add('abc', 'x');
