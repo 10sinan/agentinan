@@ -341,7 +341,7 @@
   font-size: 11.5px;
   color: var(--text-3);
 }
-body.low .ml-pulse,
+body.low .ml-pulse::after,
 body.low .ml-bar u {
   animation: none;
 }

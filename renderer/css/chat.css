@@ -419,17 +419,23 @@
   resize: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ch-typing i,
+  .waitq-btn::after,
+  .sdot.waiting,
   .ml-pulse::after,
   .ml-bar u,
   #heat::after,
-  .waitq-btn::after {
+  body.overheat .rail .logo,
+  .hm-top .ico,
+  .planet-label .heat,
+  .hog-pill,
+  .ch-typing i {
     animation: none;
   }
 }
 /* While another window has focus the endless animations hold still: Agentinan often sits on screen beside your work,
    and every running animation, cheap as it is, makes the compositor draw at the screen's refresh rate (144 Hz).
-   They go on when the window gets the focus back. A new endless (infinite) animation belongs in this list too. */
+   They go on when the window gets the focus back. A new endless (infinite) animation belongs in this list and in
+   the one above (test/calm-css.test.js). */
 body.unfocused .waitq-btn::after,
 body.unfocused .sdot.waiting,
 body.unfocused .ml-pulse::after,
