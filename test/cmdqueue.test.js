@@ -4,6 +4,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { CommandQueue, MAX_ITEMS, MAX_LEN } = require('../src/cmdqueue');
+const { Terminals } = require('../src/terminals');
+const { RESET_MARGIN, CONTINUE_WAIT } = require('../src/limits');
 
 const S = (status, extra = {}) => ({ id: 'abc', control: 'bg:abc', status, ...extra });
 
@@ -96,4 +98,155 @@ test('queues are kept in a file and read back, junk dropped', () => {
   fs.writeFileSync(file, '{not json');
   assert.deepStrictEqual(new CommandQueue(file).toJSON(), {});
   fs.rmSync(dir, { recursive: true });
+});
+
+// what main.js does with the commands that are due; → the ones that went out
+function deliver(q, terminals, sessions) {
+  const sent = [];
+  for (const c of q.due(sessions)) {
+    if (terminals.sendLine(c.control, c.text)) sent.push(c.text);
+    else q.putBack(c.id, c.text);
+  }
+  return sent;
+}
+
+test('a command that could not be typed goes back to the front, is tried once more, then at the next finish', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agq-'));
+  const file = path.join(dir, 'queue.json');
+  const q = new CommandQueue(file);
+  const terminals = new Terminals(() => {});
+  let tries = 0;
+  const type = terminals.sendLine.bind(terminals);
+  terminals.sendLine = (...a) => (tries++, type(...a));
+  const at = (status) => deliver(q, terminals, [S(status, { control: 'own:1' })]);
+  q.add('abc', 'one');
+  q.add('abc', 'two');
+  at('busy');
+  assert.deepStrictEqual(at('idle'), [], 'its terminal is gone');
+  assert.deepStrictEqual(q.list('abc'), ['one', 'two']);
+  assert.deepStrictEqual(new CommandQueue(file).list('abc'), ['one', 'two'], 'kept in the file too');
+  at('idle');
+  for (let i = 0; i < 5; i++) at('idle');
+  assert.strictEqual(tries, 2, 'no endless tries');
+  assert.deepStrictEqual(q.list('abc'), ['one', 'two']);
+
+  terminals.terms.set('own:1', { key: 'own:1', exited: true, proc: { write() {} } });
+  assert.deepStrictEqual(at('idle'), []);
+  at('busy');
+  assert.deepStrictEqual(at('idle'), ['one'], 'the next finish');
+  assert.deepStrictEqual(at('idle'), []);
+  assert.deepStrictEqual(new CommandQueue(file).list('abc'), ['two']);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('a failed last command is not lost, and the second try can succeed', () => {
+  const q = new CommandQueue(null);
+  q.add('abc', 'one');
+  q.due([S('busy')]);
+  const [c] = q.due([S('idle')]);
+  assert.deepStrictEqual(q.toJSON(), {});
+  q.putBack(c.id, c.text);
+  assert.deepStrictEqual(q.toJSON(), { abc: ['one'] });
+  assert.deepStrictEqual(q.due([S('idle')]).map((x) => x.text), ['one']);
+  assert.deepStrictEqual(q.due([S('idle')]), []);
+});
+
+const T = 1_800_000_000_000;
+const RESET = T + 3600_000;
+const full = { enabled: true, fiveHour: { pct: 100, resetsAt: RESET }, week: { pct: 20, resetsAt: RESET * 2 } };
+const free = { enabled: true, fiveHour: { pct: 3, resetsAt: RESET * 2 }, week: { pct: 20, resetsAt: RESET * 2 } };
+// a queue whose due() is asked at a given time with given limits → the texts to send
+function limited(...texts) {
+  const q = new CommandQueue(null);
+  for (const t of texts) q.add('abc', t);
+  return { q, at: (now, limits, ...sessions) => q.due(sessions, limits, now).map((x) => x.text) };
+}
+
+test('limit used up: nothing goes out and the queue is kept; it goes on after the reset, one per finish', () => {
+  const { q, at } = limited('one', 'two');
+  at(T, full, S('busy'));
+  assert.deepStrictEqual(at(T, full, S('idle')), []);
+  assert.deepStrictEqual(q.list('abc'), ['one', 'two']);
+  assert.deepStrictEqual(q.held, ['abc']);
+  assert.deepStrictEqual(at(RESET + RESET_MARGIN - 1, full, S('idle')), [], 'the very moment of the reset is too early');
+  assert.deepStrictEqual(at(RESET + RESET_MARGIN, full, S('idle')), ['one'], 'reset, though no session has told the new percentage yet');
+  assert.deepStrictEqual(q.held, []);
+  assert.deepStrictEqual(at(RESET + RESET_MARGIN, full, S('idle')), [], 'the next one waits for a finish');
+  at(RESET + RESET_MARGIN, free, S('busy'));
+  assert.deepStrictEqual(at(RESET + RESET_MARGIN, free, S('idle')), ['two']);
+});
+
+test('limit: a lower percentage before the reset lets the queue go on too, and the weekly limit holds like the other', () => {
+  const { at } = limited('one', 'two');
+  const week = { enabled: true, fiveHour: null, week: { pct: 100, resetsAt: RESET } };
+  assert.deepStrictEqual(at(T, week, S('idle')), []);
+  assert.deepStrictEqual(at(T, free, S('idle')), ['one']);
+});
+
+test('limit: after the reset only the sessions at their prompt get a command', () => {
+  const q = new CommandQueue(null);
+  const ids = ['idle', 'busy', 'waiting', 'asleep', 'other'];
+  for (const id of ids) q.add(id, id);
+  const all = (busy) =>
+    [S('idle', { id: 'idle' }), S(busy, { id: 'busy' }), S('waiting', { id: 'waiting' }), S('sleeping', { id: 'asleep', dormant: true }), S('idle', { id: 'other', control: null })];
+  assert.deepStrictEqual(q.due(all('busy'), full, T), []);
+  assert.deepStrictEqual(q.due(all('busy'), free, T).map((x) => x.id), ['idle']);
+  assert.deepStrictEqual(q.due(all('idle'), free, T).map((x) => x.id), ['busy'], 'when it finishes');
+  assert.deepStrictEqual(Object.keys(q.toJSON()), ['waiting', 'asleep', 'other']);
+});
+
+test('limits not followed or not known: the queue works as if there were none', () => {
+  const hit = { at: T, resetsAt: RESET, account: true, continues: false };
+  for (const limits of [undefined, { enabled: false }, { ...full, enabled: false }]) {
+    const { at } = limited('one');
+    at(T, limits, S('busy', { statusSince: T }));
+    assert.deepStrictEqual(at(T, limits, S('idle', { statusSince: T, limitHit: hit })), ['one'], JSON.stringify(limits));
+  }
+  const { at } = limited('one');
+  at(T, { enabled: true }, S('busy'));
+  assert.deepStrictEqual(at(T, { enabled: true }, S('idle')), ['one'], 'followed, but nothing came yet');
+});
+
+test('limits switched off, or unreadable for a moment, during the hold: that is no reset', () => {
+  const { q, at } = limited('one', 'two');
+  at(T, full, S('busy'));
+  at(T, full, S('idle'));
+  assert.deepStrictEqual(at(T, { enabled: false }, S('idle')), []);
+  assert.deepStrictEqual(at(T, full, S('idle')), []);
+  assert.deepStrictEqual(at(T, free, S('idle')), ['one'], 'the real reset');
+  at(T, full, S('idle'));
+  at(T, { enabled: false }, S('busy'));
+  assert.deepStrictEqual(at(T, { enabled: false }, S('idle')), ['two'], 'switched off: the next finish, as without limits');
+  assert.deepStrictEqual(q.toJSON(), {});
+});
+
+test('a turn that ended with the limit error holds the queue, also when the percentage does not say so', () => {
+  const { q, at } = limited('one');
+  const hit = { at: T, resetsAt: RESET, account: true, continues: false };
+  at(T, free, S('busy'));
+  // Claude Code writes the error some 50 ms after the status: a check in between must not send
+  assert.deepStrictEqual(at(T + 20, free, S('idle', { statusSince: T })), []);
+  assert.deepStrictEqual(at(T + 1520, free, S('idle', { statusSince: T, limitHit: hit })), []);
+  assert.deepStrictEqual(q.list('abc'), ['one']);
+  assert.deepStrictEqual(at(RESET + RESET_MARGIN, free, S('idle', { statusSince: T, limitHit: hit })), ['one']);
+});
+
+test('a finished turn is sent on at the next check when the first look came right after it', () => {
+  const { at } = limited('one');
+  at(T, free, S('busy'));
+  assert.deepStrictEqual(at(T + 20, free, S('idle', { statusSince: T })), []);
+  assert.deepStrictEqual(at(T + 1520, free, S('idle', { statusSince: T })), ['one']);
+});
+
+test('a session that goes on by itself after the reset is let finish first', () => {
+  const { at } = limited('one', 'two');
+  const s = (status, extra) => S(status, { limitHit: { at: T, resetsAt: RESET, account: true, continues: true }, ...extra });
+  at(T, full, s('busy'));
+  assert.deepStrictEqual(at(T, full, s('idle')), []);
+  assert.deepStrictEqual(at(RESET + 60_000, free, s('idle')), [], 'a command now would cancel the stopped task');
+  assert.deepStrictEqual(at(RESET + 61_000, free, s('busy')), []);
+  assert.deepStrictEqual(at(RESET + 90_000, free, s('idle', { limitHit: null })), ['one'], 'the stopped task is done');
+  // it never went on (Claude Code was closed meanwhile): the queue does not wait for ever
+  assert.deepStrictEqual(at(RESET + 91_000, free, s('idle')), []);
+  assert.deepStrictEqual(at(RESET + CONTINUE_WAIT, free, s('idle')), ['two']);
 });

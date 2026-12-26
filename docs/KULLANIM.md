@@ -47,7 +47,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 
 - Durum, model, bağlam doluluğu, çıkış token'ı, tahmini maliyet ve araç sayısı.
 - **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
-- **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur.
+- **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur. **Kullanım limitleri** açıksa limit dolunca sıra bekler; limit sıfırlanınca o an boşta olan oturumların sıradaki komutu gönderilir. Limit yüzünden yarıda kalan işin kendisi arka plan oturumlarında yeniden başlatılmaz; gerekiyorsa sıraya "devam et" yazın.
 - **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir. Opus, Sonnet ve Haiku seçenekleri Claude Code takma adlarıdır (`opus`, `sonnet`, `haiku`), yani her zaman ailenin en yeni modeline gider.
 - **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
 - **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.

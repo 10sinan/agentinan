@@ -125,6 +125,13 @@ function promptText(content) {
   return stripPasteTags(parts.join(' '));
 }
 
+// The record Claude Code writes when the plan's limit refuses a request (seen in 2.1.337 – 2.1.358). The 5-hour and the
+// weekly limit stop the whole account; others (one model's weekly limit) only the sessions that use that model.
+function limitHit(quota, at) {
+  const r = Number(quota?.resetsAt) || 0;
+  return { at, resetsAt: r < 1e12 ? r * 1000 : r, account: ['five_hour', 'seven_day'].includes(quota?.rateLimitType), continues: false };
+}
+
 const looksInjected = (t) => /^\s*<(system-reminder|browser_instruction|command-|local-command|ide_|bash-|task-notification|user-prompt)/.test(t);
 
 class Transcript {
@@ -146,6 +153,7 @@ class Transcript {
     this.lastPrompt = '';
     this.lastPromptAt = 0; // when the latest prompt was typed: the start of the current turn
     this.lastReplyAt = 0; // Claude's latest reply; error notices Claude Code writes itself (a limit, a failed request) don't count
+    this.limitHit = null; // Claude's latest answer was "you've hit your limit": { at, resetsAt, account, continues }
     this.lastText = '';
     this.chat = []; // { you, at, claude, claudeAt }: the latest turns, for the Sohbet view
     this.chatRev = 0; // grows whenever chat changes, so the page knows when to ask for it again
@@ -233,6 +241,13 @@ class Transcript {
         return this.assistant(j, ts);
       case 'user':
         return this.user(j, ts);
+      case 'system':
+        // an interactive session goes on with the stopped task by itself after the reset, unless the user cancels that
+        if (this.limitHit && !j.isSidechain && j.subtype === 'informational' && typeof j.content === 'string') {
+          if (/continue automatically/i.test(j.content)) this.limitHit.continues = true;
+          else if (/continue cancelled/i.test(j.content)) this.limitHit.continues = false;
+        }
+        return;
       case 'attachment':
         // a prompt typed while Claude was working: Claude Code queues it and writes it as an attachment, never as a
         // user record, so without this it would be missing from the conversation
@@ -248,7 +263,11 @@ class Transcript {
     const m = j.message || {};
     if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     this.mark(ts);
-    if (ts && !j.isSidechain && m.model !== '<synthetic>') this.lastReplyAt = Math.max(this.lastReplyAt, ts);
+    if (ts && !j.isSidechain && m.model !== '<synthetic>') {
+      this.lastReplyAt = Math.max(this.lastReplyAt, ts);
+      this.limitHit = null;
+    }
+    if (ts && !j.isSidechain && j.isApiErrorMessage === true && j.apiError === 'usage_limit_reached') this.limitHit = limitHit(j.quotaLimits, ts);
     if (typeof m.model === 'string' && m.model && m.model !== '<synthetic>') this.model = m.model;
     if (m.id && m.usage && m.model !== '<synthetic>') {
       const u = usageOf(m.usage);
@@ -660,6 +679,7 @@ class Collector {
       lastPrompt: t ? t.lastPrompt : '',
       lastPromptAt: t ? t.lastPromptAt : 0,
       lastReplyAt: t ? t.lastReplyAt : 0,
+      limitHit: t && t.limitHit ? { ...t.limitHit } : null,
       lastText: t ? t.lastText : '',
       chatRev: t ? t.chatRev : 0,
       recentTools: t ? t.recentTools.slice(-8).map(({ id, name, brief, ts, git }) => ({ id, name, brief, ts, git })) : [],

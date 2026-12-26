@@ -410,16 +410,22 @@ function poll() {
   }
   prev = now;
 
+  if (limits) snap.limits = limits.read();
+
   // "Bitince gönder": a session that has just finished gets the next command waiting for it
   if (cmdQueue) {
-    const due = cmdQueue.due(snap.sessions);
+    const due = cmdQueue.due(snap.sessions, snap.limits);
     for (const s of cmdQueue.finished) mainAgent?.finished(s); // also turns too quick to be seen busy
     for (const c of due) {
-      terminals.sendLine(c.control, c.text);
+      if (!terminals.sendLine(c.control, c.text)) {
+        cmdQueue.putBack(c.id, c.text);
+        continue;
+      }
       const s = snap.sessions.find((x) => x.id === c.id);
       if (settings.notifyDone) notify(`${s ? s.name : 'Oturum'}: sıradaki komut gönderildi`, c.text, c.id);
     }
     snap.queue = cmdQueue.toJSON();
+    snap.limitHeld = cmdQueue.held;
   }
 
   // Processes straining the computer, each tied to the session that started it when there is one.
@@ -445,8 +451,7 @@ function poll() {
   snap.hogs = hogs;
 
   // plan usage limits (5-hour and weekly window), with a notification at 80% and 95%
-  if (limits) {
-    snap.limits = limits.read();
+  if (snap.limits) {
     for (const [w, label] of [['fiveHour', '5 saatlik'], ['week', 'Haftalık']]) {
       const l = snap.limits[w];
       if (!l) continue;
@@ -528,7 +533,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
       if (!promptLine(text)) throw new Error('Komut boş');
       if (atPrompt(s.status) && !s.dormant && !cmdQueue.list(id).length) {
-        terminals.sendLine(s.control, text);
+        if (!terminals.sendLine(s.control, text)) throw new Error('Komut gönderilemedi');
         return { sent: true };
       }
       if (!cmdQueue.add(id, text)) throw new Error('Sıra dolu ya da komut boş');

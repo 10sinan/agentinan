@@ -415,7 +415,8 @@ function sendForm(s) {
 function queueList(s) {
   const q = (snap.queue && snap.queue[s.id]) || [];
   if (!q.length) return '';
-  return `<div class="mc-queue" title="Claude her işini bitirdiğinde sıradaki gönderilir"><span>${icon('history')}Sırada ${q.length}</span><ol>${q
+  const held = !s.dormant && (snap.limitHeld || []).includes(s.id); // the plan's limit is used up (src/limits.js)
+  return `<div class="mc-queue" title="Claude her işini bitirdiğinde sıradaki gönderilir"><span>${icon('history')}Sırada ${q.length}</span>${held ? '<p>Limit doldu, sıfırlanınca devam edecek</p>' : ''}<ol>${q
     .map((t, i) => `<li><em>${i + 1}</em><span title="${esc(t)}">${esc(t)}</span><button class="btn sm ghost icon-only" data-unqueue="${i}" title="Sıradan çıkar">${icon('x')}</button></li>`)
     .join('')}</ol></div>`;
 }
