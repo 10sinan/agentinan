@@ -12,6 +12,7 @@ const path = require('path');
 const pty = require('@lydell/node-pty');
 const { withoutParentVars } = require('./childenv');
 const { promptLine } = require('./promptline');
+const { endPtys } = require('./ptyend');
 
 const MAX_BUFFER = 400 * 1024; // scrollback kept per terminal, replayed when the page reloads
 
@@ -48,9 +49,11 @@ class Terminals {
     this.send = send; // (channel, payload) → renderer
     this.terms = new Map(); // key → { key, proc, buffer, kind, cols, rows }
     this.bin = claudeBin();
+    this.ended = false; // set on quit: nothing may be opened any more
   }
 
   spawn(key, args, cwd, kind) {
+    if (this.ended) throw new Error('Uygulama kapanıyor');
     const proc = pty.spawn(this.bin, args, { name: 'xterm-256color', cols: 100, rows: 30, cwd, env: childEnv() });
     const t = { key, proc, buffer: '', kind, cols: 100, rows: 30 };
     // t.key, not key: an Agentinan-owned session is renamed to own:<pid> once its pid is known
@@ -150,7 +153,7 @@ class Terminals {
       execFile(this.bin, ['--bg', ...nameArgs], { cwd, env: childEnv(), timeout: 60_000 }, (err, stdout, stderr) => {
         const out = `${stdout}\n${stderr}`;
         const m = out.match(/backgrounded\s*·\s*([A-Za-z0-9_-]+)/);
-        if (!m) return reject(new Error(out.trim().split('\n').pop() || String(err)));
+        if (!m || this.ended) return reject(new Error(out.trim().split('\n').pop() || String(err)));
         const key = `bg:${m[1]}`;
         const t = this.spawn(key, ['attach', m[1]], os.homedir(), 'bg');
         if (prompt) this.queuePrompt(t, prompt, false);
@@ -173,7 +176,7 @@ class Terminals {
       execFile(this.bin, ['--bg', '--resume', String(id)], { cwd, env: childEnv(), timeout: 60_000 }, (err, stdout, stderr) => {
         const out = `${stdout}\n${stderr}`;
         const m = out.match(/backgrounded\s*·\s*([A-Za-z0-9_-]+)/);
-        if (!m) return reject(new Error(out.trim().split('\n').pop() || String(err)));
+        if (!m || this.ended) return reject(new Error(out.trim().split('\n').pop() || String(err)));
         const key = `bg:${m[1]}`;
         if (!this.terms.has(key)) this.spawn(key, ['attach', m[1]], os.homedir(), 'bg');
         // still running somewhere (e.g. VS Code started it again): Claude Code made a copy under a new id
@@ -227,14 +230,10 @@ class Terminals {
     }
   }
 
-  // Detach from background sessions (they keep running) and end Agentinan's own ones.
-  disposeAll() {
-    for (const t of this.terms.values()) {
-      try {
-        t.proc.kill();
-      } catch {}
-    }
-    this.terms.clear();
+  // Detach from background sessions (they keep running) and end Agentinan's own ones. Resolves once all have ended.
+  disposeAll(graceMs) {
+    this.ended = true;
+    return endPtys([...this.terms.values()].map((t) => t.proc), graceMs);
   }
 }
 

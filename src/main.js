@@ -122,6 +122,7 @@ function showWindow(sessionId) {
 // ---------- tray: a sun coloured by the sessions' state, with the sessions in its menu ----------
 let tray = null;
 let quitting = false;
+let stopping = null; // set in will-quit: 'waiting' for the terminals to end, then 'done'
 let traySig = '';
 const STATE_LABEL = { waiting: 'seni bekliyor', busy: 'çalışıyor', idle: 'boşta', shell: 'arka planda çalışıyor', sleeping: 'uykuda' };
 const STATE_DOT = { waiting: '●', busy: '◐', idle: '○', sleeping: '◌' };
@@ -383,6 +384,7 @@ function createMainAgent() {
 }
 
 function poll() {
+  if (stopping) return; // the terminals are going away: a poll would save an empty list of own sessions
   let snap;
   try {
     snap = collector.snapshot();
@@ -794,7 +796,7 @@ if (!app.requestSingleInstanceLock()) {
             if (value !== undefined) console.log(JSON.stringify(value));
           } catch (e) {
             console.error(e);
-            app.on('will-quit', () => app.exit(1)); // after the clean-up handlers below
+            app.on('will-quit', () => stopping === 'done' && app.exit(1)); // after the clean-up below
           }
         }
         if (process.env.AGENTINAN_WAIT) await new Promise((r) => setTimeout(r, Number(process.env.AGENTINAN_WAIT)));
@@ -808,10 +810,17 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => (quitting = true));
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => {
+  // The app may only go once the terminals have ended (src/ptyend.js), so the first quit is held back until then.
+  app.on('will-quit', (e) => {
+    if (stopping === 'done') return;
+    e.preventDefault();
+    if (stopping) return;
+    stopping = 'waiting';
     mainAgent?.stop(); // a run in progress would outlive the app
     saveOwnSessions();
-    terminals.disposeAll();
-    shells.disposeAll();
+    Promise.all([terminals.disposeAll(), shells.disposeAll()]).finally(() => {
+      stopping = 'done';
+      app.quit();
+    });
   }); // background sessions keep running; we only detach
 }
