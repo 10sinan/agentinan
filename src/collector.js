@@ -707,9 +707,11 @@ class Collector {
 
     const today = dayKey(now);
     const day = { usage: emptyUsage(), cost: 0, byModel: {} };
+    const counted = new Set(); // message ids: a reply copied into another transcript (a fork) counts once, as in history()
     for (const t of this.transcripts.values()) {
-      for (const v of t.msgs.values()) {
-        if (v.day !== today) continue;
+      for (const [id, v] of t.msgs) {
+        if (v.day !== today || counted.has(id)) continue;
+        counted.add(id);
         const c = costOf(v.model, v.usage);
         addUsage(day.usage, v.usage);
         day.cost += c;
