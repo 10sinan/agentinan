@@ -618,6 +618,11 @@ body.low .ml-bar u {
   align-items: center;
   gap: 7px;
 }
+/* the legend only explains the colour: a blinking dot here kept the compositor drawing at the screen's refresh rate
+   even with no session open */
+.legend .sdot.waiting {
+  animation: none;
+}
 .hint {
   position: absolute;
   right: 4px;
