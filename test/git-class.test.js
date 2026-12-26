@@ -143,3 +143,19 @@ test('head diff shows staged and unstaged changes together, and works before the
   await g2.repos([fresh]);
   assert.match(await g2.diff(fresh, 'f.txt', 'head'), /\+first file/);
 });
+
+test('repos and status leave the index alone, so a git command of the session next to them never meets their lock', async () => {
+  const { g } = await open();
+  const index = path.join(work, '.git', 'index');
+  // same content, another time: git status wants to write the fresh time to the index, and locks it for that
+  const touch = (s) => fs.utimesSync(path.join(work, 'a.txt'), s, s);
+  let before = fs.readFileSync(index);
+  touch(1_000_000_000);
+  sh(work, 'status');
+  assert.ok(!before.equals(fs.readFileSync(index)), 'the setup works: plain git status rewrites the index');
+  before = fs.readFileSync(index);
+  touch(1_100_000_000);
+  await g.repos([work]);
+  await g.status(work);
+  assert.ok(before.equals(fs.readFileSync(index)), 'the index was rewritten');
+});

@@ -12,6 +12,9 @@ const MAX_DIFF = 600 * 1024;
 // commit and push, as the user asked for those.
 const SAFE_CONFIG = ['-c', 'core.fsmonitor=false'];
 const NO_DRIVERS = ['--no-ext-diff', '--no-textconv'];
+// git status normally holds .git/index.lock while it runs, to save what it learned about the files. Polled next to a
+// working session, that would make the session's own git add / git commit fail ("index.lock: File exists").
+const STATUS = ['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'];
 
 function git(cwd, args, { okCodes = [0], timeout = 20_000, maxBuffer = 16 * 1024 * 1024 } = {}) {
   return new Promise((resolve, reject) => {
@@ -155,7 +158,7 @@ class Git {
       let changes = 0;
       let branch = '';
       try {
-        const st = parseStatus(await git(r, ['status', '--porcelain=v2', '--branch', '-z'], { timeout: 8000 }));
+        const st = parseStatus(await git(r, STATUS, { timeout: 8000 }));
         changes = st.staged.length + st.unstaged.length + st.untracked.length + st.conflicts.length;
         branch = st.branch;
       } catch {}
@@ -172,7 +175,7 @@ class Git {
   }
 
   async status(r) {
-    return parseStatus(await git(this.repo(r), ['status', '--porcelain=v2', '--branch', '-z']));
+    return parseStatus(await git(this.repo(r), STATUS));
   }
 
   async diff(r, file, kind) {
