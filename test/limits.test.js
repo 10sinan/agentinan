@@ -10,7 +10,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentinan-lim-'));
 const claudeDir = path.join(root, 'claude');
 process.env.CLAUDE_CONFIG_DIR = claudeDir;
 fs.mkdirSync(claudeDir);
-const { Limits, CLAUDE_SETTINGS } = require('../src/limits');
+const { Limits, limitHeld, CLAUDE_SETTINGS, RESET_MARGIN } = require('../src/limits');
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 let n = 0;
@@ -143,4 +143,22 @@ test('a value that is not a JSON object is refused before anything is written', 
   assert.throws(() => l.writeSettings([1, 2]), /beklenen biçimde değil/);
   assert.throws(() => l.writeSettings(undefined));
   assert.strictEqual(fs.readFileSync(CLAUDE_SETTINGS, 'utf8'), original);
+});
+
+test('limitHeld: whom a refused request holds back', () => {
+  const T = 1_800_000_000_000;
+  const on = { enabled: true, fiveHour: { pct: 97, resetsAt: T + 5000 }, week: null };
+  const hit = (o) => ({ at: T, resetsAt: T + 1000, account: true, continues: false, ...o });
+  const S = (id, o) => ({ id, lastPromptAt: 0, lastReplyAt: 0, limitHit: null, ...o });
+  const held = (now, ...sessions) => limitHeld(on, sessions, now).join();
+  assert.strictEqual(held(T, S('a', { limitHit: hit() }), S('b')), 'a,b', 'the limit is the account\'s');
+  assert.strictEqual(held(T, S('a', { limitHit: hit({ account: false }) }), S('b')), 'a', "one model's limit: other sessions may use another model");
+  assert.strictEqual(held(T + 1000 + RESET_MARGIN, S('a', { limitHit: hit() }), S('b')), '', 'reset');
+  assert.strictEqual(held(T * 2, S('a', { limitHit: hit({ resetsAt: 0 }) }), S('b')), 'a', 'no reset time told: until it answers again');
+  // another session answered a prompt typed after the refusal, or was still answering an older one
+  assert.strictEqual(held(T, S('a', { limitHit: hit() }), S('b', { lastPromptAt: T + 1, lastReplyAt: T + 2 })), '');
+  assert.strictEqual(held(T, S('a', { limitHit: hit() }), S('b', { lastPromptAt: T - 1, lastReplyAt: T + 2 })), 'a,b');
+  assert.strictEqual(held(T, S('a', { limitHit: hit() }), S('b', { lastPromptAt: T + 1, lastReplyAt: 0 })), 'a,b', 'not answered yet');
+  assert.deepStrictEqual(limitHeld({ enabled: false }, [S('a', { limitHit: hit() })], T), []);
+  assert.deepStrictEqual(limitHeld(undefined, [S('a', { limitHit: hit() })], T), []);
 });

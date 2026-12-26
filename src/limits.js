@@ -29,6 +29,28 @@ function pruneBackups() {
   } catch {}
 }
 
+const RESET_MARGIN = 15_000; // a request sent at the very second of the reset can still be refused
+const CONTINUE_WAIT = 10 * 60_000; // Claude Code goes on with a stopped task by itself, but only some time after the reset
+
+// The ids of the sessions that can't work now because the plan's limit is used up: by the percentages read() gave, or by
+// the refusal in a session's transcript (the percentages only change when some session draws its status line).
+// `limits` is read()'s answer; with the limits not followed, or nothing known about them, no session is held.
+function limitHeld(limits, sessions, now = Date.now()) {
+  if (!limits?.enabled) return [];
+  const full = [limits.fiveHour, limits.week].some((w) => w && w.pct >= 100 && (!w.resetsAt || now < w.resetsAt + RESET_MARGIN));
+  // a prompt typed after the refusal and answered, in any session: the account works again (a bigger plan, say)
+  const workedAt = Math.max(0, ...sessions.map((s) => (s.lastReplyAt > s.lastPromptAt ? s.lastPromptAt : 0)));
+  const stands = (h) => !h.account || h.at >= workedAt;
+  const all = full || sessions.some((s) => s.limitHit?.account && stands(s.limitHit) && now < s.limitHit.resetsAt + RESET_MARGIN);
+  const own = (h) => {
+    if (!h) return false;
+    // typing a command now would cancel the task that is about to go on
+    if (h.continues) return !h.resetsAt || now < h.resetsAt + CONTINUE_WAIT;
+    return stands(h) && (!h.resetsAt || now < h.resetsAt + RESET_MARGIN);
+  };
+  return sessions.filter((s) => all || own(s.limitHit)).map((s) => s.id);
+}
+
 class Limits {
   constructor(dataDir) {
     this.dir = dataDir;
@@ -170,4 +192,4 @@ exit 0
   }
 }
 
-module.exports = { Limits, CLAUDE_SETTINGS };
+module.exports = { Limits, limitHeld, CLAUDE_SETTINGS, RESET_MARGIN, CONTINUE_WAIT };

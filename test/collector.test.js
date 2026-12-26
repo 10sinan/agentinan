@@ -203,3 +203,39 @@ test('a prompt typed while Claude was working (a queued_command attachment) is a
   );
   assert.strictEqual(t.lastPrompt, 'bir de README güncelle');
 });
+
+test('limitHit: the refusal of a used-up plan limit, as Claude Code 2.1.358 writes it', () => {
+  const at = Date.parse(TS);
+  const reset = at / 1000 + 3600;
+  const refusal = (o) =>
+    L({
+      type: 'assistant', timestamp: TS, isSidechain: false, isApiErrorMessage: true, error: 'rate_limit', apiError: 'usage_limit_reached', apiErrorStatus: 429,
+      quotaLimits: { status: 'rejected', resetsAt: reset, rateLimitType: 'five_hour' },
+      message: { id: 'x', model: '<synthetic>', usage: {}, content: [{ type: 'text', text: "You've hit your 5-hour limit" }] },
+      ...o,
+    });
+  const note = (content, o) => L({ type: 'system', subtype: 'informational', timestamp: TS, isSidechain: false, content, ...o });
+  const hitAfter = (...lines) => {
+    const f = newFile();
+    fs.writeFileSync(f, lines.join(''));
+    const t = new Transcript(f);
+    t.update();
+    return t.limitHit;
+  };
+  const hit = { at, resetsAt: reset * 1000, account: true, continues: false };
+  assert.deepStrictEqual(hitAfter(asst('a', {}), refusal()), hit);
+  assert.deepStrictEqual(hitAfter(refusal({ quotaLimits: { resetsAt: reset, rateLimitType: 'seven_day_opus' } })), { ...hit, account: false }, "one model's limit");
+  assert.deepStrictEqual(hitAfter(refusal({ quotaLimits: null })), { ...hit, resetsAt: 0, account: false });
+  assert.strictEqual(hitAfter(refusal(), asst('b', {})), null, 'it answered again');
+  // other failures, a subagent's refusal and text that only talks about a limit are not it
+  assert.strictEqual(hitAfter(refusal({ apiError: 'tls_untrusted_ca', error: 'server_error' })), null);
+  assert.strictEqual(hitAfter(refusal({ apiError: undefined })), null, 'a 429 that is not about the plan');
+  assert.strictEqual(hitAfter(refusal({ isSidechain: true })), null);
+  assert.strictEqual(hitAfter(asst('c', {}, [{ type: 'text', text: "You've hit your 5-hour limit" }])), null);
+  // an interactive session tells whether it will go on by itself
+  const on = note('Usage limit reached · set to continue automatically at 2:47pm');
+  assert.strictEqual(hitAfter(refusal(), on).continues, true);
+  assert.strictEqual(hitAfter(refusal(), on, note('Automatic continue cancelled · /rate-limit-options to wait again')).continues, false);
+  assert.strictEqual(hitAfter(refusal(), note({ odd: 1 })).continues, false);
+  assert.strictEqual(hitAfter(on), null);
+});

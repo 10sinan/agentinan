@@ -155,6 +155,39 @@ test('the queue goes on after a turn too quick to be seen busy, but not after a 
   }
 });
 
+test('the queue waits when the limit error is in the transcript, and goes on after the reset', () => {
+  const { CommandQueue } = require('../src/cmdqueue');
+  const id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeee01';
+  const file = path.join(projDir, `${id}.jsonl`);
+  const sess = path.join(sessDir, '10.json');
+  const now = Date.now();
+  const status = (s) => fs.writeFileSync(sess, JSON.stringify({ pid: process.pid, sessionId: id, cwd, status: s, statusUpdatedAt: now - 5000 }));
+  const resetsAt = Math.floor(now / 1000) + 3600;
+  const refusal = {
+    type: 'assistant', timestamp: new Date(now - 5000).toISOString(), isApiErrorMessage: true, apiError: 'usage_limit_reached',
+    quotaLimits: { resetsAt, rateLimitType: 'five_hour' }, message: { id: 'e1', model: '<synthetic>', content: [{ type: 'text', text: 'limit' }] },
+  };
+  try {
+    const c = new Collector();
+    const q = new CommandQueue(null);
+    q.add(id, 'one');
+    const limits = { enabled: true, fiveHour: { pct: 97, resetsAt: resetsAt * 1000 }, week: null };
+    const check = (at) => q.due(c.snapshot().sessions.filter((s) => s.id === id).map((s) => ({ ...s, control: 'bg:x' })), limits, at).map((x) => x.text);
+    fs.writeFileSync(file, reply + '\n');
+    status('busy');
+    assert.deepStrictEqual(check(now), []);
+    fs.appendFileSync(file, JSON.stringify(refusal) + '\n');
+    status('idle');
+    assert.deepStrictEqual(check(now), []);
+    assert.deepStrictEqual(q.list(id), ['one']);
+    assert.deepStrictEqual(q.held, [id]);
+    assert.deepStrictEqual(check(resetsAt * 1000 + 60_000), ['one']);
+  } finally {
+    fs.rmSync(sess, { force: true });
+    fs.rmSync(file, { force: true });
+  }
+});
+
 test('today: a reply copied into another transcript (a forked conversation) is counted once, like in the history', () => {
   const day = (c) => c.snapshot().today;
   const before = day(new Collector());

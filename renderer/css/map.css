@@ -554,6 +554,11 @@ body.low .ml-bar u {
   width: 12px;
   height: 12px;
 }
+.mc-queue > p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
 .mc-queue ol {
   list-style: none;
   margin: 4px 0 0;

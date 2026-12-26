@@ -1,14 +1,18 @@
 // "Bitince gönder": commands waiting for a session to finish what it is doing. When a session Agentinan drives goes
 // from busy to its prompt, the first command in its queue is sent as a new prompt; the next one waits for the next finish.
 // A session that stops to ask something (waiting) gets nothing: the question comes first.
+// While the plan's limit is used up nothing goes out; after the reset the sessions at their prompt get their next command.
 // The queues are kept in a file, so they survive a restart of Agentinan (resumed sessions keep their id).
 const fs = require('fs');
 const { writeFileAtomic } = require('./atomic');
 const { promptLine, MAX_PROMPT } = require('./promptline');
+const { limitHeld } = require('./limits');
 
 const MAX_ITEMS = 10; // per session
 const MAX_LEN = MAX_PROMPT; // per command, like the command box
 const MAX_SESSIONS = 50;
+const MAX_TRIES = 2; // to type one command
+const SETTLE_MS = 1000; // Claude Code writes the end of a turn (a limit error, say) to the transcript just after the status
 
 // Claude's turn is over and it can take a prompt. "shell" is Claude Code's status for a session whose turn has ended while
 // a command it started in the background (a dev server, say) still runs; that may never end, so it can't be waited for.
@@ -24,6 +28,10 @@ class CommandQueue {
     this.q = new Map(); // session id → [text]
     this.last = new Map(); // session id → status seen at the previous check
     this.turn = new Map(); // session id → lastPromptAt of the latest turn already dealt with
+    this.owed = new Set(); // sessions to get their next command at the first check that allows it
+    this.paused = new Set(); // sessions that were at their prompt while the plan's limit held them back
+    this.tries = new Map(); // session id → failed tries to type the command at the front
+    this.held = []; // ids of the sessions the plan's limit holds back, as of the latest due()
     this.finished = []; // the sessions that had just finished at the latest due(), queue or not (the Ana agent sums them up)
     if (!file) return;
     try {
@@ -63,6 +71,18 @@ class CommandQueue {
     return true;
   }
 
+  // A command due() gave out could not be typed: back to the front. It is tried again at the next check, and after
+  // MAX_TRIES failures at the session's next finish.
+  putBack(id, text) {
+    this.q.set(id, [text, ...this.list(id)]);
+    const n = (this.tries.get(id) || 0) + 1;
+    if (n < MAX_TRIES) {
+      this.tries.set(id, n);
+      this.owed.add(id);
+    } else this.tries.delete(id);
+    this.save();
+  }
+
   list(id) {
     return [...(this.q.get(id) || [])];
   }
@@ -84,19 +104,39 @@ class CommandQueue {
 
   // Called with each snapshot's sessions. Returns the commands to send now ([{ id, control, text }]) and takes them
   // off their queues: one per session that has just finished (busy → idle or shell, or a missed turn) and that
-  // Agentinan can type into.
-  due(sessions) {
+  // Agentinan can type into. `limits`: Limits.read(); a session the plan's limit holds back gets nothing, and its next
+  // command once the limit is reset.
+  due(sessions, limits, now = Date.now()) {
     const out = [];
     this.finished = [];
+    this.held = limitHeld(limits, sessions || [], now);
+    const held = new Set(this.held);
     for (const s of sessions || []) {
       const was = this.last.get(s.id);
       this.last.set(s.id, s.status);
       const missed = this.missedTurn(s, was);
       const done = (was === 'busy' && atPrompt(s.status)) || missed;
-      if (done) this.finished.push(s);
+      if (done) {
+        this.finished.push(s);
+        this.tries.delete(s.id);
+      }
       const list = this.q.get(s.id);
-      if (!list || !list.length || !s.control || s.dormant) continue;
-      if (done) out.push({ id: s.id, control: s.control, text: list.shift() });
+      if (!list || !s.control || s.dormant || !atPrompt(s.status)) {
+        this.owed.delete(s.id); // a session at work is served when it finishes
+        this.paused.delete(s.id);
+        continue;
+      }
+      if (held.has(s.id)) {
+        this.paused.add(s.id);
+        continue;
+      }
+      // limits no longer followed (or unreadable for a moment) is not a reset: wait for a finish, as without limits
+      if (done || (limits?.enabled && this.paused.has(s.id))) this.owed.add(s.id);
+      if (!this.owed.has(s.id)) continue;
+      if (limits?.enabled && now - (s.statusSince || 0) < SETTLE_MS) continue; // look for a limit error once more first
+      this.owed.delete(s.id);
+      this.paused.delete(s.id);
+      out.push({ id: s.id, control: s.control, text: list.shift() });
       if (!list.length) this.q.delete(s.id);
     }
     if (out.length) this.save();
