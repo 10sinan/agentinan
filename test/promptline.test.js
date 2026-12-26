@@ -17,6 +17,30 @@ test('promptLine: escape sequences and other control characters are dropped', ()
   assert.strictEqual(promptLine('  Türkçe — ✓  '), 'Türkçe — ✓', 'printable text stays');
 });
 
+test('promptLine: zero-width and direction characters are dropped', () => {
+  const ranges = [[0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x2064], [0x2066, 0x2069], [0xfeff, 0xfeff]];
+  for (const [from, to] of ranges)
+    for (let c = from; c <= to; c++) assert.strictEqual(promptLine(`a${String.fromCodePoint(c)}b`), 'ab', `U+${c.toString(16)}`);
+  assert.strictEqual(promptLine('sil \u202egpj.exe\u202c \u2066x\u2069'), 'sil gpj.exe x');
+  assert.strictEqual(promptLine('\u200b\u200d\ufeff \u2060'), '', 'nothing readable: nothing to send');
+});
+
+test('promptLine: Turkish letters, other scripts and emoji stay as they are', () => {
+  for (const t of ['ğüşıöç ĞÜŞİÖÇ â î û', 'i\u0307 e\u0301', 'שלום مرحبا 日本語', '👍🏽 ❤️ 1️⃣ 🇹🇷 ✓', '👨‍👩‍👧 👩🏽‍💻 🏳️‍🌈 ❤️‍🔥 🤷‍♀️']) {
+    assert.strictEqual(promptLine(t), t);
+  }
+});
+
+test('promptLine: a joiner stays only between two emoji, and cleaning again changes nothing', () => {
+  assert.strictEqual(promptLine('👨\u200d'), '👨');
+  assert.strictEqual(promptLine('\u200d👨 a\u200d👨 👨\u200da'), '👨 a👨 👨a');
+  assert.strictEqual(promptLine('👨\u200d\u200d👩'), '👨👩');
+  for (const t of ['👨\u200b\u200d👩', '👨\u200d\u200b👩', '👨\u200d\x00👩', 'a \u200b b', '👨‍👩‍👧\u202e', '\u200d\u200b\u200d👨', '\u200d a', 'x'.repeat(MAX_PROMPT - 3) + '👨\u200d👩', 'x'.repeat(MAX_PROMPT - 1) + ' yz']) {
+    const once = promptLine(t);
+    assert.strictEqual(promptLine(once), once, JSON.stringify(t));
+  }
+});
+
 test('promptLine: length is capped and odd input is a string', () => {
   assert.strictEqual(promptLine('x'.repeat(MAX_PROMPT + 50)).length, MAX_PROMPT);
   assert.strictEqual(promptLine(null), '');

@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { MainAgent, recentSessions, describe, buildPrompt, parseReply, runClaude } = require('../src/mainagent');
+const { promptLine } = require('../src/promptline');
 
 const session = (o) => ({ id: 'a', name: 'web-site', project: 'web', status: 'idle', control: 'bg:1', lastActivity: Date.now(), edits: [], recentTools: [], ...o });
 const output = (reply, tasks = [], extra) => JSON.stringify({ is_error: false, total_cost_usd: 0.01, structured_output: { reply, tasks }, ...extra });
@@ -200,6 +201,25 @@ test('a suggested task goes out only when answered, once', async () => {
   assert.equal(agent.task(m.id, 1, null, send), 'dropped');
   assert.throws(() => agent.task(999, 0, 'x', send), /açık değil/);
   assert.equal(sent.length, 1);
+});
+
+test('a suggested task is shown as the very text that is sent, without hidden characters', async () => {
+  const { agent, runs } = setup([session()]);
+  const sent = [];
+  const send = (id, text) => (sent.push(text), 'sent');
+  agent.start(false);
+  agent.ask('temizlet');
+  const raw = 'şunu sil: \u202egpj.exe\u202c\u200b 👨‍👩‍👧\nve\x1b dur';
+  runs[0].resolve(output('Hazır', [{ sessionId: 'a', text: raw }, { sessionId: 'a', text: 'x' }, { sessionId: 'a', text: '\u200b\u2066' }]));
+  await tick();
+  const m = agent.messages.at(-1);
+  assert.deepEqual(m.tasks.map((t) => t.text), ['şunu sil: gpj.exe 👨‍👩‍👧 ve dur', 'x'], 'a task with nothing readable is no task');
+  const shown = m.tasks[0].text;
+  agent.task(m.id, 0, shown, send); // Gönder: the page sends back the text of the card
+  agent.task(m.id, 1, raw, send); // Düzenle: whatever was typed or pasted
+  assert.deepEqual(sent, [shown, shown]);
+  assert.deepEqual(m.tasks.map((t) => t.text), sent, 'the answered cards show what went out');
+  assert.equal(promptLine(shown), shown, 'cleaned once more where it is typed: still the same');
 });
 
 test('runClaude: the prompt goes through stdin, no tools are given, failures are told', async (t) => {

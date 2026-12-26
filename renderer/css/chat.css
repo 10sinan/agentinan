@@ -392,6 +392,7 @@
 .ma-task p {
   margin: 0;
   overflow-wrap: anywhere;
+  white-space: pre-wrap; /* the text as it is sent, runs of spaces too */
 }
 .ma-task textarea {
   width: 100%;
