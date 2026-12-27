@@ -28,38 +28,34 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 | Soluk gezegen, dış halkada sabit | Uykuda (bkz. [uyuyan oturumlar](#oturum-başlatma-ve-komut-verme)) |
 | Etrafında dönen aylar | Çalışan alt ajanlar |
 | Gezegenden uçuşan yazılar | O anda yapılan araç çağrıları |
-| Kırmızı ad | Sizi bekleyen oturum |
+| Etiketteki `›_` işareti | Agentinan'dan komut verilebilen oturum |
 
 - **Yörüngeler:** Çalışan oturumlar güneşin etrafında, iç yörüngelerde döner; sizi bekleyen oturum iç yörüngede durur. Boşta ve uykuda olanlar dış halkada dönmeden bekler; işe başlayan içeri, işi biten dışarı kayar.
-- **Adlar:** Gezegenin yanında yalnızca oturumun adı yazar; ne yaptığı alttaki sırada, ayrıntısı gezegenin üzerine gelince görünür. Adlar birbirinin, güneşin ve gezegenlerin üstüne binmez: yer yoksa ad gizlenir (seçili gezegeninki hep görünür).
 - **Bağlantılar:** Aynı klasörde çalışan oturumlar aynı rengi paylaşır ve aralarında projenin renginde ince bir ışık hattı olur. Çalışan gezegenlere güneşten noktalı bir enerji ışını akar. İki oturum son 15 dakikada aynı dosyaya yazdıysa aralarında kırmızı, yanıp sönen bir hat ve "olası çakışma" etiketi çıkar (aynı dosyanın farklı worktree'lerdeki kopyaları çakışma sayılmaz).
 - **Sürükle-bırak:** Bir gezegeni **güneşe** bırakırsanız *Durdur* (Claude'a Esc) ya da *Oturumu kapat* seçenekleri çıkar. **Başka bir gezegene** bırakırsanız ilk oturumun son cevabı ikincisine komut olarak gönderilmek üzere bir pencerede açılır; göndermeden önce düzenleyebilirsiniz. Hiçbir şey onaysız yapılmaz.
 - **Fizik:** İç yörüngedeki gezegenler birbirini hafifçe iter ve çeker; bir gezegeni tutup sürükleyebilirsiniz, bırakınca yaylanarak yörüngesine döner. Bu sadece görseldir, oturumlara dokunmaz.
 - **Güneş:** Sezon seviyenizle büyür, rengi unvanınızla değişir (koyu turuncudan beyaza, sonra mavi-beyaz ve mora); seviye atlayınca parlar.
 - **Aşırı ısınma:** Bilgisayarı yoran bir işlemin sahibi olan gezegen titrer, kızarır, kıvılcım ve kırmızı şok dalgaları saçar (bkz. [zorlanma uyarısı](#uyarılar-ve-bildirimler)).
 - **Günü oynat:** Sağ üstteki düğme bugünün oturumlarını hızlıca yeniden oynatır.
-- **Alttaki sıra:** Kim ne yapıyor, ne kadardır: önce sizi bekleyenler, sonra çalışanlar, sonra boştakiler. Pencerenin genişliğine göre en çok altı oturum sığar, kalanı **+N oturum** ile liste olarak açılır. Ada tıklayınca o oturumun kartı açılır. Sizi bekleyen oturumun altında küçük **Onayla** ve **Reddet** düğmeleri vardır; Agentinan dışında açılan oturuma cevabı açtığınız yerde verirsiniz. Terminal çekmecesi açıkken sıra gizlenir.
 - **Kısayollar:** Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki gezegen · G: branch galaksisi.
 - **Düşük kalite:** **Ayarlar → Harita kalitesi → Düşük** korona, atmosfer, toz diski, kayan yıldızlar ve gezegenlerin birbirine etkisini kapatır.
 - **Az kaynak:** Harita boştayken ya da pencere odakta değilken daha seyrek çizilir; pencere odakta değilken süregelen animasyonlar durur, odağa dönünce kaldığı yerden sürer.
 
 ## Gezegen kartı
 
-Bir gezegene tıklayınca haritanın altında o oturumun kartı açılır:
+Bir gezegene tıklayınca o oturumun kartı açılır:
 
-- **Tek cümle:** Claude çalışırken o an ne yaptığı, sizi beklerken ne istediği, işi bitince cevabının ilk cümlesi.
-- **İşini bitiren kendini gösterir:** Bir oturum siz haritadayken işini bitirince gezegeninin çevresinde sekiz köşeli bir yıldız belirir ve kart kendiliğinden açılır. Başka bir gezegen seçiliyse ya da ikinci bir oturum da biterse kart değişmez, köşesinde **1 biten daha** yazar. Kartı kapatınca, komut gönderince ya da oturumu Terminal veya Sohbet'te açınca okunmuş sayılır. Sırada komutu olan oturum kartı açmaz. Liste Agentinan kapanınca sıfırlanır.
-- **Cevabı oku:** Son cevabın tamamını kartın içinde açar; Sohbet'e geçmeniz gerekmez.
-- **Canlı ilerleme** (Ayrıntılar'da): Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
+- Durum, model, bağlam doluluğu, çıkış token'ı, tahmini maliyet ve araç sayısı.
+- **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
 - **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur. **Kullanım limitleri** açıksa limit dolunca sıra bekler; limit sıfırlanınca o an boşta olan oturumların sıradaki komutu gönderilir. Limit yüzünden yarıda kalan işin kendisi arka plan oturumlarında yeniden başlatılmaz; gerekiyorsa sıraya "devam et" yazın.
-- **Ayrıntılar** altında geri kalan her şey durur: model, bağlam doluluğu, çıkış token'ı, tahmini maliyet, araç sayısı, son araçlar, token dökümü ve aşağıdaki düğmeler.
 - **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir. Opus, Sonnet ve Haiku seçenekleri Claude Code takma adlarıdır (`opus`, `sonnet`, `haiku`), yani her zaman ailenin en yeni modeline gider.
 - **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
-- **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
+- **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.
+- Altta **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
 - **Not:** Her oturum için ayrı bir not alanı; yazdıkça kaydedilir. Seçili metni ya da imlecin olduğu satırı tek tuşla gönderebilir ya da Bitince sırasına ekleyebilirsiniz.
 - **Ad değiştirme:** ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi listesinde (`/resume`) de görünür.
 - **Sil:** Önce onay ister, sonra oturumu kapatır ve sohbet dosyasını çöp kutusuna taşır.
-- Harita, seçili gezegen kartın altında kalmayacak kadar yukarı kayar. Kart açıkken renk açıklaması ve ipucu, **Günü oynat** ve **Galaksi** sırasında da kart gizlenir.
+- **Dar pencerede** (1200 px ve altı) kart incelir, yalnızca temel bilgileri ve simge düğmeleri gösterir; harita, seçili gezegen kartın altında kalmayacak kadar kayar.
 
 ## Oturum başlatma ve komut verme
 

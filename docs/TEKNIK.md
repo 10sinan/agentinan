@@ -97,7 +97,6 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
-| [src/finished.js](../src/finished.js) | İşini bitiren ve cevabı okunmayı bekleyen oturumlar (haritadaki yıldız ve kart) |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
 | [src/ptyend.js](../src/ptyend.js) | Çıkışta terminallerin kapanmasını bekler (beklenmezse `node-pty` uygulamayı çökertebilir) |
 | [scripts/sample-data.js](../scripts/sample-data.js) | Geliştirme betiklerinin ortak örnek verisi (geçici klasörde) |
@@ -107,8 +106,6 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
 | [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
 | [renderer/css/](../renderer/css) | Stiller, `index.html`'deki yükleme sırasıyla: `base` (renkler, cam), `shell` (üst çubuk, sekmeler, bölünmüş ekran), `controls` (terminal çekmecesi, düğmeler), `map`, `terminal`, `settings` (ayarlar, pencereler, bildirimler), `git`, `usage` (tema seçici, zorlanma, profiller, limitler, harcama), `chat`, `xp` |
-| [renderer/mapbar.js](../renderer/mapbar.js) | Harita kartındaki ve alttaki sıradaki tek cümle (oturum ne yapıyor ya da cevabı nasıl başlıyor) ile sıranın düzeni |
 | [renderer/profiles.js](../renderer/profiles.js) | Profiller: oturumun klasörüne göre profilini bulur, sekmelere giden anlık görüntüyü seçili profile göre süzer |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |
 | [renderer/orbits.mjs](../renderer/orbits.mjs) | Haritadaki yerleşim: iç yörüngeler ve duranların dış halkası |
-| [renderer/labels.mjs](../renderer/labels.mjs) | Haritadaki adların yeri: gezegenin hangi yanında boş yer var |

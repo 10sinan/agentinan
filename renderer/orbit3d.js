@@ -9,7 +9,6 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeBody, stepBodies } from './physics.mjs';
 import { branchLayout } from './galaxy.mjs';
 import { isParked, orbitLayout, turn } from './orbits.mjs';
-import { placeLabels } from './labels.mjs';
 import { makeEye, makeTwin } from './strange3d.mjs';
 
 const D = window.dash;
@@ -73,39 +72,28 @@ function resize() {
 }
 new ResizeObserver(resize).observe(host);
 
-// The camera looks at the selected planet, so it sits in the middle of the scene. The planet's bar (bottom centre)
-// would cover it in a short window or with the answer open: the picture then slides up (camera.setViewOffset) just
-// enough to clear the bar, at most to the middle of the room above it. 130 px keeps the planet's label clear too.
+// The camera looks at the selected planet, so it sits in the middle of the scene. The planet's card (bottom left)
+// would cover it in a narrow window or split screen: the picture then slides right (camera.setViewOffset) just enough
+// to clear the card, at most to the middle of the room right of it. 180 px keeps the planet's label clear too.
 const mapCard = document.getElementById('mapCard');
 let shiftGoal = 0;
 let shift = 0;
-// what the names of the planets keep clear of, in pixels of the scene: the edges of the map view and what stands on it
-const mapView = document.querySelector('.view[data-view="map"]');
-const OVER = [mapCard, ...['#mapRow', '.legend', '#replayBtn', '#replayBar'].map((q) => mapView.querySelector(q))];
-let labelView = null;
-let labelBlocks = [];
 function measureShift() {
+  const w = host.clientWidth;
   const h = host.clientHeight;
   shiftGoal = 0;
+  if (mapCard.hidden || !w) return;
   const hr = host.getBoundingClientRect();
-  const box = (el) => {
-    const r = el.getBoundingClientRect();
-    return { left: r.left - hr.left, top: r.top - hr.top, right: r.right - hr.left, bottom: r.bottom - hr.top };
-  };
-  labelView = box(mapView);
-  labelBlocks = OVER.filter((el) => el.getClientRects().length).map(box);
-  if (!h || !mapCard.getClientRects().length) return; // closed, or hidden by the galaxy or the replay
-  const room = mapCard.getBoundingClientRect().top - host.getBoundingClientRect().top;
-  shiftGoal = Math.max(0, h / 2 - Math.max(room / 2, room - 130));
+  const r = mapCard.getBoundingClientRect();
+  const right = r.right - hr.left;
+  if (r.top - hr.top > h / 2 + 70) return; // a short card stays below the planet
+  shiftGoal = Math.max(0, Math.min(right / 2, right + 180 - w / 2));
 }
-const cardSize = new ResizeObserver(measureShift);
-for (const el of OVER) cardSize.observe(el); // opens, closes, grows
-mapCard.addEventListener('animationend', measureShift); // it was measured on its way up
-cardSize.observe(document.getElementById('dock')); // lifts the bar
+new ResizeObserver(measureShift).observe(mapCard); // opens, closes, grows
 function applyShift() {
   const w = host.clientWidth;
   const h = host.clientHeight;
-  if (shift) camera.setViewOffset(w, h, 0, shift, w, h);
+  if (shift) camera.setViewOffset(w, h, -shift, 0, w, h);
   else camera.clearViewOffset();
 }
 // eases toward the goal each frame, so opening the card glides the picture over
@@ -374,9 +362,6 @@ const ATMO_VS = `varying vec3 vN; varying vec3 vV;
 void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const ATMO_FS = `uniform vec3 uColor; uniform float uAlpha; varying vec3 vN; varying vec3 vV;
 void main() { float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.6); gl_FragColor = vec4(uColor * (0.6 + f), f * uAlpha); }`;
-// an eight-pointed star, two crossed squares, around a planet whose finished answer has not been read
-const STAR_GEO = new THREE.RingGeometry(2.16, 2.3, 4);
-const STAR_COLOR = '#ede3cf'; // the bar's cream
 const ATMO_GEO = new THREE.SphereGeometry(1, 40, 28);
 
 // sessions in the same folder share a hue: a tint on the surface and a dot on the label
@@ -441,15 +426,6 @@ function makePlanet(s) {
   );
   scene.add(sel);
 
-  const star = new THREE.Group();
-  const starMat = new THREE.MeshBasicMaterial({ color: STAR_COLOR, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-  for (const turn of [0, Math.PI / 4]) {
-    const square = new THREE.Mesh(STAR_GEO, starMat);
-    square.rotation.z = turn;
-    star.add(square);
-  }
-  scene.add(star);
-
   // orbit path, slightly tilted so the system has depth
   const orbit = new THREE.Line(
     orbitGeometry(),
@@ -486,8 +462,6 @@ function makePlanet(s) {
     pulse,
     shock,
     sel,
-    star,
-    starMat,
     ctx,
     ctxPct: -1,
     lastCtx: s.context || 0,
@@ -505,8 +479,6 @@ function makePlanet(s) {
     radius: 0, // eases to goal.radius, like out and (when parked) angle
     goal: null, // { radius, slot } from orbitLayout; slot = its angle on the outer ring, null on an inner orbit
     out: 0, // 0 on its own tilted orbit … 1 parked on the flat outer ring
-    side: null, // of its name
-    box: null,
     size: 10,
     color: STATUS.idle.clone(),
     status: s.status,
@@ -515,10 +487,10 @@ function makePlanet(s) {
 }
 
 function disposePlanet(p) {
-  for (const o of [p.group, p.pulse, p.shock, p.sel, p.star, p.ctx, p.orbit, p.trail]) {
+  for (const o of [p.group, p.pulse, p.shock, p.sel, p.ctx, p.orbit, p.trail]) {
     scene.remove(o);
     o.traverse?.((x) => {
-      x.geometry !== ATMO_GEO && x.geometry !== MOON_GEO && x.geometry !== STAR_GEO && x.geometry?.dispose();
+      x.geometry !== ATMO_GEO && x.geometry !== MOON_GEO && x.geometry?.dispose();
       x.material?.map && x.material.map !== GLOW && x.material.map.dispose();
       x.material?.dispose();
     });
@@ -538,7 +510,7 @@ function retire(p) {
   if (drag && drag.p === p) drag = null;
   p.diedAt = performance.now();
   p.fromPos = p.group.position.clone();
-  for (const o of [p.pulse, p.shock, p.sel, p.star, p.trail]) o.visible = false;
+  for (const o of [p.pulse, p.shock, p.sel, p.trail]) o.visible = false;
   dying.push(p);
 }
 
@@ -644,9 +616,10 @@ function layout(sessions, quiet = false) {
     }
     p.status = s.status;
     setContext(p, s);
+    const waiting = s.status === 'waiting' && s.waitingFor ? ` · ${D.esc(s.waitingFor)}` : '';
+    p.el.style.setProperty('--proj', `hsl(${projectHue(s.cwd)} 70% 62%)`);
     p.el.className = `planet-label ${D.statusClass(s.status)}${s.id === D.selected() ? ' sel' : ''}`;
-    p.el.innerHTML = `<b>${D.esc(s.name)}</b>`; // what it does is in the row under the map
-    p.box = null; // its size, measured again when it is placed
+    p.el.innerHTML = `<b>${s.control ? '<i class="ctl">›_</i>' : ''}${D.esc(s.name)}</b><span>${D.LABELS[s.status] || D.esc(s.status)}${waiting} · ${D.fmtTok(s.context)} bağlam</span>`;
     syncMoons(p, s.subagents.filter((a) => a.active).length);
     // a process this session started is straining the PC: the planet overheats
     const hog = s.replay ? null : D.hogs().find((h) => h.sessionId === s.id);
@@ -1041,7 +1014,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'g' || e.key === 'G') && !e.shiftKey && !replay) {
     e.preventDefault();
-    openGalaxy(sel || (mapCard.hidden ? null : mapCard.dataset.id));
+    openGalaxy(sel);
     return;
   }
   if (e.key === 'Tab') {
@@ -1061,7 +1034,7 @@ document.addEventListener('keydown', (e) => {
     openTerminal(sel);
   } else if (e.key === 'Escape') {
     if (replay) stopReplay();
-    else D.closeBar(); // lets go of the planet, or closes the bar that opened by itself
+    else if (sel) D.select(null);
   }
 });
 
@@ -1324,9 +1297,9 @@ async function startReplay() {
 function stopReplay() {
   if (!replay) return;
   replay = null;
-  D.select(null); // while the bar is still hidden: an answer nobody saw stays unread
   rBar.hidden = true;
   rBtn.hidden = false;
+  D.select(null);
   const live = lastLive || D.snap();
   layout(live.sessions);
   setLinks(live.links);
@@ -1900,7 +1873,6 @@ window.orbitScreen = {
     return at && { ...at, color: `hsl(${projectHue(p.s && p.s.cwd)} 70% 62%)` };
   },
   sun: () => toPage(new THREE.Vector3(0, 0, 0)),
-  starred: (id) => !!planets.get(id)?.star.visible,
   // a strange event now, for trying it by hand and for the UI test
   strange: (kind) => S.start(odd, kind),
   strangeNow: () => ({ kind: odd.kind, id: odd.id, twin: twin.group.visible, eye: eye.group.visible, turn: timeTurn }),
@@ -2059,11 +2031,6 @@ function animate(now = 0) {
     p.sel.position.copy(p.group.position);
     p.sel.quaternion.copy(camera.quaternion);
     p.sel.scale.setScalar(p.size * grow * 1.45);
-    p.starMat.opacity += ((!replay && D.isUnread(p.id) ? 0.95 : 0) - p.starMat.opacity) * Math.min(1, dt * 4);
-    p.star.visible = p.starMat.opacity > 0.01;
-    p.star.position.copy(p.group.position);
-    p.star.quaternion.copy(camera.quaternion);
-    p.star.scale.setScalar(p.size * grow);
     // context arc: clear on the selected / hovered planet, faint on the others
     p.ctx.visible = p.ctxPct > 0;
     p.ctx.position.copy(p.group.position);
@@ -2179,49 +2146,32 @@ function animate(now = 0) {
   }
 }
 
-// Puts each planet's name where there is room (labels.mjs) and hides it when there is none; the selected and hovered
-// planets always keep theirs, then come the ones that want you, then the nearer ones.
+// Hides a planet's label when it would cover a nearer one (the selected and hovered planets always keep theirs).
 function cullLabels(selected) {
-  if (!labelView) return;
   const w = host.clientWidth;
   const h = host.clientHeight;
-  const perUnit = h / 2 / Math.tan((camera.fov * Math.PI) / 360);
-  const at = (v) => {
-    const px = perUnit / camera.position.distanceTo(v);
-    proj.copy(v).project(camera);
-    return { x: ((proj.x + 1) / 2) * w, y: ((1 - proj.y) / 2) * h, z: proj.z, px };
-  };
-  const discs = [];
-  const sun = at(tmp.set(0, 0, 0));
-  discs.push({ x: sun.x, y: sun.y, r: 32 * sunGrow.scale * sun.px });
-  const cap = at(tmp.copy(sunLabel.position));
-  const cw = sunLabelEl.offsetWidth / 2 + 4;
-  const ch = sunLabelEl.offsetHeight / 2 + 2;
-  const caption = { left: cap.x - cw, right: cap.x + cw, top: cap.y - ch, bottom: cap.y + ch };
-  const list = [];
-  for (const p of planets.values()) {
-    const c = at(p.group.position);
-    const size = p.size * c.px;
-    discs.push({ x: c.x, y: c.y, r: size * 1.1 });
-    if (!p.box && p.el.offsetWidth) p.box = { w: p.el.offsetWidth, h: p.el.offsetHeight };
-    if (!p.box || c.z > 1) continue;
-    const keep = p.id === selected || p.id === hoverId;
-    const star = p.star.visible;
-    const rank = keep ? 0 : p.status === 'waiting' || p.hot || star ? 1 : 2;
-    // how far it reaches: its star, its own ring, or the selection ring
-    list.push({ p, ...c, ...p.box, rx: size * (star ? 2.35 : p.ring ? 2.1 : 1.55), ry: size * (star ? 2.35 : 1.55), side: p.side, keep, rank });
+  placed.length = 0;
+  proj.set(0, 0, 0).project(camera);
+  placed.push({ x: ((proj.x + 1) / 2) * w, y: ((1 - proj.y) / 2) * h + 40 }); // the sun's caption
+  const order = [...planets.values()]
+    .map((p) => {
+      proj.copy(p.group.position).project(camera);
+      return { p, x: ((proj.x + 1) / 2) * w, y: ((1 - proj.y) / 2) * h, z: proj.z };
+    })
+    .sort((a, b) => {
+      const pa = a.p.id === selected || a.p.id === hoverId;
+      const pb = b.p.id === selected || b.p.id === hoverId;
+      return pb - pa || a.z - b.z;
+    });
+  for (const o of order) {
+    const keep = o.p.id === selected || o.p.id === hoverId;
+    const hit = placed.some((q) => Math.abs(q.x - o.x) < 150 && Math.abs(q.y - o.y) < 40);
+    const dist = camera.position.distanceTo(o.p.group.position);
+    const pxPerUnit = h / 2 / (Math.tan((camera.fov * Math.PI) / 360) * dist);
+    o.p.el.style.marginTop = Math.round(o.p.size * 1.25 * pxPerUnit + 24) + 'px';
+    o.p.el.classList.toggle('faded', hit && !keep);
+    if (!hit || keep) placed.push(o);
   }
-  list.sort((a, b) => a.rank - b.rank || a.z - b.z);
-  const spots = placeLabels(list, labelView, [...labelBlocks, caption], discs);
-  list.forEach((o, i) => {
-    const s = spots[i];
-    o.p.el.classList.toggle('faded', !s);
-    if (!s) return;
-    o.p.side = s.side;
-    // the renderer centres a label on its planet: these move it from there
-    o.p.el.style.marginLeft = Math.round(s.left + o.w / 2 - o.x) + 'px';
-    o.p.el.style.marginTop = Math.round(s.top + o.h / 2 - o.y) + 'px';
-  });
 }
 
 window.addEventListener('dash:settings', () => {

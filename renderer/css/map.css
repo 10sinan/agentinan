@@ -1,179 +1,98 @@
 /* ---------- map view ---------- */
-/* The bar that opens when a planet is clicked: who it is, one line about what it does or did, its answer and a command
-   box; the rest is under "Ayrıntılar". Flat cream paper with cut corners in every theme, so it sets its own values for
-   the theme's variables and what is inside follows. */
+/* The card that opens when a planet is clicked: who it is, what it is doing, then what you can do with it. */
 .map-card {
-  --text: #2a2622;
-  --text-2: #4a443b;
-  --text-3: #655d50;
-  --edge: #c9bda3;
-  --edge-strong: #8d836f;
-  --glass-hi: transparent;
-  --glass-hover: #e0d4bb;
-  --bg: #fbf6ea;
-  --accent: #94401f;
-  --accent-2: #94401f;
-  --on-accent: #fbf6ea;
-  --busy: #85560c;
-  --waiting: #a02c3c;
-  --idle: #1f6480;
-  color-scheme: light;
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--dock-h, 0px) + var(--row-h, 0px)); /* above the open terminal drawer (dock.js), or the row */
-  transform: translateX(-50%);
-  width: min(820px, 100%);
-  max-height: calc(100% - 36px - var(--dock-h, 0px) - var(--row-h, 0px)); /* below "Günü oynat" */
+  left: 0;
+  bottom: 0;
+  width: 380px;
+  max-height: 100%;
   overflow-y: auto;
-  padding: 12px 22px 12px;
+  border-radius: var(--r-lg);
+  padding: 14px 16px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  color: var(--text);
-  background: #ede3cf;
-  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  gap: 10px;
 }
-.map-card[hidden],
-.view:has(#galaxyBar:not([hidden]), #replayBar:not([hidden])) > .map-card {
+.map-card[hidden] {
   display: none;
 }
-/* the bar takes the bottom of the map: what explains the map makes room for it */
-body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidden]))) > :is(.hint, .legend) {
-  display: none;
-}
-.map-card > * {
-  flex: none;
-}
-/* matte: no glow, no gradient */
-.map-card .pill.hot {
-  color: var(--accent);
-}
-.map-card .mc-live {
-  background: none;
-}
-.map-card::-webkit-scrollbar-thumb,
-.map-card ::-webkit-scrollbar-thumb {
-  background: var(--edge-strong);
-}
-.map-card .sdot,
-.map-card .btn,
-.map-card .mc-foot .has-note::after {
-  box-shadow: none;
-}
-.map-card .btn {
-  border-color: var(--edge-strong);
-}
-.map-card .btn.ghost {
-  border-color: transparent;
-}
-.map-card .btn.primary,
-.map-card .btn.primary:hover {
-  background: #2a2622;
-  border-color: #2a2622;
-  color: #f3ecdd;
-}
-.map-card .btn.primary:hover {
-  background: #453d35;
-}
-.map-card .btn.danger {
-  background: #a02c3c;
-  border-color: #a02c3c;
-  color: #fff;
-}
-.map-card .btn:focus-visible,
-.map-card summary:focus-visible,
-.map-card .mc-full:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-/* it can open by itself, so it comes up instead of popping in */
-@media (prefers-reduced-motion: no-preference) {
+/* a narrow window: a slimmer card with less on it. The map stays full width behind it; orbit3d.js slides the picture
+   right when the card would cover the selected planet.
+   Left out: the last prompt and the last tool (Ayrıntılar lists the tools), the output and tool-count boxes, and
+   while Claude works all but the current step; the footer's buttons keep only their icons (their titles say what they do). */
+@media (max-width: 1200px) {
   .map-card {
-    animation: barIn 0.3s ease-out;
+    width: 300px;
+    overflow-x: hidden;
+    gap: 8px;
+    padding: 12px 14px 8px;
   }
-}
-@keyframes barIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 24px);
+  /* #mapCard: these beat the card's own rules, which come later in this file */
+  #mapCard .mc-prompt,
+  #mapCard .mc-tool,
+  #mapCard .mc-stats > :nth-child(2),
+  #mapCard .mc-stats > :nth-child(4),
+  #mapCard .ml-head span,
+  #mapCard .ml-steps li:not(:first-child) {
+    display: none;
   }
-}
-.mc-star {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  fill: var(--accent);
-}
-.mc-next {
-  color: var(--accent) !important;
-  text-decoration: underline;
+  #mapCard .mc-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  #mapCard .mc-stats > div {
+    padding: 6px 10px;
+  }
+  #mapCard .mc-foot .btn.sm {
+    font-size: 0;
+    gap: 0;
+    padding: 0 8px;
+  }
+  #mapCard .mc-foot .btn .ico {
+    margin-right: 0;
+  }
+  body.map-card-open .hint {
+    display: none;
+  }
 }
 .mc-head {
   display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.mc-head > .sdot {
+  margin-top: 7px;
+  flex: none;
+}
+.mc-title {
+  flex: 1;
+  min-width: 0;
+}
+.mc-name-row {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 .map-card .mc-name {
   min-width: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--accent);
+  font-size: 15px;
+  font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .mc-rename {
-  opacity: 0.6;
+  opacity: 0.45;
 }
-.mc-rename:hover,
-.mc-rename:focus-visible {
+.mc-name-row:hover .mc-rename {
   opacity: 1;
 }
 .map-card .mc-meta {
-  flex: 1;
   color: var(--text-3);
   font-size: 12px;
-  white-space: nowrap;
-}
-.mc-say {
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  margin-top: 1px;
   overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.mc-full {
-  max-height: 190px;
-  overflow-y: auto;
-  padding: 10px 0;
-  border: solid var(--edge);
-  border-width: 1px 0;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-.mc-full code {
-  padding: 0 3px;
-  background: #e0d4bb;
-}
-.mc-do {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.mc-do .btn {
-  height: 38px;
-}
-.mc-out {
-  flex: 1;
-  font-size: 12.5px;
-  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mc-chips {
   display: flex;
@@ -185,6 +104,23 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   color: #ff6a3d;
   border-color: color-mix(in srgb, #ff6a3d 50%, transparent);
   background: color-mix(in srgb, #ff6a3d 10%, transparent);
+}
+.mc-wait {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--waiting);
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--waiting) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--waiting) 30%, transparent);
+}
+.mc-wait .ico {
+  flex: none;
+  margin-top: 2px;
+  width: 13px;
+  height: 13px;
 }
 .map-card .mc-prompt {
   color: var(--text-2);
@@ -198,7 +134,8 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr 0.8fr;
   border: 1px solid var(--edge);
-  border-radius: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
 }
 .mc-stats > div {
   display: flex;
@@ -225,7 +162,7 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   height: 3px;
   margin-top: 4px;
   border-radius: 2px;
-  background: var(--edge);
+  background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 .mc-ctx em {
@@ -233,6 +170,7 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   height: 100%;
   background: var(--accent);
 }
+.mc-tool,
 .md-tools > div {
   display: flex;
   align-items: baseline;
@@ -240,11 +178,13 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   font-size: 12px;
   min-width: 0;
 }
+.mc-tool b,
 .md-tools b {
   flex: none;
   color: var(--accent-2);
   font-weight: 600;
 }
+.mc-tool span,
 .md-tools span {
   flex: 1;
   min-width: 0;
@@ -253,6 +193,7 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.mc-tool small,
 .md-tools small {
   flex: none;
   color: var(--text-3);
@@ -408,8 +349,7 @@ body.low .ml-bar u {
 /* the two things you came for, side by side and the same size */
 .mc-main {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 .mc-main .btn {
@@ -445,21 +385,9 @@ body.low .ml-bar u {
   transform: rotate(90deg);
 }
 .mc-more-body {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
-  gap: 8px 24px;
-  max-height: 38vh;
+  max-height: 260px;
   overflow-y: auto;
-  padding: 8px 2px 2px;
-}
-.mc-col {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.mc-col .md-k {
-  margin: 2px 0 0;
+  padding: 6px 2px 2px;
 }
 .md-k {
   margin: 10px 0 4px;
@@ -514,7 +442,7 @@ body.low .ml-bar u {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: 0 -2px;
+  margin: 0 -6px;
 }
 .mc-foot .spacer {
   flex: 1;
@@ -526,7 +454,7 @@ body.low .ml-bar u {
   color: var(--text);
 }
 .mc-foot .mc-del:hover {
-  color: var(--waiting);
+  color: #ff6b5e;
 }
 .model-pick {
   font: 600 11.5px var(--mono);
@@ -545,20 +473,12 @@ body.low .ml-bar u {
   font-family: var(--mono);
 }
 .map-card .mc-send {
-  flex: 1 1 300px;
   display: flex;
   gap: 6px;
 }
-.map-card .mc-send input,
-.map-card .mc-note textarea {
+.map-card .mc-send input {
   flex: 1;
   min-width: 0;
-  border-color: var(--edge-strong);
-  background: var(--bg);
-}
-.map-card .mc-send input:focus,
-.map-card .mc-note textarea:focus {
-  border-color: var(--accent);
 }
 /* the session's note */
 .mc-note {
@@ -574,6 +494,7 @@ body.low .ml-bar u {
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--accent-2) 35%, var(--edge));
+  background: rgba(0, 0, 0, 0.28);
   color: var(--text);
   font: 12.5px/1.5 var(--font);
   outline: none;
@@ -606,6 +527,7 @@ body.low .ml-bar u {
   height: 6px;
   border-radius: 50%;
   background: var(--accent-2);
+  box-shadow: 0 0 6px var(--accent-2);
 }
 
 /* "Bitince gönder": what waits for this session */
@@ -613,6 +535,7 @@ body.low .ml-bar u {
   border-color: color-mix(in srgb, var(--busy) 45%, var(--edge));
 }
 .mc-queue {
+  margin-top: -4px;
   padding: 8px 10px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--busy) 7%, transparent);
@@ -679,157 +602,10 @@ body.low .ml-bar u {
   margin-right: 0;
 }
 
-/* The row at the bottom of the map: who does what. The bar, the legend and the hint stand above it (--row-h). */
-.view:has(> #mapRow:not([hidden])) {
-  --row-h: 88px;
-}
-body.dock-open .view {
-  --row-h: 0px;
-}
-.map-row {
-  position: absolute;
-  inset: auto 0 0;
-  height: 80px;
-  display: flex;
-  justify-content: center;
-  pointer-events: none !important; /* the map can be dragged between the sessions */
-}
-.map-row[hidden],
-.map-all[hidden],
-body.dock-open :is(.map-row, .map-all),
-.view:has(#galaxyBar:not([hidden]), #replayBar:not([hidden])) > :is(.map-row, .map-all) {
-  display: none;
-}
-.mr-item {
-  flex: 0 1 208px;
-  min-width: 0;
-  padding: 0 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  text-shadow: 0 1px 4px #000;
-}
-.mr-item button {
-  pointer-events: auto;
-}
-.mr-go {
-  max-width: 100%;
-  padding: 2px 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font: 11.5px/1.4 var(--font);
-  text-shadow: inherit;
-  cursor: pointer;
-}
-.mr-go .sdot,
-.mr-go .mc-star {
-  margin-bottom: 4px;
-  box-shadow: none;
-  animation: none;
-}
-.mr-go .mc-star {
-  width: 14px;
-  height: 14px;
-  margin: -3px 0 1px;
-  fill: #ede3cf;
-}
-.mr-dim {
-  background: var(--text-3);
-}
-.mr-name,
-.mr-say {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mr-name {
-  display: flex;
-  gap: 6px;
-  white-space: nowrap;
-}
-.mr-name time {
-  flex: none;
-}
-.mr-name b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12.5px;
-  color: var(--text);
-}
-.mr-go:hover b {
-  text-decoration: underline;
-}
-.mr-go:focus-visible {
-  outline: 2px solid #ede3cf;
-}
-.mr-say {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
-}
-.mr-item.waiting .mr-say {
-  -webkit-line-clamp: 1;
-}
-.mr-note {
-  font-size: 11px;
-  color: var(--text-3);
-}
-.mr-acts {
-  display: flex;
-  gap: 6px;
-}
-.mr-acts .btn {
-  height: 22px;
-  padding: 0 9px;
-  font-size: 11px;
-}
-/* "+N oturum": every session, above the row and the bar */
-.map-all {
-  position: absolute;
-  right: 0;
-  bottom: var(--row-h, 0px);
-  z-index: 4;
-  width: min(380px, 100%);
-  max-height: calc(100% - 36px - var(--row-h, 0px));
-  overflow-y: auto;
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--edge);
-}
-.map-all .mr-item {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
-  text-align: left;
-  text-shadow: none;
-}
-.map-all .mr-go {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  text-align: left;
-}
-.map-all .mr-go > :first-child {
-  margin: 0;
-}
-.map-all .mr-say {
-  grid-column: 2;
-  -webkit-line-clamp: 1;
-}
-
 .legend {
   position: absolute;
   right: 0;
-  bottom: var(--row-h, 0px);
+  bottom: 0;
   display: flex;
   gap: 14px;
   padding: 9px 14px;
@@ -850,7 +626,7 @@ body.dock-open :is(.map-row, .map-all),
 .hint {
   position: absolute;
   right: 4px;
-  bottom: calc(50px + var(--row-h, 0px));
+  bottom: 50px;
   color: var(--text-3);
   font-size: 11px;
   pointer-events: none !important;
@@ -903,7 +679,7 @@ body.dock-open :is(.map-row, .map-all),
   padding: 0 4px;
   letter-spacing: 0.1px;
 }
-.gx-label b::before {
+.planet-label b::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -922,10 +698,28 @@ body.dock-open :is(.map-row, .map-all),
 }
 .planet-label span {
   font-size: 11px;
-  color: var(--idle);
+  color: var(--c, var(--idle));
 }
-.planet-label.waiting b {
-  color: var(--waiting);
+.planet-label .ctl {
+  display: inline-block;
+  font: 700 9.5px var(--mono);
+  color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  text-shadow: none;
+}
+.planet-label.busy {
+  --c: var(--busy);
+}
+.planet-label.waiting {
+  --c: var(--waiting);
+}
+.planet-label.idle {
+  --c: var(--idle);
 }
 .planet-label.sel b {
   color: var(--accent-2);

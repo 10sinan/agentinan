@@ -196,12 +196,8 @@
     else if (!shells.size) newShell();
     else show(current || [...shells.keys()][0]);
   }
-  // console.js moves the Claude terminal up by what the drawer covers (the drawer itself resizes nothing behind it);
-  // the map's bar rises by --dock-h (css/map.css)
-  const notify = () => {
-    document.body.style.setProperty('--dock-h', open ? dock.offsetHeight + 8 + 'px' : '0px');
-    window.dispatchEvent(new Event('dash:dock'));
-  };
+  // console.js moves the Claude terminal up by what the drawer covers (the drawer itself resizes nothing behind it)
+  const notify = () => window.dispatchEvent(new Event('dash:dock'));
   const toggle = () => setOpen(!open);
 
   $('dockBtn').onclick = toggle;

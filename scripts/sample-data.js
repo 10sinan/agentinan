@@ -583,14 +583,4 @@ function cleanup() {
   else fs.rmSync(ROOT, { recursive: true, force: true });
 }
 
-// a working session writes its answer and goes back to its prompt
-function finish(project, reply) {
-  const s = SESSIONS.find((x) => x.project === project && x.status === 'busy');
-  const tx = new Transcript(s.cwd, s.id, s.model, { context: s.context });
-  tx.say(reply, Date.now());
-  fs.appendFileSync(transcriptFile(s.cwd, s.id), tx.lines.join('\n') + '\n');
-  s.status = 'idle';
-  write(s.file, JSON.stringify({ ...JSON.parse(fs.readFileSync(s.file, 'utf8')), status: 'idle', statusUpdatedAt: Date.now() }));
-}
-
-module.exports = { finish, build, cleanup, appEnv, liveTick, sleepers, SESSIONS, NOW, ROOT, HOME, CLAUDE, PROJECTS, CONFIG, DATA, REPO, ELECTRON };
+module.exports = { build, cleanup, appEnv, liveTick, sleepers, SESSIONS, NOW, ROOT, HOME, CLAUDE, PROJECTS, CONFIG, DATA, REPO, ELECTRON };
