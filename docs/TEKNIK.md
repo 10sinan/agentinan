@@ -111,3 +111,4 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/profiles.js](../renderer/profiles.js) | Profiller: oturumun klasörüne göre profilini bulur, sekmelere giden anlık görüntüyü seçili profile göre süzer |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |
 | [renderer/orbits.mjs](../renderer/orbits.mjs) | Haritadaki yerleşim: iç yörüngeler ve duranların dış halkası |
+| [renderer/labels.mjs](../renderer/labels.mjs) | Haritadaki adların yeri: gezegenin hangi yanında boş yer var |

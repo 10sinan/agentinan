@@ -903,7 +903,7 @@ body.dock-open :is(.map-row, .map-all),
   padding: 0 4px;
   letter-spacing: 0.1px;
 }
-.planet-label b::before {
+.gx-label b::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -922,28 +922,10 @@ body.dock-open :is(.map-row, .map-all),
 }
 .planet-label span {
   font-size: 11px;
-  color: var(--c, var(--idle));
+  color: var(--idle);
 }
-.planet-label .ctl {
-  display: inline-block;
-  font: 700 9.5px var(--mono);
-  color: var(--accent-2);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 4px;
-  padding: 0 4px;
-  margin-right: 5px;
-  vertical-align: 1px;
-  text-shadow: none;
-}
-.planet-label.busy {
-  --c: var(--busy);
-}
-.planet-label.waiting {
-  --c: var(--waiting);
-}
-.planet-label.idle {
-  --c: var(--idle);
+.planet-label.waiting b {
+  color: var(--waiting);
 }
 .planet-label.sel b {
   color: var(--accent-2);
