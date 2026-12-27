@@ -86,6 +86,28 @@ body.map-card-open .view:not(:has(#galaxyBar:not([hidden]), #replayBar:not([hidd
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* it can open by itself, so it comes up instead of popping in */
+@media (prefers-reduced-motion: no-preference) {
+  .map-card {
+    animation: barIn 0.3s ease-out;
+  }
+}
+@keyframes barIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+.mc-star {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: var(--accent);
+}
+.mc-next {
+  color: var(--accent) !important;
+  text-decoration: underline;
+}
 .mc-head {
   display: flex;
   align-items: center;

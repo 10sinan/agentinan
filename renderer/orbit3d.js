@@ -87,6 +87,7 @@ function measureShift() {
 }
 const cardSize = new ResizeObserver(measureShift);
 cardSize.observe(mapCard); // opens, closes, grows
+mapCard.addEventListener('animationend', measureShift); // it was measured on its way up
 cardSize.observe(document.getElementById('dock')); // lifts the bar
 function applyShift() {
   const w = host.clientWidth;
@@ -360,6 +361,9 @@ const ATMO_VS = `varying vec3 vN; varying vec3 vV;
 void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 const ATMO_FS = `uniform vec3 uColor; uniform float uAlpha; varying vec3 vN; varying vec3 vV;
 void main() { float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.6); gl_FragColor = vec4(uColor * (0.6 + f), f * uAlpha); }`;
+// an eight-pointed star, two crossed squares, around a planet whose finished answer has not been read
+const STAR_GEO = new THREE.RingGeometry(2.16, 2.3, 4);
+const STAR_COLOR = '#ede3cf'; // the bar's cream
 const ATMO_GEO = new THREE.SphereGeometry(1, 40, 28);
 
 // sessions in the same folder share a hue: a tint on the surface and a dot on the label
@@ -424,6 +428,15 @@ function makePlanet(s) {
   );
   scene.add(sel);
 
+  const star = new THREE.Group();
+  const starMat = new THREE.MeshBasicMaterial({ color: STAR_COLOR, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  for (const turn of [0, Math.PI / 4]) {
+    const square = new THREE.Mesh(STAR_GEO, starMat);
+    square.rotation.z = turn;
+    star.add(square);
+  }
+  scene.add(star);
+
   // orbit path, slightly tilted so the system has depth
   const orbit = new THREE.Line(
     orbitGeometry(),
@@ -460,6 +473,8 @@ function makePlanet(s) {
     pulse,
     shock,
     sel,
+    star,
+    starMat,
     ctx,
     ctxPct: -1,
     lastCtx: s.context || 0,
@@ -485,10 +500,10 @@ function makePlanet(s) {
 }
 
 function disposePlanet(p) {
-  for (const o of [p.group, p.pulse, p.shock, p.sel, p.ctx, p.orbit, p.trail]) {
+  for (const o of [p.group, p.pulse, p.shock, p.sel, p.star, p.ctx, p.orbit, p.trail]) {
     scene.remove(o);
     o.traverse?.((x) => {
-      x.geometry !== ATMO_GEO && x.geometry !== MOON_GEO && x.geometry?.dispose();
+      x.geometry !== ATMO_GEO && x.geometry !== MOON_GEO && x.geometry !== STAR_GEO && x.geometry?.dispose();
       x.material?.map && x.material.map !== GLOW && x.material.map.dispose();
       x.material?.dispose();
     });
@@ -508,7 +523,7 @@ function retire(p) {
   if (drag && drag.p === p) drag = null;
   p.diedAt = performance.now();
   p.fromPos = p.group.position.clone();
-  for (const o of [p.pulse, p.shock, p.sel, p.trail]) o.visible = false;
+  for (const o of [p.pulse, p.shock, p.sel, p.star, p.trail]) o.visible = false;
   dying.push(p);
 }
 
@@ -1012,7 +1027,7 @@ document.addEventListener('keydown', (e) => {
   }
   if ((e.key === 'g' || e.key === 'G') && !e.shiftKey && !replay) {
     e.preventDefault();
-    openGalaxy(sel);
+    openGalaxy(sel || (mapCard.hidden ? null : mapCard.dataset.id));
     return;
   }
   if (e.key === 'Tab') {
@@ -1032,7 +1047,7 @@ document.addEventListener('keydown', (e) => {
     openTerminal(sel);
   } else if (e.key === 'Escape') {
     if (replay) stopReplay();
-    else if (sel) D.select(null);
+    else D.closeBar(); // lets go of the planet, or closes the bar that opened by itself
   }
 });
 
@@ -1295,9 +1310,9 @@ async function startReplay() {
 function stopReplay() {
   if (!replay) return;
   replay = null;
+  D.select(null); // while the bar is still hidden: an answer nobody saw stays unread
   rBar.hidden = true;
   rBtn.hidden = false;
-  D.select(null);
   const live = lastLive || D.snap();
   layout(live.sessions);
   setLinks(live.links);
@@ -1871,6 +1886,7 @@ window.orbitScreen = {
     return at && { ...at, color: `hsl(${projectHue(p.s && p.s.cwd)} 70% 62%)` };
   },
   sun: () => toPage(new THREE.Vector3(0, 0, 0)),
+  starred: (id) => !!planets.get(id)?.star.visible,
   // a strange event now, for trying it by hand and for the UI test
   strange: (kind) => S.start(odd, kind),
   strangeNow: () => ({ kind: odd.kind, id: odd.id, twin: twin.group.visible, eye: eye.group.visible, turn: timeTurn }),
@@ -2029,6 +2045,11 @@ function animate(now = 0) {
     p.sel.position.copy(p.group.position);
     p.sel.quaternion.copy(camera.quaternion);
     p.sel.scale.setScalar(p.size * grow * 1.45);
+    p.starMat.opacity += ((!replay && D.isUnread(p.id) ? 0.95 : 0) - p.starMat.opacity) * Math.min(1, dt * 4);
+    p.star.visible = p.starMat.opacity > 0.01;
+    p.star.position.copy(p.group.position);
+    p.star.quaternion.copy(camera.quaternion);
+    p.star.scale.setScalar(p.size * grow);
     // context arc: clear on the selected / hovered planet, faint on the others
     p.ctx.visible = p.ctxPct > 0;
     p.ctx.position.copy(p.group.position);

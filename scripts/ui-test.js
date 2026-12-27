@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+const { finish, build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
 
 const MAP = !process.argv.includes('--no-map');
 const TIMEOUT = 120_000;
@@ -193,6 +193,50 @@ async function checks({ map, sessions }) {
     equal(visible(bar), false, 'the bar after closing it');
   });
 
+  await check('a session that finishes opens the bar by itself, until it is read', async () => {
+    tab('map');
+    const bar = $('mapCard');
+    const one = D.snap().sessions.find((s) => s.name === 'mobile-app');
+    const two = D.snap().sessions.find((s) => s.name === 'weather-app');
+    const shown = () => visible(bar) && bar.querySelector('.mc-name').textContent;
+    D.select(null);
+    equal(shown(), false, 'the bar while everyone works');
+    const end = (n) => window.agentinan.setSettings({ hogSecs: 700 + n }); // run() below ends a session's work at this signal
+    await end(1);
+    await until(() => shown() === one.name, 'the bar of the finished session');
+    equal(D.selected(), null, 'the selection');
+    if (!bar.querySelector('.mc-star') || !bar.querySelector('.mc-meta').textContent.startsWith('işini bitirdi')) throw new Error('the bar does not say it has finished');
+    equal(bar.querySelector('.mc-say').textContent, 'Klavye açılınca kaybolan buton düzeltildi.', 'what it did');
+    if (map) await until(() => window.orbitScreen.starred(one.id), 'the star around its planet');
+    const input = bar.querySelector('.mc-send input');
+    input.focus();
+    input.value = 'şimdi de';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await end(2);
+    await until(() => bar.querySelector('.mc-next')?.textContent === '1 biten daha', 'the second one announced');
+    equal(shown(), one.name, 'the bar while you type');
+    equal(`${document.activeElement === bar.querySelector('.mc-send input')} ${bar.querySelector('.mc-send input').value}`, 'true şimdi de', 'the command being typed');
+    bar.querySelector('.mc-send input').value = '';
+    bar.querySelector('[data-act="close"]').click();
+    equal(shown(), two.name, 'the bar after reading the first');
+    equal(D.isUnread(one.id), false, 'the first one unread');
+    if (map) await until(() => !window.orbitScreen.starred(one.id), 'the star is gone');
+    // its terminal in front of you counts as reading it
+    const focused = document.hasFocus;
+    document.hasFocus = () => true;
+    try {
+      D.select(two.id);
+      equal(D.isUnread(two.id), true, 'the second one, only selected');
+      tab('terminal');
+      await until(() => !D.isUnread(two.id), 'read in the terminal');
+    } finally {
+      document.hasFocus = focused;
+    }
+    tab('map');
+    D.select(null);
+    equal(shown(), false, 'the bar after both are read');
+  });
+
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {
@@ -350,6 +394,19 @@ async function run() {
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (err += d));
   let late = false;
+  // the page asks for a session to finish through a setting (it can't write the sample files itself)
+  const endings = [
+    ['mobile-app', 'Klavye açılınca kaybolan buton düzeltildi. Testler geçti.'],
+    ['weather-app', 'Saatlik tahmin karta eklendi. Testler geçti.'],
+  ];
+  let ended = 0;
+  const watch = setInterval(() => {
+    let n = 0;
+    try {
+      n = JSON.parse(fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')).hogSecs - 700;
+    } catch {}
+    if (n === ended + 1 && endings[ended]) finish(...endings[ended++]);
+  }, 200);
   const kill = setTimeout(() => {
     late = true;
     child.kill();
@@ -359,6 +416,7 @@ async function run() {
     child.on('close', r);
   });
   clearTimeout(kill);
+  clearInterval(watch);
 
   const line = out.split('\n').find((l) => l.startsWith('[{'));
   const results = line ? JSON.parse(line) : [];

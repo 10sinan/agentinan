@@ -46,6 +46,7 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 Bir gezegene tıklayınca haritanın altında o oturumun kartı açılır:
 
 - **Tek cümle:** Claude çalışırken o an ne yaptığı, sizi beklerken ne istediği, işi bitince cevabının ilk cümlesi.
+- **İşini bitiren kendini gösterir:** Bir oturum siz haritadayken işini bitirince gezegeninin çevresinde sekiz köşeli bir yıldız belirir ve kart kendiliğinden açılır. Başka bir gezegen seçiliyse ya da ikinci bir oturum da biterse kart değişmez, köşesinde **1 biten daha** yazar. Kartı kapatınca, komut gönderince ya da oturumu Terminal veya Sohbet'te açınca okunmuş sayılır. Sırada komutu olan oturum kartı açmaz. Liste Agentinan kapanınca sıfırlanır.
 - **Cevabı oku:** Son cevabın tamamını kartın içinde açar; Sohbet'e geçmeniz gerekmez.
 - **Canlı ilerleme** (Ayrıntılar'da): Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
 - **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur. **Kullanım limitleri** açıksa limit dolunca sıra bekler; limit sıfırlanınca o an boşta olan oturumların sıradaki komutu gönderilir. Limit yüzünden yarıda kalan işin kendisi arka plan oturumlarında yeniden başlatılmaz; gerekiyorsa sıraya "devam et" yazın.

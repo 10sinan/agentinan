@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { build, cleanup, appEnv, liveTick, SESSIONS, NOW, HOME, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+const { finish, build, cleanup, appEnv, liveTick, SESSIONS, NOW, HOME, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
 
 // SHOTS_OUT: write somewhere else (e.g. with AGENTINAN_SIZE=1000x640 for a narrow-window check)
 const OUT = process.env.SHOTS_OUT ? path.resolve(process.env.SHOTS_OUT) : path.join(REPO, 'docs', 'screenshots');
@@ -21,6 +21,7 @@ const SHOWN_HOME = '/home/demo'; // what the screenshots show instead of the tem
 const byProject = (p) => SESSIONS.find((s) => s.project === p && !s.vscode);
 const PRELUDE = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn) => { for (let t = 0; t < 300 && !fn(); t++) await wait(100); };
   const quiet = () => document.querySelectorAll('.sz-lvl, .sz-unlock, .toast').forEach((e) => e.remove());
   // the temporary folder is shown as /home/demo, also in what the page draws again later
   const scrub = () => {
@@ -98,6 +99,8 @@ const EXTRA = {
   // the bar with the whole answer, and with everything under Ayrıntılar
   answer: () => `(async () => { window.dash.setTab('map'); await wait(1500); window.dash.select(${JSON.stringify(byProject('blog').id)}); await wait(500); document.querySelector('#mapCard [data-act="answer"]').click(); await wait(3000); quiet(); scrub(); })()`,
   details: () => `(async () => { window.dash.setTab('map'); await wait(1500); window.dash.select(${JSON.stringify(byProject('weather-app').id)}); await wait(500); document.querySelector('#mapCard summary').click(); await wait(3000); quiet(); scrub(); })()`,
+  // a session finishes on its own while the map is open (shoot() ends its work after 5 s)
+  finished: () => `(async () => { window.dash.setTab('map'); await until(() => document.querySelector('.mc-star')); await wait(3000); quiet(); scrub(); })()`,
   cardsplit: () => `(async () => { window.dash.setTab('map'); document.getElementById('splitBtn').click(); await wait(2500); window.dash.select(${JSON.stringify(byProject('blog').id)}); await wait(3000); quiet(); scrub(); })()`,
   carddock: () => `(async () => { window.dash.setTab('map'); window.dash.select(${JSON.stringify(byProject('blog').id)}); document.getElementById('dockBtn').click(); await wait(4000); quiet(); scrub(); })()`,
   // the top bar at its fullest: plan limits shown (the sample has none, so they are drawn here and kept)
@@ -133,6 +136,7 @@ async function shoot(name) {
   let k = 0;
   const tick = setInterval(() => liveTick(k++), 1300);
   const kill = setTimeout(() => child.kill(), 150_000);
+  if (name === 'finished') setTimeout(() => finish('mobile-app', 'Klavye açılınca kaybolan buton düzeltildi. LoginScreen testleri geçti; gerçek telefonda denemedim.'), 5000);
   await new Promise((r) => child.on('exit', r));
   clearInterval(tick);
   clearTimeout(kill);
