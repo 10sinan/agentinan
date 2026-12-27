@@ -254,6 +254,16 @@ let waitOpen = false;
 const answered = new Map(); // session id → when an answer was sent (until its status changes)
 let waitHtml = '';
 
+// Onayla / Reddet, from the Bekleyen panel or the row under the map: one answer per question
+function answerWaiting(s, ok) {
+  if (!s || !s.control || s.status !== 'waiting' || answered.has(s.id)) return;
+  api.input(s.control, ok ? '\r' : '\x1b');
+  answered.set(s.id, Date.now());
+  toast(ok ? `${s.name}: onay gönderildi` : `${s.name}: reddedildi`);
+  renderWaitQueue();
+  renderMapRow();
+}
+
 function renderWaitQueue() {
   const list = full.sessions.filter((s) => s.status === 'waiting');
   for (const [id, at] of answered) {
@@ -301,13 +311,7 @@ $('waitPanel').addEventListener('click', (e) => {
   if (a === 'close') return toggleWait(false);
   const s = full.sessions.find((x) => x.id === e.target.closest('.wq-row')?.dataset.id);
   if (!s) return;
-  if ((a === 'approve' || a === 'deny') && s.control) {
-    api.input(s.control, a === 'approve' ? '\r' : '\x1b');
-    answered.set(s.id, Date.now());
-    toast(a === 'approve' ? `${s.name}: onay gönderildi` : `${s.name}: reddedildi`);
-    waitHtml = '';
-    return renderWaitQueue();
-  }
+  if (a === 'approve' || a === 'deny') return answerWaiting(s, a === 'approve');
   reveal(s.id);
   select(s.id, true);
   setTab(a === 'term' ? 'terminal' : 'map');
@@ -597,6 +601,10 @@ function mapCardHtml(s) {
 }
 
 function renderMapCard() {
+  drawMapCard();
+  renderMapRow(); // leaves out the session in the bar
+}
+function drawMapCard() {
   const el = $('mapCard');
   const s = barSession();
   document.body.classList.toggle('map-card-open', !!s);
@@ -641,6 +649,91 @@ for (const ev of ['pointerup', 'pointercancel', 'blur'])
     cardPressed = false;
     setTimeout(renderMapCard, 0); // after the click: catch up with what changed meanwhile
   });
+
+// ---------- the row under the map: who does what ----------
+// Up to six sessions, fewer in a narrow view; "+N oturum" opens the whole list. The one in the bar is left out, unless
+// it waits: its Onayla / Reddet are here.
+const ROW_MAX = 6;
+const ROW_ITEM = 125; // px a session needs
+let rowSig = '';
+let rowPressed = false;
+let allOpen = false;
+
+function rowItem(s) {
+  // its dot and buttons already say that it waits: the little room goes to what it asks
+  const say = (s.status === 'waiting' && s.waitingFor) || MB.headline(s, turnStart(s) - 1000);
+  const acts =
+    s.status !== 'waiting'
+      ? ''
+      : !s.control
+        ? '<span class="mr-note">cevabı açtığın yerde ver</span>'
+        : answered.has(s.id)
+          ? '<span class="mr-note">Gönderildi…</span>'
+          : `<span class="mr-acts"><button class="btn" data-r="ok" title="Enter gönderir: onay sorularında ilk seçenek (Evet)">Onayla</button><button class="btn" data-r="no" title="Esc gönderir: reddeder ya da durdurur">Reddet</button></span>`;
+  return `<div class="mr-item ${statusClass(s.status)}" data-id="${esc(s.id)}">
+    <button class="mr-go" data-r="go" title="${esc(s.name)} · ${esc(say)}">${isUnread(s.id) ? STAR : `<i class="sdot ${statusClass(s.status)}"></i>`}<span class="mr-name"><b>${esc(s.name)}</b> ${agoTime(s.statusSince)}</span><span class="mr-say">${esc(say)}</span></button>${acts}
+  </div>`;
+}
+
+function renderMapRow() {
+  const row = $('mapRow');
+  const all = $('mapAll');
+  row.hidden = !snap.sessions.length;
+  if (rowPressed) return; // mid-click
+  const list = MB.rowOrder(snap.sessions, isUnread);
+  const bar = $('mapCard').hidden ? null : $('mapCard').dataset.id;
+  const rest = list.filter((s) => s.id !== bar || s.status === 'waiting');
+  const fit = Math.max(1, Math.min(ROW_MAX, Math.floor((row.clientWidth || ROW_MAX * ROW_ITEM) / ROW_ITEM)));
+  const shown = rest.length > fit ? rest.slice(0, Math.max(1, fit - 1)) : rest;
+  const more = rest.length - shown.length;
+  if (!more) allOpen = false;
+  const html =
+    shown.map(rowItem).join('') +
+    (more ? `<div class="mr-item"><button class="mr-go" data-r="all" aria-expanded="${allOpen}"><i class="sdot mr-dim"></i><span class="mr-name"><b>+${more} oturum</b></span><span class="mr-say">hepsini gör</span></button></div>` : '');
+  const allHtml = allOpen ? list.map(rowItem).join('') : '';
+  all.hidden = !allOpen;
+  const sig = (html + '\n' + allHtml).replace(/(<time [^>]*>)[^<]*/g, '$1');
+  if (sig === rowSig) {
+    for (const x of document.querySelectorAll('#mapRow time[data-ago], #mapAll time[data-ago]')) x.textContent = ago(Number(x.dataset.ago));
+    return;
+  }
+  rowSig = sig;
+  const top = all.scrollTop;
+  row.innerHTML = html;
+  all.innerHTML = allHtml;
+  all.scrollTop = top;
+}
+function toggleAll(open) {
+  allOpen = open;
+  renderMapRow();
+}
+for (const id of ['mapRow', 'mapAll']) {
+  $(id).addEventListener('pointerdown', () => (rowPressed = true));
+  $(id).addEventListener('click', (e) => {
+    const r = e.target.closest('[data-r]')?.dataset.r;
+    if (!r) return;
+    if (r === 'all') return toggleAll(!allOpen);
+    const s = snap.sessions.find((x) => x.id === e.target.closest('.mr-item').dataset.id);
+    if (!s) return;
+    if (r !== 'go') return answerWaiting(s, r === 'ok');
+    allOpen = false;
+    select(s.id);
+  });
+}
+for (const ev of ['pointerup', 'pointercancel', 'blur'])
+  window.addEventListener(ev, () => {
+    if (!rowPressed) return;
+    rowPressed = false;
+    setTimeout(renderMapRow, 0);
+  });
+// composedPath: the click may have redrawn the row, and its button is no longer in the page
+document.addEventListener('click', (e) => allOpen && !e.composedPath().some((x) => x === $('mapAll') || x === $('mapRow')) && toggleAll(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !allOpen) return;
+  e.stopImmediatePropagation(); // closes the list only, not the planet's bar too
+  toggleAll(false);
+});
+new ResizeObserver(() => renderMapRow()).observe($('mapRow'));
 
 // Model chip: shows the model a session is using; for sessions Agentinan controls it is a menu that sends /model.
 // Claude Code's aliases always point at the family's newest model, so a new release needs no edit here. Fable has no

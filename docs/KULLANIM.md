@@ -37,6 +37,7 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 - **Güneş:** Sezon seviyenizle büyür, rengi unvanınızla değişir (koyu turuncudan beyaza, sonra mavi-beyaz ve mora); seviye atlayınca parlar.
 - **Aşırı ısınma:** Bilgisayarı yoran bir işlemin sahibi olan gezegen titrer, kızarır, kıvılcım ve kırmızı şok dalgaları saçar (bkz. [zorlanma uyarısı](#uyarılar-ve-bildirimler)).
 - **Günü oynat:** Sağ üstteki düğme bugünün oturumlarını hızlıca yeniden oynatır.
+- **Alttaki sıra:** Kim ne yapıyor, ne kadardır: önce sizi bekleyenler, sonra çalışanlar, sonra boştakiler. Pencerenin genişliğine göre en çok altı oturum sığar, kalanı **+N oturum** ile liste olarak açılır. Ada tıklayınca o oturumun kartı açılır. Sizi bekleyen oturumun altında küçük **Onayla** ve **Reddet** düğmeleri vardır; Agentinan dışında açılan oturuma cevabı açtığınız yerde verirsiniz. Terminal çekmecesi açıkken sıra gizlenir.
 - **Kısayollar:** Sürükle: döndür · Tekerlek: yakınlaş · Tıkla: seç · Çift tık / Enter: terminal · Tab: sıradaki gezegen · G: branch galaksisi.
 - **Düşük kalite:** **Ayarlar → Harita kalitesi → Düşük** korona, atmosfer, toz diski, kayan yıldızlar ve gezegenlerin birbirine etkisini kapatır.
 - **Az kaynak:** Harita boştayken ya da pencere odakta değilken daha seyrek çizilir; pencere odakta değilken süregelen animasyonlar durur, odağa dönünce kaldığı yerden sürer.

@@ -47,7 +47,22 @@
     return snap.sessions.filter((s) => at[s.id] && seen.get(s.id) !== at[s.id]).sort((a, b) => at[a.id] - at[b.id]);
   }
 
-  const api = { firstSentence, headline, unread };
+  // The order of the row under the map: who waits for you (longest first), who works (in a steady order), then who is
+  // at rest: unread answers first, the latest first, and the sleeping ones last.
+  const RANK = { waiting: 0, busy: 1, sleeping: 3 };
+  function rowOrder(sessions, isUnread) {
+    const rank = (s) => RANK[s.status] ?? 2;
+    const since = (s) => s.statusSince || 0;
+    return [...sessions].sort((a, b) => {
+      const k = rank(a);
+      if (k !== rank(b)) return k - rank(b);
+      if (k === 0) return since(a) - since(b);
+      if (k === 1) return (a.startedAt || 0) - (b.startedAt || 0);
+      return isUnread(b.id) - isUnread(a.id) || since(b) - since(a);
+    });
+  }
+
+  const api = { firstSentence, headline, unread, rowOrder };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.mapBar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
