@@ -107,7 +107,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
 | [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
 | [renderer/css/](../renderer/css) | Stiller, `index.html`'deki yükleme sırasıyla: `base` (renkler, cam), `shell` (üst çubuk, sekmeler, bölünmüş ekran), `controls` (terminal çekmecesi, düğmeler), `map`, `terminal`, `settings` (ayarlar, pencereler, bildirimler), `git`, `usage` (tema seçici, zorlanma, profiller, limitler, harcama), `chat`, `xp` |
-| [renderer/mapbar.js](../renderer/mapbar.js) | Harita kartındaki tek cümle: oturum ne yapıyor ya da cevabı nasıl başlıyor |
+| [renderer/mapbar.js](../renderer/mapbar.js) | Harita kartındaki ve alttaki sıradaki tek cümle (oturum ne yapıyor ya da cevabı nasıl başlıyor) ile sıranın düzeni |
 | [renderer/profiles.js](../renderer/profiles.js) | Profiller: oturumun klasörüne göre profilini bulur, sekmelere giden anlık görüntüyü seçili profile göre süzer |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |
 | [renderer/orbits.mjs](../renderer/orbits.mjs) | Haritadaki yerleşim: iç yörüngeler ve duranların dış halkası |

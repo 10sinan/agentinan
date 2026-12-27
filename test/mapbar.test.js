@@ -1,7 +1,7 @@
 // The map bar's one line about a session (renderer/mapbar.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const { firstSentence, headline } = require('../renderer/mapbar.js');
+const { firstSentence, headline, rowOrder } = require('../renderer/mapbar.js');
 
 test('firstSentence: the first sentence, without markdown marks', () => {
   assert.equal(firstSentence('Saatlik tahmin karta eklendi. Testler geçti.'), 'Saatlik tahmin karta eklendi.');
@@ -26,4 +26,11 @@ test('headline: what it waits for, does now, or answered', () => {
   assert.equal(headline({ status: 'busy', recentTools: [{ name: 'mcp__x', brief: '', ts: 1 }] }), 'mcp__x');
   assert.equal(headline({ status: 'idle', lastText: 'Okuma süresi eklendi. Bitti.' }), 'Okuma süresi eklendi.');
   assert.equal(headline({ status: 'sleeping', lastText: '' }), 'Henüz bir cevap yazmadı');
+});
+
+test('rowOrder: waiting, working, at rest (unread first), asleep', () => {
+  const s = (id, status, statusSince, startedAt = 0) => ({ id, status, statusSince, startedAt });
+  const list = [s('zz', 'sleeping', 99), s('old', 'idle', 10), s('new', 'shell', 20), s('read', 'idle', 5), s('b2', 'busy', 1, 8), s('b1', 'busy', 9, 7), s('w2', 'waiting', 30), s('w1', 'waiting', 15)];
+  assert.deepEqual(rowOrder(list, (id) => id === 'read').map((x) => x.id), ['w1', 'w2', 'b1', 'b2', 'read', 'new', 'old', 'zz']);
+  assert.equal(list[0].id, 'zz', 'the snapshot keeps its own order');
 });

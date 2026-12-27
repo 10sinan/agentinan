@@ -173,9 +173,9 @@ async function checks({ map, sessions }) {
     await press('summary');
     equal(bar.querySelector('.mc-more').open, false, 'Ayrıntılar after a second click');
     $('dockBtn').click();
-    await until(() => visible($('dock')) && bar.getBoundingClientRect().bottom <= $('dock').getBoundingClientRect().top + 1, 'the bar above the terminal drawer');
+    await until(() => visible($('dock')) && bar.getBoundingClientRect().bottom <= $('dock').getBoundingClientRect().top + 1 && !visible($('mapRow')), 'the bar above the terminal drawer');
     $('dockBtn').click();
-    await until(() => !visible($('dock')) && Math.abs(bar.getBoundingClientRect().bottom - bar.parentElement.getBoundingClientRect().bottom) < 2, 'the bar back at the bottom');
+    await until(() => !visible($('dock')) && visible($('mapRow')) && bar.getBoundingClientRect().bottom <= $('mapRow').getBoundingClientRect().top, 'the bar back above the row');
     if (map) {
       await until(() => {
         const at = window.orbitScreen.planet(busy.id);
@@ -235,6 +235,46 @@ async function checks({ map, sessions }) {
     tab('map');
     D.select(null);
     equal(shown(), false, 'the bar after both are read');
+  });
+
+  await check('the row under the map: who does what, small approval buttons, the whole list', async () => {
+    tab('map');
+    D.select(null);
+    const row = $('mapRow');
+    const items = () => [...row.querySelectorAll('.mr-item[data-id]')];
+    const w = D.snap().sessions.find((s) => s.status === 'waiting');
+    await until(() => items().length === Math.min(sessions.length, 6), 'the sessions in the row');
+    equal(items()[0].dataset.id, w.id, 'the first one');
+    equal(row.querySelectorAll('.mr-acts').length, 1, 'sessions with approval buttons');
+    if (visible(document.querySelector('.legend')) && document.querySelector('.legend').getBoundingClientRect().bottom > row.getBoundingClientRect().top) throw new Error('the legend is over the row');
+    const other = items()[1].dataset.id;
+    items()[1].querySelector('[data-r="go"]').click();
+    equal(D.selected(), other, 'the session of the name clicked');
+    equal(items().some((e) => e.dataset.id === other), false, 'the one in the bar also in the row');
+    row.style.width = '300px';
+    await until(() => row.querySelector('[data-r="all"]'), '+N in a narrow row');
+    row.querySelector('[data-r="all"]').click();
+    equal($('mapAll').querySelectorAll('.mr-item').length, D.snap().sessions.length, 'sessions in the whole list');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    equal(visible($('mapAll')), false, 'the list after Esc');
+    equal(D.selected(), other, 'the selection after Esc');
+    row.style.width = '';
+    D.select(null);
+    // one answer per question, shared with the Bekleyen panel
+    items()[0].querySelector('[data-r="ok"]').click();
+    equal(items()[0].querySelector('.mr-note')?.textContent, 'Gönderildi…', 'after Onayla');
+    $('waitBtn').click();
+    equal(document.querySelector('#waitPanel [data-a="approve"]'), null, 'a second Onayla in the Bekleyen panel');
+    // the sample session keeps asking: after a while it can be answered again
+    const now = Date.now;
+    try {
+      Date.now = () => now() + 11_000;
+      $('waitBtn').click();
+    } finally {
+      Date.now = now;
+    }
+    D.select(null);
+    equal(!!items()[0].querySelector('[data-r="ok"]'), true, 'Onayla again when nothing came of the answer');
   });
 
   await check('a status that is also a class name of the page keeps its look', async () => {

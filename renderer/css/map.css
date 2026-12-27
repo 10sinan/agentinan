@@ -20,10 +20,10 @@
   color-scheme: light;
   position: absolute;
   left: 50%;
-  bottom: var(--dock-h, 0px); /* above the open terminal drawer (dock.js) */
+  bottom: calc(var(--dock-h, 0px) + var(--row-h, 0px)); /* above the open terminal drawer (dock.js), or the row */
   transform: translateX(-50%);
   width: min(820px, 100%);
-  max-height: calc(100% - 36px - var(--dock-h, 0px)); /* below "Günü oynat" */
+  max-height: calc(100% - 36px - var(--dock-h, 0px) - var(--row-h, 0px)); /* below "Günü oynat" */
   overflow-y: auto;
   padding: 12px 22px 12px;
   display: flex;
@@ -679,10 +679,157 @@ body.low .ml-bar u {
   margin-right: 0;
 }
 
+/* The row at the bottom of the map: who does what. The bar, the legend and the hint stand above it (--row-h). */
+.view:has(> #mapRow:not([hidden])) {
+  --row-h: 88px;
+}
+body.dock-open .view {
+  --row-h: 0px;
+}
+.map-row {
+  position: absolute;
+  inset: auto 0 0;
+  height: 80px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none !important; /* the map can be dragged between the sessions */
+}
+.map-row[hidden],
+.map-all[hidden],
+body.dock-open :is(.map-row, .map-all),
+.view:has(#galaxyBar:not([hidden]), #replayBar:not([hidden])) > :is(.map-row, .map-all) {
+  display: none;
+}
+.mr-item {
+  flex: 0 1 208px;
+  min-width: 0;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  text-shadow: 0 1px 4px #000;
+}
+.mr-item button {
+  pointer-events: auto;
+}
+.mr-go {
+  max-width: 100%;
+  padding: 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 11.5px/1.4 var(--font);
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.mr-go .sdot,
+.mr-go .mc-star {
+  margin-bottom: 4px;
+  box-shadow: none;
+  animation: none;
+}
+.mr-go .mc-star {
+  width: 14px;
+  height: 14px;
+  margin: -3px 0 1px;
+  fill: #ede3cf;
+}
+.mr-dim {
+  background: var(--text-3);
+}
+.mr-name,
+.mr-say {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mr-name {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mr-name time {
+  flex: none;
+}
+.mr-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.mr-go:hover b {
+  text-decoration: underline;
+}
+.mr-go:focus-visible {
+  outline: 2px solid #ede3cf;
+}
+.mr-say {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.mr-item.waiting .mr-say {
+  -webkit-line-clamp: 1;
+}
+.mr-note {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.mr-acts {
+  display: flex;
+  gap: 6px;
+}
+.mr-acts .btn {
+  height: 22px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+/* "+N oturum": every session, above the row and the bar */
+.map-all {
+  position: absolute;
+  right: 0;
+  bottom: var(--row-h, 0px);
+  z-index: 4;
+  width: min(380px, 100%);
+  max-height: calc(100% - 36px - var(--row-h, 0px));
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+}
+.map-all .mr-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  text-align: left;
+  text-shadow: none;
+}
+.map-all .mr-go {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  text-align: left;
+}
+.map-all .mr-go > :first-child {
+  margin: 0;
+}
+.map-all .mr-say {
+  grid-column: 2;
+  -webkit-line-clamp: 1;
+}
+
 .legend {
   position: absolute;
   right: 0;
-  bottom: 0;
+  bottom: var(--row-h, 0px);
   display: flex;
   gap: 14px;
   padding: 9px 14px;
@@ -703,7 +850,7 @@ body.low .ml-bar u {
 .hint {
   position: absolute;
   right: 4px;
-  bottom: 50px;
+  bottom: calc(50px + var(--row-h, 0px));
   color: var(--text-3);
   font-size: 11px;
   pointer-events: none !important;
