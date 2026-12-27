@@ -72,28 +72,26 @@ function resize() {
 }
 new ResizeObserver(resize).observe(host);
 
-// The camera looks at the selected planet, so it sits in the middle of the scene. The planet's card (bottom left)
-// would cover it in a narrow window or split screen: the picture then slides right (camera.setViewOffset) just enough
-// to clear the card, at most to the middle of the room right of it. 180 px keeps the planet's label clear too.
+// The camera looks at the selected planet, so it sits in the middle of the scene. The planet's bar (bottom centre)
+// would cover it in a short window or with the answer open: the picture then slides up (camera.setViewOffset) just
+// enough to clear the bar, at most to the middle of the room above it. 130 px keeps the planet's label clear too.
 const mapCard = document.getElementById('mapCard');
 let shiftGoal = 0;
 let shift = 0;
 function measureShift() {
-  const w = host.clientWidth;
   const h = host.clientHeight;
   shiftGoal = 0;
-  if (mapCard.hidden || !w) return;
-  const hr = host.getBoundingClientRect();
-  const r = mapCard.getBoundingClientRect();
-  const right = r.right - hr.left;
-  if (r.top - hr.top > h / 2 + 70) return; // a short card stays below the planet
-  shiftGoal = Math.max(0, Math.min(right / 2, right + 180 - w / 2));
+  if (!h || !mapCard.getClientRects().length) return; // closed, or hidden by the galaxy or the replay
+  const room = mapCard.getBoundingClientRect().top - host.getBoundingClientRect().top;
+  shiftGoal = Math.max(0, h / 2 - Math.max(room / 2, room - 130));
 }
-new ResizeObserver(measureShift).observe(mapCard); // opens, closes, grows
+const cardSize = new ResizeObserver(measureShift);
+cardSize.observe(mapCard); // opens, closes, grows
+cardSize.observe(document.getElementById('dock')); // lifts the bar
 function applyShift() {
   const w = host.clientWidth;
   const h = host.clientHeight;
-  if (shift) camera.setViewOffset(w, h, -shift, 0, w, h);
+  if (shift) camera.setViewOffset(w, h, 0, shift, w, h);
   else camera.clearViewOffset();
 }
 // eases toward the goal each frame, so opening the card glides the picture over

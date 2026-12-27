@@ -109,6 +109,90 @@ async function checks({ map, sessions }) {
     await until(() => visible($('maOff')) && !visible($('maForm')), 'switched off');
   });
 
+  await check("a planet's bar: one line, the whole answer, a command that is not lost, the rest under Ayrıntılar", async () => {
+    tab('map');
+    const bar = $('mapCard');
+    const by = (f) => D.snap().sessions.find(f);
+    const idle = by((s) => s.status === 'idle' && s.control && s.lastText);
+    const busy = by((s) => s.status === 'busy' && s.control);
+    const open = async (s) => {
+      D.select(s.id);
+      await until(() => visible(bar) && bar.querySelector('.mc-name').textContent === s.name, `the bar of ${s.name}`);
+    };
+    await open(idle);
+    equal(bar.querySelector('.mc-say').textContent, window.mapBar.firstSentence(idle.lastText), 'the line of an idle session');
+    equal(visible(document.querySelector('.legend')), false, 'the legend next to the bar');
+    if (Math.abs(bar.getBoundingClientRect().left - bar.parentElement.getBoundingClientRect().left - (bar.parentElement.clientWidth - bar.offsetWidth) / 2) > 1) throw new Error('the bar is not in the middle');
+    bar.querySelector('[data-act="answer"]').click();
+    await until(() => bar.querySelector('.mc-full')?.textContent.startsWith(window.mapBar.firstSentence(idle.lastText)), 'the whole answer');
+    // a passing minute must not take the text being read, or selected, away
+    const [full, now] = [bar.querySelector('.mc-full'), Date.now];
+    const since = bar.querySelector('.mc-meta').textContent;
+    try {
+      Date.now = () => now() + 7_200_000;
+      D.select(idle.id);
+    } finally {
+      Date.now = now;
+    }
+    if (bar.querySelector('.mc-meta').textContent === since) throw new Error('the time since stands still');
+    equal(bar.querySelector('.mc-full') === full, true, 'the same answer element two hours later');
+    bar.querySelector('[data-act="answer"]').click();
+    equal(bar.querySelector('.mc-full'), null, 'the answer after hiding it');
+
+    const type = (text) => {
+      const input = bar.querySelector('.mc-send input');
+      input.focus();
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    await open(busy);
+    type('yarım kalan komut');
+    await open(idle);
+    equal(bar.querySelector('.mc-send input').value, '', "another session's box");
+    await open(busy);
+    equal(bar.querySelector('.mc-send input').value, 'yarım kalan komut', 'the command being typed');
+    bar.querySelector('[data-mode="queue"]').click();
+    await until(() => bar.querySelector('.mc-queue li')?.textContent.includes('yarım kalan komut'), 'the command waits its turn');
+    equal(bar.querySelector('.mc-send input').value, '', 'the box after queueing');
+    bar.querySelector('[data-unqueue]').click();
+    await until(() => !bar.querySelector('.mc-queue'), 'taken off the queue');
+
+    // like a mouse click, with something new to draw at the same moment
+    const press = async (q) => {
+      const el = bar.querySelector(q);
+      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      by((s) => s.id === busy.id).toolCount += 1000;
+      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      el.click();
+      await new Promise((r) => setTimeout(r, 50));
+    };
+    await press('summary');
+    equal(bar.querySelector('.mc-more').open, true, 'Ayrıntılar after a click');
+    for (const q of ['.model-pick', '.mc-stats', '[data-act="term"]', '[data-act="galaxy"]', '[data-act="open"]', '[data-act="note"]', '[data-act="resume"]', '[data-act="delete"]'])
+      if (!visible(bar.querySelector(q))) throw new Error(`not under Ayrıntılar: ${q}`);
+    await press('summary');
+    equal(bar.querySelector('.mc-more').open, false, 'Ayrıntılar after a second click');
+    $('dockBtn').click();
+    await until(() => visible($('dock')) && bar.getBoundingClientRect().bottom <= $('dock').getBoundingClientRect().top + 1, 'the bar above the terminal drawer');
+    $('dockBtn').click();
+    await until(() => !visible($('dock')) && Math.abs(bar.getBoundingClientRect().bottom - bar.parentElement.getBoundingClientRect().bottom) < 2, 'the bar back at the bottom');
+    if (map) {
+      await until(() => {
+        const at = window.orbitScreen.planet(busy.id);
+        return at && at.y < bar.getBoundingClientRect().top;
+      }, 'the selected planet above the bar');
+      $('replayBtn').click();
+      await until(() => visible($('replayBar')), 'the replay');
+      D.select(busy.id);
+      equal(visible(bar), false, 'the bar during the replay');
+      $('replayClose').click(); // lets go of the planet too
+      await until(() => !visible($('replayBar')), 'back from the replay');
+      await open(busy);
+    }
+    bar.querySelector('[data-act="close"]').click();
+    equal(visible(bar), false, 'the bar after closing it');
+  });
+
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {
