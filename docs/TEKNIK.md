@@ -60,7 +60,7 @@ npm install
 npm start
 npm run dist                 # paketler: dist/ altında AppImage ve RPM
 ./install-desktop.sh         # isteğe bağlı: uygulamalar menüsüne ekler
-sh scripts/make-icon.sh      # ikonu build/icon-source.png çiziminden yeniden üretir (ImageMagick gerekir)
+sh scripts/make-icon.sh      # ikonu build/icon.svg çiziminden yeniden üretir (ImageMagick gerekir)
 npm run test:ui             # arayüz duman testi: örnek verilerle, ekran gerekir
 node scripts/screenshots.js  # README görüntüleri: örnek verilerle, gerçek ~/.claude kullanılmaz
 node scripts/measure.js      # performans tablosu: örnek verilerle, ayrıntı için dosyanın başına bak
