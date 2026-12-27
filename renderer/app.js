@@ -69,8 +69,6 @@ function toast(text) {
   t._h = setTimeout(() => t.classList.remove('show'), 1700);
 }
 
-const statusPill = (s) =>
-  `<span class="pill ${statusClass(s.status)}"><i class="sdot ${statusClass(s.status)}"></i>${LABELS[s.status] || esc(s.status)}</span>`;
 
 
 
@@ -351,7 +349,7 @@ function liveStrip(s) {
   const steps = tools
     .slice(-4)
     .reverse()
-    .map((t, i) => `<li class="${i === 0 ? 'now' : ''}${seen.size && !seen.has(t.id) ? ' new' : ''}"><i></i><b>${esc(t.name)}</b><span title="${esc(t.brief)}">${esc(t.brief)}</span><small>${ago(t.ts)}</small></li>`)
+    .map((t, i) => `<li class="${i === 0 ? 'now' : ''}${seen.size && !seen.has(t.id) ? ' new' : ''}"><i></i><b>${esc(t.name)}</b><span title="${esc(t.brief)}">${esc(t.brief)}</span><small>${agoTime(t.ts)}</small></li>`)
     .join('');
   shownTools.set(s.id, new Set(tools.map((t) => t.id)));
   const facts = [`${s.toolCount && tools.length ? tools.length + (tools.length >= 8 ? '+' : '') : 0} adım`, files && `${files} dosya`, agents && `${agents} alt ajan`].filter(Boolean).join(' · ');
@@ -446,12 +444,12 @@ function cardDetail(s) {
   const tools = s.recentTools
     .slice(-6)
     .reverse()
-    .map((t) => `<div><b>${esc(t.name)}</b><span>${esc(t.brief)}</span><small>${ago(t.ts)}</small></div>`)
+    .map((t) => `<div><b>${esc(t.name)}</b><span>${esc(t.brief)}</span><small>${agoTime(t.ts)}</small></div>`)
     .join('');
   const agents = s.subagents.filter((a) => a.active);
   const t = s.tokens;
   return `
-    ${s.lastText ? `<div class="md-k">Son cevap</div><div class="md-text">${esc(s.lastText)}</div>` : ''}
+    ${s.lastText && working(s) ? `<div class="md-k">Son cevap</div><div class="md-text">${esc(s.lastText)}</div>` : ''}
     ${agents.length ? `<div class="md-k">Çalışan alt ajanlar</div><div class="md-text">${agents.map((a) => esc(a.desc || a.type)).join(', ')}</div>` : ''}
     ${tools ? `<div class="md-k">Son araçlar</div><div class="md-tools">${tools}</div>` : ''}
     <div class="md-k">Token</div>
@@ -466,75 +464,134 @@ function cardDetail(s) {
     <div class="md-path" title="${esc(s.cwd)}">${esc(s.cwd)}</div>`;
 }
 
+// The bar at the bottom of the map: who it is, one line about what it does or did, the whole answer on demand and a
+// command box; the rest is under "Ayrıntılar".
+const MB = window.mapBar; // renderer/mapbar.js
+const drafts = new Map(); // session id → the command being typed for it
+const answers = new Map(); // session id → { rev, text, error } of the last answer read in full
+let answerOpen = null; // the session whose whole answer is shown
+let answerLoading = null;
+let cardSig = ''; // what the card shows: the same again is not redrawn, so a click or a selection in it survives
+let cardPressed = false;
+
+// the whole last answer, read when asked for (a snapshot only carries its beginning)
+async function loadAnswer(s) {
+  if (answerLoading === s.id) return;
+  answerLoading = s.id;
+  const rev = s.chatRev;
+  const r = await api.chat(s.id, 12).catch((e) => ({ error: String((e && e.message) || e) }));
+  answerLoading = null;
+  // an interrupted turn has no reply: the answer is the newest turn that got one
+  const turn = r && r.data && r.data.turns.findLast((x) => x.claude);
+  answers.set(s.id, { rev, text: (turn && turn.claude) || '', error: r && r.data ? '' : (r && r.error) || 'bilinmeyen hata' });
+  renderMapCard();
+}
+function answerBox(s) {
+  const a = answers.get(s.id);
+  if (!a || a.rev !== s.chatRev) loadAnswer(s);
+  if (!a) return '<div class="mc-full">Okunuyor…</div>';
+  return `<div class="mc-full" tabindex="0">${a.error ? `Cevap okunamadı: ${esc(a.error)}` : window.chatText.md(a.text || s.lastText)}</div>`;
+}
+
+// "4 dk": its own element, so a passing minute changes the text in place instead of redrawing the card
+const agoTime = (ts) => `<time data-ago="${Number(ts) || 0}">${ago(ts)}</time>`;
+
+function mapCardHtml(s) {
+  const hog = (snap.hogs || []).find((x) => x.sessionId === s.id);
+  const pct = Math.min(100, (s.context / ctxLimit(s)) * 100);
+  const readable = !working(s) && s.lastText;
+  const say = MB.headline(s, turnStart(s) - 1000);
+  return `
+    <div class="mc-head">
+      <i class="sdot ${statusClass(s.status)}"></i>
+      <span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span>
+      <button class="btn sm ghost icon-only mc-rename" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button>
+      <span class="mc-meta" title="${esc(s.cwd)}">${LABELS[s.status] || esc(s.status)} · ${agoTime(s.statusSince)}</span>
+      <button class="btn sm ghost icon-only" data-act="close" title="Kapat">${icon('x')}</button>
+    </div>
+    ${readable && answerOpen === s.id ? answerBox(s) : `<div class="mc-say" title="${esc(say)}">${esc(say)}</div>`}
+    ${s.dormant && s.control ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}
+    <div class="mc-do">
+      ${readable ? `<button class="btn" data-act="answer" aria-expanded="${answerOpen === s.id}">${answerOpen === s.id ? 'Cevabı gizle' : 'Cevabı oku'}</button>` : ''}
+      ${s.control ? sendForm(s) : `<span class="mc-out">Agentinan dışında açıldı: buradan komut verilemez.</span>${adoptButton(s, true)}`}
+    </div>
+    ${s.control ? queueList(s) : ''}
+    <details class="mc-more"${moreOpen ? ' open' : ''}>
+      <summary>${icon('chevron')}Ayrıntılar</summary>
+      <div class="mc-more-body">
+        <div class="mc-col">
+          <div class="mc-chips">${modelPicker(s)}${hog ? `<span class="pill hot" title="${esc(hog.name)} · %${hog.cpu} işlemci">${icon('flame')}Yoruyor</span>` : ''}</div>
+          <div class="mc-main">
+            ${s.control ? `<button class="btn" data-act="term">${icon('terminal')}Terminal</button>` : ''}
+            <button class="btn" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
+          </div>
+          ${noteOpen ? noteBox(s) : ''}
+          <div class="mc-foot">
+            <button class="btn sm ghost" data-act="open" title="${esc(s.cwd)}">${icon('folder')}Klasör</button>
+            <button class="btn sm ghost${noteOpen ? ' on' : ''}${noteOf(s.id) ? ' has-note' : ''}" data-act="note" title="Bu oturum için not: aklına gelen sonraki adımlar">${icon('pencil')}Not</button>
+            <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
+            <span class="spacer"></span>
+            ${delButton(s)}
+          </div>
+          ${s.lastPrompt ? `<div class="mc-prompt">› ${esc(s.lastPrompt)}</div>` : ''}
+          <div class="mc-stats">
+            <div class="mc-ctx" title="Bağlam: ${fmtTok(s.context)} / ${fmtTok(ctxLimit(s))} token dolu"><span>Bağlam</span><b>${fmtTok(s.context)}</b><i><em style="width:${pct.toFixed(1)}%"></em></i></div>
+            <div title="Claude'un bu oturumda yazdığı token'lar"><span>Çıkış</span><b>${fmtTok(s.tokens.output)}</b></div>
+            <div title="API liste fiyatıyla tahmin"><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
+            <div><span>Araç</span><b>${s.toolCount}</b></div>
+          </div>
+          ${s.status === 'busy' ? liveStrip(s) : ''}
+        </div>
+        <div class="mc-col">${cardDetail(s)}</div>
+      </div>
+    </details>`;
+}
+
 function renderMapCard() {
   const el = $('mapCard');
   const s = snap.sessions.find((x) => x.id === selected);
   document.body.classList.toggle('map-card-open', !!s);
   if (!s) {
     el.hidden = true;
+    answerOpen = null;
+    cardSig = '';
     return;
   }
-  if (pickerOpen(el) && el.dataset.id === s.id) return;
-  if (el.dataset.id === s.id && document.activeElement?.matches?.('.mc-note textarea')) return; // typing a note: no redraw
-  // the card is redrawn on every snapshot: keep what is being typed in the command box
-  const box = el.querySelector('.mc-send input');
-  const typed = box && el.dataset.id === s.id ? { v: box.value, focus: document.activeElement === box } : null;
+  const same = el.dataset.id === s.id && !el.hidden;
+  if (same && (cardPressed || pickerOpen(el) || document.activeElement?.matches?.('.mc-note textarea'))) return; // mid-click, or typing a note
+  if (answerOpen && (answerOpen !== s.id || working(s))) answerOpen = null; // another session, or a new turn
+  if (same) moreOpen = el.querySelector('.mc-more').open; // the toggle event of a click comes later than this redraw
+  const html = mapCardHtml(s);
+  const sig = html.replace(/(<time [^>]*>)[^<]*/g, '$1');
+  if (same && sig === cardSig) {
+    for (const x of el.querySelectorAll('time[data-ago]')) x.textContent = ago(Number(x.dataset.ago));
+    return;
+  }
+  cardSig = sig;
+  // what a redraw would lose: the focus and cursor, and how far the long parts are scrolled
+  const act = same && el.contains(document.activeElement) ? document.activeElement : null;
+  const back = act && (act.matches('.mc-send input') ? '.mc-send input' : act.dataset.act ? `[data-act="${act.dataset.act}"]` : act.matches('summary') ? 'summary' : act.matches('.mc-full') ? '.mc-full' : null);
+  const cursor = back === '.mc-send input' ? [act.selectionStart, act.selectionEnd] : null;
+  const scrolls = same ? ['.mc-full', '.mc-more-body'].map((q) => [q, el.querySelector(q)?.scrollTop || 0]) : [];
   el.dataset.id = s.id;
   el.hidden = false;
-  const hog = (snap.hogs || []).find((x) => x.sessionId === s.id);
-  const pct = Math.min(100, (s.context / ctxLimit(s)) * 100);
-  const lt = s.recentTools[s.recentTools.length - 1];
-  const scroll = el.querySelector('.mc-more-body')?.scrollTop || 0;
-  el.innerHTML = `
-    <div class="mc-head">
-      <i class="sdot ${statusClass(s.status)}"></i>
-      <div class="mc-title">
-        <div class="mc-name-row"><span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span><button class="btn sm ghost icon-only mc-rename" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button></div>
-        <div class="mc-meta" title="${esc(s.cwd)}">${esc(s.project)} · ${ago(s.statusSince)}</div>
-      </div>
-      <button class="btn sm ghost icon-only" data-act="close" title="Kapat">${icon('x')}</button>
-    </div>
-    <div class="mc-chips">${statusPill(s)}${modelPicker(s)}${s.control ? '' : `<span class="pill" title="Agentinan dışında açılan oturumlara komut gönderilemez">${icon('eye')}Sadece izleme</span>`}${hog ? `<span class="pill hot" title="${esc(hog.name)} · %${hog.cpu} işlemci">${icon('flame')}Yoruyor</span>` : ''}</div>
-    ${s.status === 'waiting' && s.waitingFor ? `<div class="mc-wait">${icon('bell')}${esc(s.waitingFor)}</div>` : ''}
-    ${s.lastPrompt ? `<div class="mc-prompt">› ${esc(s.lastPrompt)}</div>` : ''}
-    <div class="mc-stats">
-      <div class="mc-ctx" title="Bağlam: ${fmtTok(s.context)} / ${fmtTok(ctxLimit(s))} token dolu"><span>Bağlam</span><b>${fmtTok(s.context)}</b><i><em style="width:${pct.toFixed(1)}%"></em></i></div>
-      <div title="Claude'un bu oturumda yazdığı token'lar"><span>Çıkış</span><b>${fmtTok(s.tokens.output)}</b></div>
-      <div title="API liste fiyatıyla tahmin"><span>Maliyet*</span><b>${fmtCost(s.cost)}</b></div>
-      <div><span>Araç</span><b>${s.toolCount}</b></div>
-    </div>
-    ${s.status === 'busy' ? liveStrip(s) : lt ? `<div class="mc-tool"><b>${esc(lt.name)}</b><span>${esc(lt.brief)}</span><small>${ago(lt.ts)}</small></div>` : ''}
-    ${
-      s.control
-        ? `${s.dormant ? `<div class="mc-sleep">${icon('terminal')}Bu oturum uykuda (bilgisayar kapandı ya da uzun süre boşta kaldı). Terminali açınca ya da komut yazınca kaldığı yerden uyanır.</div>` : ''}${sendForm(s)}${queueList(s)}`
-        : ''
-    }
-    <div class="mc-main">
-      ${s.control ? `<button class="btn primary" data-act="term">${icon('terminal')}Terminal</button>` : adoptButton(s, true) || `<span></span>`}
-      <button class="btn" data-act="galaxy" title="Bu oturumun deposundaki branch'ler (G)">${icon('branch')}Galaksi</button>
-    </div>
-    ${noteOpen ? noteBox(s) : ''}
-    <details class="mc-more"${moreOpen ? ' open' : ''}>
-      <summary>${icon('chevron')}Ayrıntılar</summary>
-      <div class="mc-more-body">${cardDetail(s)}</div>
-    </details>
-    <div class="mc-foot">
-      <button class="btn sm ghost" data-act="open" title="${esc(s.cwd)}">${icon('folder')}Klasör</button>
-      <button class="btn sm ghost${noteOpen ? ' on' : ''}${noteOf(s.id) ? ' has-note' : ''}" data-act="note" title="Bu oturum için not: aklına gelen sonraki adımlar">${icon('pencil')}Not</button>
-      <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
-      <span class="spacer"></span>
-      ${delButton(s)}
-    </div>`;
-  const body = el.querySelector('.mc-more-body');
-  if (body) body.scrollTop = scroll;
-  if (typed) {
-    const nb = el.querySelector('.mc-send input');
-    if (nb) {
-      nb.value = typed.v;
-      if (typed.focus) nb.focus();
-    }
+  el.innerHTML = html;
+  const box = el.querySelector('.mc-send input');
+  if (box) box.value = drafts.get(s.id) || '';
+  const again = back && el.querySelector(back);
+  if (again) {
+    again.focus({ preventScroll: true });
+    if (cursor) again.setSelectionRange(...cursor);
   }
+  for (const [q, top] of scrolls) if (top && el.querySelector(q)) el.querySelector(q).scrollTop = top;
 }
+$('mapCard').addEventListener('pointerdown', (e) => (cardPressed = !e.target.closest('select'))); // an open menu may swallow the release
+for (const ev of ['pointerup', 'pointercancel', 'blur'])
+  window.addEventListener(ev, () => {
+    if (!cardPressed) return;
+    cardPressed = false;
+    setTimeout(renderMapCard, 0); // after the click: catch up with what changed meanwhile
+  });
 
 // Model chip: shows the model a session is using; for sessions Agentinan controls it is a menu that sends /model.
 // Claude Code's aliases always point at the family's newest model, so a new release needs no edit here. Fable has no
@@ -705,6 +762,10 @@ $('renameForm').addEventListener('submit', async (e) => {
 $('mapCard').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   const s = snap.sessions.find((x) => x.id === selected);
+  if (act === 'answer' && s) {
+    answerOpen = answerOpen === s.id ? null : s.id;
+    renderMapCard();
+  }
   if (act === 'term') setTab('terminal');
   if (act === 'open' && s) api.openFolder(s.cwd);
   if (act === 'note') {
@@ -735,6 +796,7 @@ $('mapCard').addEventListener('submit', (e) => {
     toast('Komut gönderildi');
   }
   input.value = '';
+  drafts.delete(s.id);
 });
 $('mapCard').addEventListener('click', (e) => {
   const now = e.target.closest('[data-mode="now"]');
@@ -746,12 +808,14 @@ $('mapCard').addEventListener('click', (e) => {
     if (!input.value.trim()) return;
     api.sendLine(s.control, input.value);
     input.value = '';
+    drafts.delete(s.id);
     toast('Komut hemen gönderildi');
   }
   if (un) api.queueRemove(s.id, Number(un.dataset.unqueue));
 });
 
 $('mapCard').addEventListener('input', (e) => {
+  if (e.target.matches('.mc-send input')) drafts.set($('mapCard').dataset.id, e.target.value);
   if (!e.target.matches('.mc-note textarea')) return;
   setNote($('mapCard').dataset.id, e.target.value);
 });

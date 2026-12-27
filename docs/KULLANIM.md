@@ -43,19 +43,20 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 
 ## Gezegen kartı
 
-Bir gezegene tıklayınca o oturumun kartı açılır:
+Bir gezegene tıklayınca haritanın altında o oturumun kartı açılır:
 
-- Durum, model, bağlam doluluğu, çıkış token'ı, tahmini maliyet ve araç sayısı.
-- **Canlı ilerleme:** Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
+- **Tek cümle:** Claude çalışırken o an ne yaptığı, sizi beklerken ne istediği, işi bitince cevabının ilk cümlesi.
+- **Cevabı oku:** Son cevabın tamamını kartın içinde açar; Sohbet'e geçmeniz gerekmez.
+- **Canlı ilerleme** (Ayrıntılar'da): Claude çalışırken işin ne kadar sürdüğü (saniye saniye), kaç adım attığı, kaç dosya değiştirdiği, alt ajanları ve son dört adımı.
 - **Komut kutusu:** Yazdığınız komut doğrudan o oturuma gider. Claude çalışırken Enter'a basarsanız komut **Bitince** sırasına girer: Claude işini bitirince kendiliğinden gönderilir. Claude bir şey sorup sizi bekliyorsa gönderilmez; önce soru cevaplanır. Ok düğmesi komutu hemen gönderir. Sıra Agentinan yeniden açılınca da korunur. **Kullanım limitleri** açıksa limit dolunca sıra bekler; limit sıfırlanınca o an boşta olan oturumların sıradaki komutu gönderilir. Limit yüzünden yarıda kalan işin kendisi arka plan oturumlarında yeniden başlatılmaz; gerekiyorsa sıraya "devam et" yazın.
+- **Ayrıntılar** altında geri kalan her şey durur: model, bağlam doluluğu, çıkış token'ı, tahmini maliyet, araç sayısı, son araçlar, token dökümü ve aşağıdaki düğmeler.
 - **Model:** Agentinan'dan başlatılan oturumlarda bir menüdür; seçince oturuma `/model` komutu gönderilir. Opus, Sonnet ve Haiku seçenekleri Claude Code takma adlarıdır (`opus`, `sonnet`, `haiku`), yani her zaman ailenin en yeni modeline gider.
 - **Terminal** ve **Galaksi** düğmeleri. Galaksi, projenin dallarını ve commit'lerini gezegenin etrafında gösterir.
-- **Ayrıntılar** altında son cevap, son araçlar ve token dökümü.
-- Altta **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
+- **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
 - **Not:** Her oturum için ayrı bir not alanı; yazdıkça kaydedilir. Seçili metni ya da imlecin olduğu satırı tek tuşla gönderebilir ya da Bitince sırasına ekleyebilirsiniz.
 - **Ad değiştirme:** ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi listesinde (`/resume`) de görünür.
 - **Sil:** Önce onay ister, sonra oturumu kapatır ve sohbet dosyasını çöp kutusuna taşır.
-- **Dar pencerede** (1200 px ve altı) kart incelir, yalnızca temel bilgileri ve simge düğmeleri gösterir; harita, seçili gezegen kartın altında kalmayacak kadar kayar.
+- Harita, seçili gezegen kartın altında kalmayacak kadar yukarı kayar. Kart açıkken renk açıklaması ve ipucu, **Günü oynat** ve **Galaksi** sırasında da kart gizlenir.
 
 ## Oturum başlatma ve komut verme
 
