@@ -67,13 +67,13 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 
 ## Sohbet
 
-Ekran ikiye bölünür: solda **Ana agent**, sağda komut verilebilen bütün oturumlar, birer sohbet kartı olarak. Pencere darsa ikisi alt alta geçer.
+Ekran ikiye bölünür: solda ana agent **Tinan**, sağda komut verilebilen bütün oturumlar, birer sohbet kartı olarak. Pencere darsa ikisi alt alta geçer.
 
-### Ana agent
+### Tinan (ana agent)
 
 Diğer oturumların ne yaptığını size kısaca anlatan yardımcı. **Başlat** ile açılır, **Durdur** ile kapanır; siz başlatana kadar kapalıdır.
 
-- **Şu an:** Üstteki liste çalışan ve sizi bekleyen oturumları, bir de son 1 dakikada iş yapanları gösterir. Canlıdır, token harcamaz, ana agent kapalıyken de görünür. Uzun süredir boşta ya da uykuda olanlar listelenmez.
+- **Şu an:** Üstteki liste çalışan ve sizi bekleyen oturumları, bir de son 1 dakikada iş yapanları gösterir. Canlıdır, token harcamaz, Tinan kapalıyken de görünür. Uzun süredir boşta ya da uykuda olanlar listelenmez.
 - **Özet:** Bir oturum işini bitirince ne yaptığını birkaç satırla yazar; 15 saniye içinde bitenler tek özette toplanır. "Kim ne yapıyor?" gibi sorular da sorabilirsiniz.
 - **Görev:** "web-site'a testleri çalıştırt" derseniz görevi hazırlar ve bir kart çıkar: **Gönder**, **Düzenle** ya da **Vazgeç**. Siz **Gönder** demeden hiçbir oturuma bir şey gitmez. Çalışan oturum görevi işini bitirince alır (Bitince sırası), uyuyan oturum görevle uyanır.
 - **Sınırları:** Dosya açamaz, komut çalıştıramaz; yalnızca Agentinan'ın ona verdiği bilgiyi görür. Yeni oturum açmaz. VS Code'da ya da başka terminalde açılan oturumları anlatır ama onlara görev veremez. Agentinan kapalıyken biten işleri özetlemez.
