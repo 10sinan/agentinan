@@ -469,6 +469,10 @@ function cardDetail(s) {
 const MB = window.mapBar; // renderer/mapbar.js
 const drafts = new Map(); // session id → the command being typed for it
 const answers = new Map(); // session id → { rev, text, error } of the last answer read in full
+const seen = new Map(); // session id → the finish (snap.finished) whose answer has been read
+const unread = () => MB.unread(snap, seen);
+const isUnread = (id) => !!full.finished?.[id] && seen.get(id) !== full.finished[id];
+const markRead = (id) => full.finished?.[id] && seen.set(id, full.finished[id]);
 let answerOpen = null; // the session whose whole answer is shown
 let answerLoading = null;
 let cardSig = ''; // what the card shows: the same again is not redrawn, so a click or a selection in it survives
@@ -496,17 +500,62 @@ function answerBox(s) {
 // "4 dk": its own element, so a passing minute changes the text in place instead of redrawing the card
 const agoTime = (ts) => `<time data-ago="${Number(ts) || 0}">${ago(ts)}</time>`;
 
+// The bar shows the selected session. With none selected it opens by itself for one that has finished, and stays with
+// it while others finish too.
+let autoId = null;
+function barSession() {
+  if (selected) return snap.sessions.find((x) => x.id === selected);
+  const typing = document.activeElement;
+  if (autoId && $('mapCard').contains(typing) && typing.matches('input, textarea') && typing.value) {
+    const s = snap.sessions.find((x) => x.id === autoId);
+    if (s) return s; // it went back to work meanwhile: what you are typing stays in front of you
+  }
+  const list = unread();
+  const s = list.find((x) => x.id === autoId) || list[0];
+  autoId = s ? s.id : null;
+  return s;
+}
+const shownSession = () => snap.sessions.find((x) => x.id === $('mapCard').dataset.id); // for the bar's own buttons
+function closeBar() {
+  if ($('mapCard').hidden) return;
+  markRead($('mapCard').dataset.id);
+  if (selected) select(null);
+  else renderMapCard();
+}
+// An answer in front of you elsewhere counts as read: the session whose terminal shows, a card in view in Sohbet.
+// Runs once every tab has drawn the change that called it.
+function readElsewhere() {
+  queueMicrotask(() => {
+    if (!document.hasFocus()) return;
+    const before = unread().length;
+    if (termShown()) markRead($('tlist').querySelector('.titem.active')?.dataset.id);
+    if (tab === 'chat')
+      for (const el of document.querySelectorAll('.ch-card')) {
+        const b = el.getBoundingClientRect();
+        if (b.height && b.top >= 0 && b.bottom <= innerHeight) markRead(el.dataset.id);
+      }
+    if (unread().length !== before) renderMapCard();
+  });
+}
+window.addEventListener('focus', readElsewhere);
+window.addEventListener('dash:tab', readElsewhere);
+
+const STAR = '<svg class="mc-star" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-8H8V8H-8Z"/><path d="M-8-8H8V8H-8Z" transform="rotate(45)"/></svg>';
+
 function mapCardHtml(s) {
+  const fresh = isUnread(s.id);
+  const more = unread().filter((x) => x !== s);
   const hog = (snap.hogs || []).find((x) => x.sessionId === s.id);
   const pct = Math.min(100, (s.context / ctxLimit(s)) * 100);
   const readable = !working(s) && s.lastText;
   const say = MB.headline(s, turnStart(s) - 1000);
   return `
     <div class="mc-head">
-      <i class="sdot ${statusClass(s.status)}"></i>
+      ${fresh ? STAR : `<i class="sdot ${statusClass(s.status)}"></i>`}
       <span class="mc-name" title="${esc(s.name)}">${esc(s.name)}</span>
       <button class="btn sm ghost icon-only mc-rename" data-act="rename" title="Sohbetin adını değiştir">${icon('pencil')}</button>
-      <span class="mc-meta" title="${esc(s.cwd)}">${LABELS[s.status] || esc(s.status)} · ${agoTime(s.statusSince)}</span>
+      <span class="mc-meta" title="${esc(s.cwd)}">${fresh ? 'işini bitirdi' : LABELS[s.status] || esc(s.status)} · ${agoTime(s.statusSince)}</span>
+      ${more.length ? `<button class="btn sm ghost mc-next" data-act="next" title="${esc(more.map((x) => x.name).join(', '))}">${more.length} biten daha</button>` : ''}
       <button class="btn sm ghost icon-only" data-act="close" title="Kapat">${icon('x')}</button>
     </div>
     ${readable && answerOpen === s.id ? answerBox(s) : `<div class="mc-say" title="${esc(say)}">${esc(say)}</div>`}
@@ -549,7 +598,7 @@ function mapCardHtml(s) {
 
 function renderMapCard() {
   const el = $('mapCard');
-  const s = snap.sessions.find((x) => x.id === selected);
+  const s = barSession();
   document.body.classList.toggle('map-card-open', !!s);
   if (!s) {
     el.hidden = true;
@@ -761,12 +810,16 @@ $('renameForm').addEventListener('submit', async (e) => {
 });
 $('mapCard').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
-  const s = snap.sessions.find((x) => x.id === selected);
+  const s = shownSession();
   if (act === 'answer' && s) {
     answerOpen = answerOpen === s.id ? null : s.id;
     renderMapCard();
   }
-  if (act === 'term') setTab('terminal');
+  if (act === 'term' && s) {
+    if (selected !== s.id) select(s.id);
+    setTab('terminal');
+  }
+  if (act === 'next' && unread().some((x) => x !== s)) select(unread().find((x) => x !== s).id);
   if (act === 'open' && s) api.openFolder(s.cwd);
   if (act === 'note') {
     noteOpen = !noteOpen;
@@ -778,7 +831,7 @@ $('mapCard').addEventListener('click', (e) => {
     toast('Devam komutu kopyalandı');
   }
   if (act === 'galaxy' && s) openGalaxy(s);
-  if (act === 'close') select(null);
+  if (act === 'close') closeBar();
   if (act === 'rename' && s) openRename(s);
   if (act === 'delete' && s) askDelete(s);
   if (act === 'adopt' && s) adopt(s);
@@ -786,7 +839,7 @@ $('mapCard').addEventListener('click', (e) => {
 // a command typed on the planet's card goes straight to that session
 $('mapCard').addEventListener('submit', (e) => {
   e.preventDefault();
-  const s = snap.sessions.find((x) => x.id === selected);
+  const s = shownSession();
   const input = e.target.querySelector('input');
   if (!s || !s.control || !input || !input.value.trim()) return;
   const now = e.submitter?.dataset.mode === 'now';
@@ -797,11 +850,13 @@ $('mapCard').addEventListener('submit', (e) => {
   }
   input.value = '';
   drafts.delete(s.id);
+  markRead(s.id);
+  renderMapCard();
 });
 $('mapCard').addEventListener('click', (e) => {
   const now = e.target.closest('[data-mode="now"]');
   const un = e.target.closest('[data-unqueue]');
-  const s = snap.sessions.find((x) => x.id === selected);
+  const s = shownSession();
   if (!s) return;
   if (now) {
     const input = now.form.querySelector('input');
@@ -824,7 +879,7 @@ $('mapCard').addEventListener('focusout', (e) => {
 });
 $('mapCard').addEventListener('click', (e) => {
   const b = e.target.closest('[data-note]');
-  const s = snap.sessions.find((x) => x.id === selected);
+  const s = shownSession();
   if (!b || !s || !s.control) return;
   const ta = $('mapCard').querySelector('.mc-note textarea');
   const text = takeNoteText(ta);
@@ -846,6 +901,7 @@ function refilter() {
   renderSub();
   renderBadges();
   renderWaitQueue();
+  readElsewhere();
   renderMapCard();
   if (gotSnap) window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: snap }));
 }
@@ -966,7 +1022,9 @@ function profileDir() {
 
 // ---------- selection ----------
 function select(id) {
+  if (!id && selected && $('mapCard').getClientRects().length) markRead(selected); // let go of: its bar must not open again by itself
   selected = id;
+  readElsewhere();
   renderMapCard();
   window.dispatchEvent(new CustomEvent('dash:select', { detail: id }));
 }
@@ -1206,6 +1264,8 @@ window.dash = {
   hogs: () => snap.hogs || [],
   selected: () => selected,
   select,
+  isUnread,
+  closeBar,
   tab: () => tab,
   termShown,
   setTab,

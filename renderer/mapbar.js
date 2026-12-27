@@ -41,7 +41,13 @@
     return firstSentence(s.lastText) || 'Henüz bir cevap yazmadı';
   }
 
-  const api = { firstSentence, headline };
+  // The sessions that finished and whose answer has not been read, oldest first. seen: session id → the finish read
+  function unread(snap, seen) {
+    const at = snap.finished || {};
+    return snap.sessions.filter((s) => at[s.id] && seen.get(s.id) !== at[s.id]).sort((a, b) => at[a.id] - at[b.id]);
+  }
+
+  const api = { firstSentence, headline, unread };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.mapBar = api;
 })(typeof window !== 'undefined' ? window : globalThis);
