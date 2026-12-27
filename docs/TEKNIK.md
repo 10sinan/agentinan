@@ -19,7 +19,7 @@ Agentinan'ın hangi dosyaları okuyup yazdığı, nasıl çalıştığı ve kodu
 
 | Dosya | Ne zaman |
 | --- | --- |
-| `~/.config/agentinan/` (`settings.json`, `own-sessions.json`, `bg-sessions.json`, `shells.json`, `queue.json`) | Kendi ayarları, yeniden açılacak ve uyuyan oturumlar, terminal çekmecesi, Bitince sırası |
+| `~/.config/agentinan/` (`settings.json`, `own-sessions.json`, `bg-sessions.json`, `shells.json`, `queue.json`, `badges.json`) | Kendi ayarları, yeniden açılacak ve uyuyan oturumlar, terminal çekmecesi, Bitince sırası, kazanılan rozetler |
 | `~/.config/agentinan/main-agent/` | Tinan'ın (ana agent) çalıştığı boş klasör; içine bir şey yazılmaz |
 | `~/.config/agentinan/Local Storage/` | Arayüz tercihleri (son sekme, ekran bölme, Sohbet seçimi) ve oturum notları |
 | `~/.config/agentinan/limits.json`, `statusline.sh`, `statusline-next` | Yalnızca "Kullanım limitleri" açıksa |

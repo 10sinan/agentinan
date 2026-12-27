@@ -1,6 +1,7 @@
 // XP, levels and badges, worked out from Claude Code's own transcripts (~/.claude/projects/**/<session>.jsonl), so
 // past days count too and nothing has to be recorded while Agentinan runs. The week is a season: XP and the level
-// start again every Monday; badges are for good.
+// start again every Monday; badges are for good: Claude Code deletes old transcripts (after 30 days by default), so the
+// earned ones are also kept in a file of our own.
 //   task    a turn Claude finished (an assistant reply that ends with stop_reason "end_turn")       +10
 //   commit  a `git commit` that succeeded                                                          +25
 //   push    a `git push` or `gh pr create` that succeeded                                          +40
@@ -9,6 +10,7 @@
 // A day's XP grows by 10% for each day of an unbroken run of active days before it (at most +50%).
 const fs = require('fs');
 const path = require('path');
+const { writeFileAtomic } = require('./atomic');
 
 const XP = { task: 10, commit: 25, push: 40, file: 2, reply: 5 };
 const FILE_CAP = 40;
@@ -449,8 +451,12 @@ function score(allEvents, now = Date.now()) {
 
 // Keeps an XpFile per transcript and rescans only what changed.
 class XpTracker {
-  constructor(projDir) {
+  // badgeFile: where the earned badges are kept (null: not kept, for the tests)
+  constructor(projDir, badgeFile = null) {
     this.dir = projDir;
+    this.badgeFile = badgeFile;
+    this.earned = null; // badge id → time it was earned, read from badgeFile at the first compute()
+    this.savedBadges = '';
     this.files = new Map(); // path → XpFile
     this.last = null;
     this.lastKey = '';
@@ -476,6 +482,33 @@ class XpTracker {
     return out;
   }
 
+  // Gives back the badges whose transcripts are gone, and saves the newly earned ones. The first date stays.
+  keepBadges(badges) {
+    if (!this.badgeFile) return;
+    if (!this.earned) {
+      this.earned = {};
+      try {
+        const j = JSON.parse(fs.readFileSync(this.badgeFile, 'utf8'));
+        for (const b of BADGES) if (Number.isFinite(j[b.id]) && j[b.id] > 0) this.earned[b.id] = j[b.id];
+        this.savedBadges = JSON.stringify(this.earned);
+      } catch {}
+    }
+    for (const b of badges) {
+      const at = Math.min(b.earnedAt || Infinity, this.earned[b.id] || Infinity);
+      if (at === Infinity) continue;
+      this.earned[b.id] = b.earnedAt = at;
+      b.have = b.goal;
+    }
+    const text = JSON.stringify(this.earned);
+    if (text === this.savedBadges || text === '{}') return;
+    try {
+      writeFileAtomic(this.badgeFile, text, { json: true });
+      this.savedBadges = text;
+    } catch (e) {
+      console.error('badges not saved', e);
+    }
+  }
+
   // Returns { data, changed }: `changed` when the XP picture differs from the previous call.
   compute(now = Date.now()) {
     const seen = new Set();
@@ -490,6 +523,7 @@ class XpTracker {
     const dayNow = dayKey(now);
     if (!grew && this.last && this.lastDay === dayNow) return { data: this.last, changed: false };
     const data = score([...this.files.values()].flatMap((x) => x.events), now);
+    this.keepBadges(data.badges);
     const key = JSON.stringify([data.season.xp, data.feed.length && data.feed[0].ts, data.badges.map((b) => b.earnedAt), data.streak.days, dayNow]);
     const changed = key !== this.lastKey;
     this.last = data;

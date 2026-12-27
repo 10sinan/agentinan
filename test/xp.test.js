@@ -147,6 +147,49 @@ test('the tracker reads only what was appended and says when the picture changed
   }
 });
 
+test('a badge stays earned when Claude Code deletes the transcript it came from', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentinan-xpdir-'));
+  try {
+    const proj = path.join(dir, 'projects', '-w-proj');
+    const kept = path.join(dir, 'badges.json');
+    fs.mkdirSync(proj, { recursive: true });
+    const f = path.join(proj, 's.jsonl');
+    const earned = at(2026, 11, 20);
+    const badge = (tr, now) => tr.compute(now).data.badges.find((b) => b.id === 'first-task');
+    const tracker = () => new XpTracker(path.join(dir, 'projects'), kept);
+    fs.writeFileSync(f, JSON.stringify(turnEnd('m1', earned)) + '\n');
+    const running = tracker();
+    assert.strictEqual(badge(running, earned + 1000).earnedAt, earned);
+
+    fs.rmSync(f);
+    const later = at(2026, 12, 28);
+    assert.strictEqual(badge(running, later).earnedAt, earned, 'while Agentinan runs, on another day');
+    const b = badge(tracker(), later);
+    assert.deepStrictEqual([b.earnedAt, b.have], [earned, b.goal], 'after a restart');
+
+    // reaching the goal again does not move the date
+    fs.writeFileSync(f, JSON.stringify(turnEnd('m2', later - 1000)) + '\n');
+    assert.strictEqual(badge(tracker(), later).earnedAt, earned);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the file of earned badges: odd content is ignored, never a crash', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentinan-xpdir-'));
+  try {
+    const kept = path.join(dir, 'badges.json');
+    const now = at(2026, 12, 28);
+    for (const text of ['{', 'null', '[1]', '"x"', '{"first-task":"yesterday","tasks-100":-5,"marathon":null,"nope":1}']) {
+      fs.writeFileSync(kept, text);
+      const { data } = new XpTracker(path.join(dir, 'none'), kept).compute(now);
+      assert.ok(data.badges.every((b) => b.earnedAt === null), text);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('the rank ladder for the Sezon tab: lowest first, and the season rank is one of its names', () => {
   const x = score([], at(2026, 12, 3, 20));
   assert.ok(Array.isArray(x.ranks) && x.ranks.length >= 2);

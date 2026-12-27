@@ -330,7 +330,7 @@ let mainAgentDir = ''; // the empty folder its claude runs in
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
 
 // XP: recomputed at most every few seconds (only appended transcript lines are read); the page gets it when it changed.
-const xpTracker = new XpTracker(path.join(CLAUDE_DIR, 'projects'));
+const xpTracker = new XpTracker(path.join(CLAUDE_DIR, 'projects'), path.join(app.getPath('userData'), 'badges.json'));
 let xpAt = 0;
 function pollXp(force) {
   if (settings.xp === false) return null;
