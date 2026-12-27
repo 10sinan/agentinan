@@ -28,9 +28,10 @@ Ortadaki güneş sizsiniz, her Claude Code oturumu bir gezegen.
 | Soluk gezegen, dış halkada sabit | Uykuda (bkz. [uyuyan oturumlar](#oturum-başlatma-ve-komut-verme)) |
 | Etrafında dönen aylar | Çalışan alt ajanlar |
 | Gezegenden uçuşan yazılar | O anda yapılan araç çağrıları |
-| Etiketteki `›_` işareti | Agentinan'dan komut verilebilen oturum |
+| Kırmızı ad | Sizi bekleyen oturum |
 
 - **Yörüngeler:** Çalışan oturumlar güneşin etrafında, iç yörüngelerde döner; sizi bekleyen oturum iç yörüngede durur. Boşta ve uykuda olanlar dış halkada dönmeden bekler; işe başlayan içeri, işi biten dışarı kayar.
+- **Adlar:** Gezegenin yanında yalnızca oturumun adı yazar; ne yaptığı alttaki sırada, ayrıntısı gezegenin üzerine gelince görünür. Adlar birbirinin, güneşin ve gezegenlerin üstüne binmez: yer yoksa ad gizlenir (seçili gezegeninki hep görünür).
 - **Bağlantılar:** Aynı klasörde çalışan oturumlar aynı rengi paylaşır ve aralarında projenin renginde ince bir ışık hattı olur. Çalışan gezegenlere güneşten noktalı bir enerji ışını akar. İki oturum son 15 dakikada aynı dosyaya yazdıysa aralarında kırmızı, yanıp sönen bir hat ve "olası çakışma" etiketi çıkar (aynı dosyanın farklı worktree'lerdeki kopyaları çakışma sayılmaz).
 - **Sürükle-bırak:** Bir gezegeni **güneşe** bırakırsanız *Durdur* (Claude'a Esc) ya da *Oturumu kapat* seçenekleri çıkar. **Başka bir gezegene** bırakırsanız ilk oturumun son cevabı ikincisine komut olarak gönderilmek üzere bir pencerede açılır; göndermeden önce düzenleyebilirsiniz. Hiçbir şey onaysız yapılmaz.
 - **Fizik:** İç yörüngedeki gezegenler birbirini hafifçe iter ve çeker; bir gezegeni tutup sürükleyebilirsiniz, bırakınca yaylanarak yörüngesine döner. Bu sadece görseldir, oturumlara dokunmaz.

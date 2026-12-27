@@ -277,6 +277,27 @@ async function checks({ map, sessions }) {
     equal(!!items()[0].querySelector('[data-r="ok"]'), true, 'Onayla again when nothing came of the answer');
   });
 
+  await check("the planets' names never cover each other or what stands on the map", async () => {
+    if (!map) return;
+    tab('map');
+    D.select(null);
+    await new Promise((r) => setTimeout(r, 1000)); // the picture glides back
+    const boxes = (q) => [...document.querySelectorAll(q)].filter((e) => visible(e) && !e.classList.contains('faded')).map((e) => ({ name: e.textContent, r: e.getBoundingClientRect() }));
+    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+    let seen = 0;
+    for (let k = 0; k < 20; k++) {
+      await new Promise((r) => setTimeout(r, 100));
+      const names = boxes('.planet-label');
+      seen += names.length;
+      const fixed = boxes('#mapRow, .legend, .sun-label:not(.gx-label), #replayBtn');
+      names.forEach((a, i) => {
+        const b = [...names.slice(i + 1), ...fixed].find((x) => over(a.r, x.r));
+        if (b) throw new Error(`"${a.name}" is over "${b.name.trim().slice(0, 40)}"`);
+      });
+    }
+    if (seen < sessions.length * 10) throw new Error(`too few names: ${seen / 20} of ${sessions.length}`);
+  });
+
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {
@@ -286,7 +307,7 @@ async function checks({ map, sessions }) {
     }
     if (!map) return;
     const label = [...document.querySelectorAll('.planet-label')].find((e) => e.querySelector('b').textContent.endsWith(s.name));
-    if (!label.textContent.includes('Arka planda çalışıyor')) throw new Error(`label says "${label.textContent}"`);
+    equal(label.textContent, s.name, 'the label');
     if (label.offsetWidth > innerWidth / 2) throw new Error('the label is stretched over the window');
   });
 
