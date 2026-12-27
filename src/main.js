@@ -16,7 +16,6 @@ const { sanitize } = require('./settings-schema');
 const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
 const { CommandQueue, atPrompt } = require('./cmdqueue');
-const { Finished } = require('./finished');
 const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
 const { promptLine } = require('./promptline');
 const { MainAgent, recentSessions, runClaude } = require('./mainagent');
@@ -325,7 +324,6 @@ const gitApi = new Git();
 const monitor = new Monitor();
 let hogs = [];
 let limits = null; // created once the app knows its data folder
-const finished = new Finished(); // whose answer waits to be read on the map
 let cmdQueue = null; // "Bitince gönder" commands (src/cmdqueue.js), created with the data folder too
 let mainAgent = null; // the Ana agent in the Sohbet tab (src/mainagent.js), created with the data folder too
 let mainAgentDir = ''; // the empty folder its claude runs in
@@ -428,7 +426,6 @@ function poll() {
       const s = snap.sessions.find((x) => x.id === c.id);
       if (settings.notifyDone) notify(`${s ? s.name : 'Oturum'}: sıradaki komut gönderildi`, c.text, c.id);
     }
-    snap.finished = finished.update(snap.sessions, cmdQueue.finished, (id) => due.some((c) => c.id === id) || cmdQueue.list(id).length > 0);
     snap.queue = cmdQueue.toJSON();
     snap.limitHeld = cmdQueue.held;
   }

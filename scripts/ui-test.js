@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { finish, build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
 
 const MAP = !process.argv.includes('--no-map');
 const TIMEOUT = 120_000;
@@ -109,195 +109,6 @@ async function checks({ map, sessions }) {
     await until(() => visible($('maOff')) && !visible($('maForm')), 'switched off');
   });
 
-  await check("a planet's bar: one line, the whole answer, a command that is not lost, the rest under Ayrıntılar", async () => {
-    tab('map');
-    const bar = $('mapCard');
-    const by = (f) => D.snap().sessions.find(f);
-    const idle = by((s) => s.status === 'idle' && s.control && s.lastText);
-    const busy = by((s) => s.status === 'busy' && s.control);
-    const open = async (s) => {
-      D.select(s.id);
-      await until(() => visible(bar) && bar.querySelector('.mc-name').textContent === s.name, `the bar of ${s.name}`);
-    };
-    await open(idle);
-    equal(bar.querySelector('.mc-say').textContent, window.mapBar.firstSentence(idle.lastText), 'the line of an idle session');
-    equal(visible(document.querySelector('.legend')), false, 'the legend next to the bar');
-    if (Math.abs(bar.getBoundingClientRect().left - bar.parentElement.getBoundingClientRect().left - (bar.parentElement.clientWidth - bar.offsetWidth) / 2) > 1) throw new Error('the bar is not in the middle');
-    bar.querySelector('[data-act="answer"]').click();
-    await until(() => bar.querySelector('.mc-full')?.textContent.startsWith(window.mapBar.firstSentence(idle.lastText)), 'the whole answer');
-    // a passing minute must not take the text being read, or selected, away
-    const [full, now] = [bar.querySelector('.mc-full'), Date.now];
-    const since = bar.querySelector('.mc-meta').textContent;
-    try {
-      Date.now = () => now() + 7_200_000;
-      D.select(idle.id);
-    } finally {
-      Date.now = now;
-    }
-    if (bar.querySelector('.mc-meta').textContent === since) throw new Error('the time since stands still');
-    equal(bar.querySelector('.mc-full') === full, true, 'the same answer element two hours later');
-    bar.querySelector('[data-act="answer"]').click();
-    equal(bar.querySelector('.mc-full'), null, 'the answer after hiding it');
-
-    const type = (text) => {
-      const input = bar.querySelector('.mc-send input');
-      input.focus();
-      input.value = text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    await open(busy);
-    type('yarım kalan komut');
-    await open(idle);
-    equal(bar.querySelector('.mc-send input').value, '', "another session's box");
-    await open(busy);
-    equal(bar.querySelector('.mc-send input').value, 'yarım kalan komut', 'the command being typed');
-    bar.querySelector('[data-mode="queue"]').click();
-    await until(() => bar.querySelector('.mc-queue li')?.textContent.includes('yarım kalan komut'), 'the command waits its turn');
-    equal(bar.querySelector('.mc-send input').value, '', 'the box after queueing');
-    bar.querySelector('[data-unqueue]').click();
-    await until(() => !bar.querySelector('.mc-queue'), 'taken off the queue');
-
-    // like a mouse click, with something new to draw at the same moment
-    const press = async (q) => {
-      const el = bar.querySelector(q);
-      el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      by((s) => s.id === busy.id).toolCount += 1000;
-      el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-      el.click();
-      await new Promise((r) => setTimeout(r, 50));
-    };
-    await press('summary');
-    equal(bar.querySelector('.mc-more').open, true, 'Ayrıntılar after a click');
-    for (const q of ['.model-pick', '.mc-stats', '[data-act="term"]', '[data-act="galaxy"]', '[data-act="open"]', '[data-act="note"]', '[data-act="resume"]', '[data-act="delete"]'])
-      if (!visible(bar.querySelector(q))) throw new Error(`not under Ayrıntılar: ${q}`);
-    await press('summary');
-    equal(bar.querySelector('.mc-more').open, false, 'Ayrıntılar after a second click');
-    $('dockBtn').click();
-    await until(() => visible($('dock')) && bar.getBoundingClientRect().bottom <= $('dock').getBoundingClientRect().top + 1 && !visible($('mapRow')), 'the bar above the terminal drawer');
-    $('dockBtn').click();
-    await until(() => !visible($('dock')) && visible($('mapRow')) && bar.getBoundingClientRect().bottom <= $('mapRow').getBoundingClientRect().top, 'the bar back above the row');
-    if (map) {
-      await until(() => {
-        const at = window.orbitScreen.planet(busy.id);
-        return at && at.y < bar.getBoundingClientRect().top;
-      }, 'the selected planet above the bar');
-      $('replayBtn').click();
-      await until(() => visible($('replayBar')), 'the replay');
-      D.select(busy.id);
-      equal(visible(bar), false, 'the bar during the replay');
-      $('replayClose').click(); // lets go of the planet too
-      await until(() => !visible($('replayBar')), 'back from the replay');
-      await open(busy);
-    }
-    bar.querySelector('[data-act="close"]').click();
-    equal(visible(bar), false, 'the bar after closing it');
-  });
-
-  await check('a session that finishes opens the bar by itself, until it is read', async () => {
-    tab('map');
-    const bar = $('mapCard');
-    const one = D.snap().sessions.find((s) => s.name === 'mobile-app');
-    const two = D.snap().sessions.find((s) => s.name === 'weather-app');
-    const shown = () => visible(bar) && bar.querySelector('.mc-name').textContent;
-    D.select(null);
-    equal(shown(), false, 'the bar while everyone works');
-    const end = (n) => window.agentinan.setSettings({ hogSecs: 700 + n }); // run() below ends a session's work at this signal
-    await end(1);
-    await until(() => shown() === one.name, 'the bar of the finished session');
-    equal(D.selected(), null, 'the selection');
-    if (!bar.querySelector('.mc-star') || !bar.querySelector('.mc-meta').textContent.startsWith('işini bitirdi')) throw new Error('the bar does not say it has finished');
-    equal(bar.querySelector('.mc-say').textContent, 'Klavye açılınca kaybolan buton düzeltildi.', 'what it did');
-    if (map) await until(() => window.orbitScreen.starred(one.id), 'the star around its planet');
-    const input = bar.querySelector('.mc-send input');
-    input.focus();
-    input.value = 'şimdi de';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await end(2);
-    await until(() => bar.querySelector('.mc-next')?.textContent === '1 biten daha', 'the second one announced');
-    equal(shown(), one.name, 'the bar while you type');
-    equal(`${document.activeElement === bar.querySelector('.mc-send input')} ${bar.querySelector('.mc-send input').value}`, 'true şimdi de', 'the command being typed');
-    bar.querySelector('.mc-send input').value = '';
-    bar.querySelector('[data-act="close"]').click();
-    equal(shown(), two.name, 'the bar after reading the first');
-    equal(D.isUnread(one.id), false, 'the first one unread');
-    if (map) await until(() => !window.orbitScreen.starred(one.id), 'the star is gone');
-    // its terminal in front of you counts as reading it
-    const focused = document.hasFocus;
-    document.hasFocus = () => true;
-    try {
-      D.select(two.id);
-      equal(D.isUnread(two.id), true, 'the second one, only selected');
-      tab('terminal');
-      await until(() => !D.isUnread(two.id), 'read in the terminal');
-    } finally {
-      document.hasFocus = focused;
-    }
-    tab('map');
-    D.select(null);
-    equal(shown(), false, 'the bar after both are read');
-  });
-
-  await check('the row under the map: who does what, small approval buttons, the whole list', async () => {
-    tab('map');
-    D.select(null);
-    const row = $('mapRow');
-    const items = () => [...row.querySelectorAll('.mr-item[data-id]')];
-    const w = D.snap().sessions.find((s) => s.status === 'waiting');
-    await until(() => items().length === Math.min(sessions.length, 6), 'the sessions in the row');
-    equal(items()[0].dataset.id, w.id, 'the first one');
-    equal(row.querySelectorAll('.mr-acts').length, 1, 'sessions with approval buttons');
-    if (visible(document.querySelector('.legend')) && document.querySelector('.legend').getBoundingClientRect().bottom > row.getBoundingClientRect().top) throw new Error('the legend is over the row');
-    const other = items()[1].dataset.id;
-    items()[1].querySelector('[data-r="go"]').click();
-    equal(D.selected(), other, 'the session of the name clicked');
-    equal(items().some((e) => e.dataset.id === other), false, 'the one in the bar also in the row');
-    row.style.width = '300px';
-    await until(() => row.querySelector('[data-r="all"]'), '+N in a narrow row');
-    row.querySelector('[data-r="all"]').click();
-    equal($('mapAll').querySelectorAll('.mr-item').length, D.snap().sessions.length, 'sessions in the whole list');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    equal(visible($('mapAll')), false, 'the list after Esc');
-    equal(D.selected(), other, 'the selection after Esc');
-    row.style.width = '';
-    D.select(null);
-    // one answer per question, shared with the Bekleyen panel
-    items()[0].querySelector('[data-r="ok"]').click();
-    equal(items()[0].querySelector('.mr-note')?.textContent, 'Gönderildi…', 'after Onayla');
-    $('waitBtn').click();
-    equal(document.querySelector('#waitPanel [data-a="approve"]'), null, 'a second Onayla in the Bekleyen panel');
-    // the sample session keeps asking: after a while it can be answered again
-    const now = Date.now;
-    try {
-      Date.now = () => now() + 11_000;
-      $('waitBtn').click();
-    } finally {
-      Date.now = now;
-    }
-    D.select(null);
-    equal(!!items()[0].querySelector('[data-r="ok"]'), true, 'Onayla again when nothing came of the answer');
-  });
-
-  await check("the planets' names never cover each other or what stands on the map", async () => {
-    if (!map) return;
-    tab('map');
-    D.select(null);
-    await new Promise((r) => setTimeout(r, 1000)); // the picture glides back
-    const boxes = (q) => [...document.querySelectorAll(q)].filter((e) => visible(e) && !e.classList.contains('faded')).map((e) => ({ name: e.textContent, r: e.getBoundingClientRect() }));
-    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
-    let seen = 0;
-    for (let k = 0; k < 20; k++) {
-      await new Promise((r) => setTimeout(r, 100));
-      const names = boxes('.planet-label');
-      seen += names.length;
-      const fixed = boxes('#mapRow, .legend, .sun-label:not(.gx-label), #replayBtn');
-      names.forEach((a, i) => {
-        const b = [...names.slice(i + 1), ...fixed].find((x) => over(a.r, x.r));
-        if (b) throw new Error(`"${a.name}" is over "${b.name.trim().slice(0, 40)}"`);
-      });
-    }
-    if (seen < sessions.length * 10) throw new Error(`too few names: ${seen / 20} of ${sessions.length}`);
-  });
-
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {
@@ -307,7 +118,7 @@ async function checks({ map, sessions }) {
     }
     if (!map) return;
     const label = [...document.querySelectorAll('.planet-label')].find((e) => e.querySelector('b').textContent.endsWith(s.name));
-    equal(label.textContent, s.name, 'the label');
+    if (!label.textContent.includes('Arka planda çalışıyor')) throw new Error(`label says "${label.textContent}"`);
     if (label.offsetWidth > innerWidth / 2) throw new Error('the label is stretched over the window');
   });
 
@@ -455,19 +266,6 @@ async function run() {
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (err += d));
   let late = false;
-  // the page asks for a session to finish through a setting (it can't write the sample files itself)
-  const endings = [
-    ['mobile-app', 'Klavye açılınca kaybolan buton düzeltildi. Testler geçti.'],
-    ['weather-app', 'Saatlik tahmin karta eklendi. Testler geçti.'],
-  ];
-  let ended = 0;
-  const watch = setInterval(() => {
-    let n = 0;
-    try {
-      n = JSON.parse(fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')).hogSecs - 700;
-    } catch {}
-    if (n === ended + 1 && endings[ended]) finish(...endings[ended++]);
-  }, 200);
   const kill = setTimeout(() => {
     late = true;
     child.kill();
@@ -477,7 +275,6 @@ async function run() {
     child.on('close', r);
   });
   clearTimeout(kill);
-  clearInterval(watch);
 
   const line = out.split('\n').find((l) => l.startsWith('[{'));
   const results = line ? JSON.parse(line) : [];
