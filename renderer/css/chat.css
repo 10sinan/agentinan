@@ -293,6 +293,10 @@
   height: 16px;
   color: var(--accent);
 }
+.ma-role {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
 .ma-cost {
   margin-left: auto;
   font-size: 11.5px;

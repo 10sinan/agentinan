@@ -12,9 +12,9 @@ Her Claude Code oturumu bir gezegen. **Turuncu** çalışıyor, **kırmızı hal
 
 ## Sohbet
 
-Solda **Ana agent** kimin ne yaptığını kısaca anlatır ve siz onaylayınca diğer oturumlara görev verir. Sağda bütün oturumlar: alttaki kutudan hepsine aynı soruyu sorun, cevapları tek ekranda okuyun, her birine ayrı cevap verin. Çalışan oturum mesajı işini bitirince alır.
+Solda ana agent **Tinan** kimin ne yaptığını kısaca anlatır ve siz onaylayınca diğer oturumlara görev verir. Sağda bütün oturumlar: alttaki kutudan hepsine aynı soruyu sorun, cevapları tek ekranda okuyun, her birine ayrı cevap verin. Çalışan oturum mesajı işini bitirince alır.
 
-![Sohbet: solda oturumları özetleyen Ana agent, sağda oturumların sohbetleri](docs/screenshots/chat.png)
+![Sohbet: solda oturumları özetleyen Tinan, sağda oturumların sohbetleri](docs/screenshots/chat.png)
 
 ## Ekranı böl
 

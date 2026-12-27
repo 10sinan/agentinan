@@ -15,7 +15,7 @@ const HISTORY = 6; // messages Claude gets back as the conversation so far
 const MAX_SESSIONS = 20; // described per run
 const MAX_TASKS = 5; // per answer
 
-const SYSTEM = `Sen Agentinan uygulamasının ana agentısın. Kullanıcının bilgisayarında çalışan diğer Claude Code oturumlarını izler, kimin ne yaptığını kısaca anlatırsın. Türkçe yaz.
+const SYSTEM = `Adın Tinan. Agentinan uygulamasının ana agentısın. Kullanıcının bilgisayarında çalışan diğer Claude Code oturumlarını izler, kimin ne yaptığını kısaca anlatırsın. Türkçe yaz.
 
 Her mesajda <veri> içinde JSON gelir:
 - "simdi": şu an çalışan, kullanıcıyı bekleyen ya da son 1 dakikada iş yapmış oturumlar.
@@ -210,7 +210,7 @@ class MainAgent {
 
   ask(text) {
     text = clip(text, 4000);
-    if (!this.enabled) throw new Error('Ana agent kapalı');
+    if (!this.enabled) throw new Error('Tinan kapalı');
     if (!text) throw new Error('Mesaj boş');
     this.asks.push(this.push('you', text));
     this.next();

@@ -70,7 +70,7 @@
     const cursor = area && [area.closest('.ma-task').dataset.key, area.selectionStart, area.selectionEnd];
     const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
     thread.innerHTML =
-      state.messages.map(message).join('') + (state.running ? '<div class="ch-typing">Ana agent yazıyor<i></i><i></i><i></i></div>' : '') ||
+      state.messages.map(message).join('') + (state.running ? '<div class="ch-typing">Tinan yazıyor<i></i><i></i><i></i></div>' : '') ||
       '<div class="ch-none">Bir oturum işini bitirince burada özetlenir.</div>';
     const again = cursor && thread.querySelector(`[data-key="${cursor[0]}"] textarea`);
     if (again) {
