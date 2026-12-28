@@ -784,43 +784,114 @@ body.no-xp .tab[data-tab='xp'] {
   color: var(--text-3);
 }
 
-/* a season is over: its summary in the middle, clear of the level notice (top) and the new badges (bottom right) */
+/* a season is over: its summary in the middle, clear of the new badges (bottom right). --c: the finished rank's colour */
 .sz-over {
   position: fixed;
   top: 50%;
   left: 50%;
   z-index: 8200;
-  width: 300px;
-  padding: 14px 16px;
-  border: 1px solid var(--edge-strong);
+  width: 342px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--edge));
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: 0 10px 30px -12px #000;
   transform: translate(-50%, -50%);
   font-size: 12.5px;
-  color: var(--text-2);
 }
 body:has(.modal:not([hidden])) .sz-over {
   visibility: hidden; /* a dialog is open in the same place: the card waits */
 }
 .sz-over span {
+  font-size: 11.5px;
   color: var(--text-3);
 }
-.sz-over > b {
-  display: block;
-  margin: 6px 0 2px;
-  font-size: 20px;
+.sz-over b {
   color: var(--text);
 }
-.sz-over p {
-  margin: 4px 0;
+.sz-over-top {
+  display: block;
+  width: 340px;
+  height: 142px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, var(--edge));
+  background: color-mix(in srgb, var(--c) 9%, transparent);
+}
+.sz-over-name {
+  padding: 14px 18px 0;
+  text-align: center;
+}
+.sz-over-name b {
+  display: block;
+  margin: 5px 0 3px;
+  font-size: 24px;
+  line-height: 1.15;
+}
+.sz-over-name p {
+  margin: 0;
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+}
+.sz-over-week,
+.sz-over-counts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.sz-over-week {
+  gap: 6px;
+  padding: 12px 18px 0;
+}
+.sz-over-week div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 78px;
+}
+.sz-over-week i {
+  flex: none; /* the number over the best day must not squeeze its bar */
+  width: 24px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c) 38%, transparent);
+}
+.sz-over-week em {
+  font-size: 11px;
+  font-style: normal;
+  color: var(--c);
+}
+.sz-over-week .best i {
+  background: var(--c);
+}
+.sz-over-week .best span {
+  color: var(--text);
+}
+.sz-over-counts {
+  margin: 14px 18px 0;
+  padding: 10px 0;
+  border: solid var(--edge);
+  border-width: 1px 0;
+  text-align: center;
+}
+.sz-over-counts div + div {
+  border-left: 1px solid var(--edge);
+}
+.sz-over-counts b {
+  display: block;
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
 .sz-over footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
+  gap: 10px;
+  padding: 12px 18px 14px;
+}
+.sz-over footer div {
+  flex: 1;
+}
+.sz-over footer b {
+  display: block;
 }
 
 /* the wave: one ring from under the notice to past the corners; transform and opacity only, never in the way of a click */

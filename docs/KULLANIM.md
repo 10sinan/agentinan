@@ -125,7 +125,7 @@ Haftalık bir uzay yolculuğu. Claude Code'un kendi kayıtlarından hesaplanır,
 | Bir dakika içinde cevaplanan soru | +5 |
 
 - **Seri:** Üst üste çalışılan her gün o günün XP'sine %10 ekler (en çok %50).
-- **Sezon:** Her pazartesi yenisi başlar: XP ve seviye sıfırlanır, rozetler kalıcıdır. Yeni haftada ilk açılışta biten sezonun özeti çıkar (unvan, seviye, XP, yapılanlar, en iyi gün) ve **Tamam** diyene kadar durur.
+- **Sezon:** Her pazartesi yenisi başlar: XP ve seviye sıfırlanır, rozetler kalıcıdır. Yeni haftada ilk açılışta biten sezonun özeti çıkar (unvanın resmi, seviye, XP, günlerin çubukları, en iyi gün, yapılanlar) ve **Tamam** diyene kadar durur.
 - **Geçmiş sezonlar:** "Bu hafta" kutusunun başlığındaki ‹ ve › ile önceki haftalara geçilir. Kaydı olmayan haftalar listelenmez.
 - **Kalıcılık:** XP kazandıran olaylar Agentinan'ın kendi klasöründe de saklanır (`~/.config/agentinan/xp/`; sohbet metni yazılmaz). Claude Code eski kayıtları silse ya da siz bir sohbeti silseniz de XP, seri ve rozetler kalır. Agentinan'ın hiç görmediği, yani Sezon kapalıyken ya da uygulama açılmadan silinen kayıtlar sayılmaz. Uygulamadan çıkıp bu klasörü silerseniz yalnızca kayıtları artık olmayan günler kaybolur; Claude Code'da duran kayıtlardaki olaylar sonraki açılışta yeniden yazılır.
 - **Gök cismi:** Seviyeniz unvanla birlikte değişen bir gök cismidir (Toz Bulutu → Asteroit → Ay → Gezegen → Yıldız → Süpernova → Galaksi → Kara Delik). Etrafındaki yörüngede dönen kuyruklu yıldız sonraki seviyeye ne kadar kaldığını gösterir.
