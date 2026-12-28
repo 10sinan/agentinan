@@ -209,6 +209,7 @@ test('past seasons: every finished week with records, newest first, with its own
   assert.strictEqual(usta.xp, usta.days.reduce((s, d) => s + d.xp, 0));
   assert.strictEqual(usta.days.length, 7);
   assert.strictEqual(usta.rank, LADDERS.usta.findLast((r) => r.level <= usta.level).name);
+  assert.match(usta.kind, /^usta/, 'its picture is of its own theme too');
   assert.strictEqual(sky.rank, LADDERS.sky.findLast((r) => r.level <= sky.level).name);
   assert.strictEqual(score(events, at(2027, 1, 6)).season.theme, 'Usta');
   assert.deepStrictEqual(score([], at(2027, 1, 13)).past, []);

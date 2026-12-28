@@ -433,9 +433,9 @@ function score(allEvents, now = Date.now()) {
     .map(([start, xp]) => {
       const week = daysOf(start);
       const { level } = levelOf(xp);
-      const { name } = LADDERS[themeOf(start)].findLast((r) => r.level <= level);
+      const { name, kind } = LADDERS[themeOf(start)].findLast((r) => r.level <= level);
       const best = week.reduce((a, d) => (d.xp > a.xp ? d : a));
-      return { start, xp, level, rank: name, counts: countsOf(week), bestDay: best.start, days: week };
+      return { start, xp, level, rank: name, kind, counts: countsOf(week), bestDay: best.start, days: week };
     });
 
   return {

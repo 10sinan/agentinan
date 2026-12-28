@@ -1026,6 +1026,38 @@
 
   // ---------- a season is over: its summary, until "Tamam" ----------
   const doneText = (c) => `${fmt(c.tasks)} görev · ${fmt(c.commits)} commit · ${fmt(c.pushes)} push/PR`;
+  // the finished rank's body before a faint lattice of eight-pointed stars, which fades out around it
+  function seasonPicture(c, kind, color) {
+    const W = 340;
+    const H = 142;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = W * dpr;
+    c.height = H * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.strokeStyle = withAlpha(color, 0.2);
+    const step = 34;
+    const side = 22;
+    for (let y = 3 - step / 2; y < H + step; y += step) {
+      for (let x = 0; x < W + step; x += step) {
+        for (const turn of [0, Math.PI / 4]) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(turn);
+          ctx.strokeRect(-side / 2, -side / 2, side, side);
+          ctx.restore();
+        }
+      }
+    }
+    const fade = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 120);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'transparent');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    drawBody(ctx, kind, W / 2, H / 2, ustaStage(kind) ? 46 : 40, 1.3);
+  }
   // p: the finished season (null: no card). In the way of nothing: it takes no focus and the page behind it stays usable.
   function closingCard(p) {
     const old = document.querySelector('.sz-over');
@@ -1037,13 +1069,20 @@
     el.className = 'sz-over';
     el.dataset.key = key;
     el.setAttribute('role', 'status');
+    const color = V.rankTint(1, [{ level: 1, kind: p.kind }]).accent; // of the finished rank, whatever theme is on now
+    el.style.setProperty('--c', color);
+    const best = p.days.find((d) => d.start === p.bestDay);
+    const bar = (d, i) => `
+      <div class="${d === best ? 'best' : ''}"><em>${d === best ? fmt(d.xp) : ''}</em><i style="height:${d.xp ? Math.max(3, (d.xp / best.xp) * 34) : 2}px"></i><span>${DAYS[i]}</span></div>`;
+    const count = (n, label) => `<div><b>${fmt(n)}</b><span>${label}</span></div>`;
     el.innerHTML = `
-      <span>Sezon bitti · ${esc(V.weekSpan(p.start))}</span>
-      <b>${esc(p.rank)}</b>
-      <p>Seviye ${p.level} · ${fmt(p.xp)} XP</p>
-      <p>${doneText(p.counts)}</p>
-      <p>En iyi gün: ${new Date(p.bestDay).toLocaleDateString('tr-TR', { weekday: 'long' })}</p>
-      <footer><span>Yeni sezon: ${esc(data.season.theme)}</span><button class="btn">Tamam</button></footer>`;
+      <canvas class="sz-over-top"></canvas>
+      <div class="sz-over-name"><span>Sezon bitti · ${esc(V.weekSpan(p.start))}</span><b>${esc(p.rank)}</b><p>Seviye ${p.level} · ${fmt(p.xp)} XP</p></div>
+      <div class="sz-over-week" role="img" aria-label="En iyi gün: ${new Date(best.start).toLocaleDateString('tr-TR', { weekday: 'long' })}, ${fmt(best.xp)} XP">${p.days.map(bar).join('')}</div>
+      <div class="sz-over-counts">${count(p.counts.tasks, 'görev')}${count(p.counts.commits, 'commit')}${count(p.counts.pushes, 'push/PR')}</div>
+      <footer><canvas></canvas><div><span>Yeni sezon</span><b>${esc(data.season.theme)}</b></div><button class="btn">Tamam</button></footer>`;
+    seasonPicture(el.querySelector('.sz-over-top'), p.kind, color);
+    bodyIcon(kindOf(1), 38, el.querySelector('footer canvas'));
     el.querySelector('button').addEventListener('click', () => {
       V.closeSeason(seen, data);
       saveSeen();

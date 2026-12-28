@@ -264,12 +264,30 @@ async function checks({ map, sessions, usta }) {
     equal(document.activeElement, focus, 'focus');
     window.xpDemo('over');
     equal(document.querySelector('.sz-over'), card, 'the same card, not a new one');
+    const best = p.days.find((d) => d.start === p.bestDay);
+    equal(card.querySelector('.best em').textContent, best.xp.toLocaleString('tr-TR'), 'the XP of the best day');
+    const bars = [...card.querySelectorAll('.sz-over-week i')].map((i) => i.getBoundingClientRect().height);
+    equal(bars.length, 7, 'days');
+    equal(bars.indexOf(Math.max(...bars)), p.days.indexOf(best), 'the best day has the tallest bar');
+    for (const c of card.querySelectorAll('canvas')) {
+      const copy = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }).getContext('2d', { willReadFrequently: true });
+      copy.drawImage(c, 0, 0);
+      if (!copy.getImageData(c.width / 2 - 5, c.height / 2 - 5, 10, 10).data.some(Boolean)) throw new Error('a picture on the card is empty');
+    }
+    const box = card.getBoundingClientRect();
+    if (box.height > 540) throw new Error(`the card is ${box.height} px high: too much for a window of 560`);
     $('newModal').hidden = false;
     const covered = getComputedStyle(card).visibility;
     $('newModal').hidden = true;
     equal(covered, 'hidden', 'the card while a dialog is open');
     equal(getComputedStyle(card).visibility, 'visible', 'the card after the dialog');
-    card.querySelector('button').click();
+    p.xp += 1; // records read late change the season the card is about
+    window.xpDemo('over');
+    p.xp -= 1;
+    equal(document.querySelectorAll('.sz-over').length, 1, 'one card after a change');
+    const text = document.querySelector('.sz-over-name p').textContent;
+    if (!text.includes((p.xp + 1).toLocaleString('tr-TR'))) throw new Error(`the card still says "${text}"`);
+    document.querySelector('.sz-over button').click();
     equal(document.querySelectorAll('.sz-over').length, 0, 'gone after Tamam');
   });
 
