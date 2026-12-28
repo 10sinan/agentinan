@@ -12,6 +12,7 @@ const path = require('path');
 
 const XP = { task: 10, commit: 25, push: 40, file: 2, reply: 5 };
 const FILE_CAP = 40;
+const FEED_MIN = 300; // events in the log the page gets (it goes on to the end of a clock hour)
 const REPLY_MS = 60_000;
 const STREAK_STEP = 0.1;
 const STREAK_MAX = 5; // steps: +50%
@@ -395,12 +396,16 @@ function score(allEvents, now = Date.now()) {
   const streak = today && today.streak ? today.streak : yesterday && yesterday.streak ? yesterday.streak : 0;
   const streakToday = !!(today && today.streak);
 
-  // the latest things that earned XP this season, newest first
+  // the latest things that earned XP this season, newest first. The page puts a project's events of one clock hour in one
+  // row, so the log is only cut between two hours.
   const feed = [];
-  for (let i = sorted.length - 1; i >= 0 && feed.length < 40; i--) {
-    const d = sorted[i];
-    if (d.start < ws) break;
-    for (let j = d.events.length - 1; j >= 0 && feed.length < 40; j--) feed.push(d.events[j]);
+  const hour = (e) => new Date(e.ts).setMinutes(0, 0, 0);
+  const full = (e) => feed.length >= FEED_MIN && hour(e) !== hour(feed[feed.length - 1]);
+  for (let i = sorted.length - 1; i >= 0 && sorted[i].start >= ws; i--) {
+    const list = sorted[i].events;
+    let j = list.length - 1;
+    while (j >= 0 && !full(list[j])) feed.push(list[j--]);
+    if (j >= 0) break;
   }
 
   const past = [];
@@ -430,7 +435,8 @@ function score(allEvents, now = Date.now()) {
       have: Math.min(stats[b.stat], b.goal),
       earnedAt: earned.get(b.id) || null,
     })),
-    xpTable: { ...XP, fileCap: FILE_CAP },
+    // the rules, for the page to explain (quest: the least and the most a daily quest gives)
+    xpTable: { ...XP, fileCap: FILE_CAP, streakStep: STREAK_STEP, streakMax: STREAK_STEP * STREAK_MAX, quest: [Math.min(...QUESTS.map((q) => q.xp)), Math.max(...QUESTS.map((q) => q.xp))] },
     ranks: RANKS.map(([level, name, odd = null]) => ({ level, name, xp: xpAt(level), odd })), // the ladder on the Sezon tab, lowest first
     // today's quests with their progress
     quests: (() => {

@@ -138,3 +138,19 @@ test('XpFile: a missing or empty file gives nothing; a half-written line waits f
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the log holds whole clock hours: a cut never falls inside one, so grouped rows are complete', () => {
+  const start = new Date(2026, 11, 2, 8).getTime(); // a Wednesday
+  // one task a minute, 10 hours long
+  const events = Array.from({ length: 600 }, (_, i) => ({ id: `t${i}`, type: 'task', ts: start + i * 60_000, cwd: '/w/p' }));
+  const { feed } = score(events, start + 600 * 60_000);
+  assert.ok(feed.length >= 300 && feed.length < 600, String(feed.length));
+  assert.strictEqual(new Date(feed[feed.length - 1].ts).getMinutes(), 0);
+});
+
+test('xpTable carries every rule the page explains', () => {
+  const t = score([], Date.now()).xpTable;
+  assert.deepStrictEqual([t.task, t.commit, t.push, t.file, t.reply, t.fileCap], [10, 25, 40, 2, 5, FILE_CAP]);
+  assert.deepStrictEqual([t.streakStep, t.streakMax], [0.1, 0.5]);
+  assert.deepStrictEqual(t.quest, [30, 70]);
+});

@@ -170,3 +170,66 @@ test('celebrate: a damaged record from localStorage does not stop the tab', () =
   // a string is not a list of ids: badge "a" is still announced
   assert.deepStrictEqual(V.celebrate({ season: 100, level: 2, announced: 'ab' }, x, null).badges.map((b) => b.id), ['a']);
 });
+
+const logEv = (type, ts, project, xp, more = {}) => ({ type, ts, project, xp, ...more });
+const hm = (h, m = 0) => new Date(2026, 11, 28, h, m).getTime();
+
+test('groupFeed: one row per project and clock hour, also when projects take turns; newest first', () => {
+  const rows = V.groupFeed([
+    logEv('file', hm(21, 5), 'web', 2, { file: 'a.js' }),
+    logEv('task', hm(20, 50), 'api', 10),
+    logEv('commit', hm(20, 40), 'web', 25),
+    logEv('task', hm(20, 30), 'api', 10),
+    logEv('task', hm(20, 0), 'web', 10),
+    logEv('task', hm(19, 59), 'web', 10),
+  ]);
+  assert.deepStrictEqual(
+    rows.map((r) => [r.project, r.ts, r.xp, r.counts]),
+    [
+      ['web', hm(21, 5), 2, { file: 1 }],
+      ['api', hm(20, 50), 20, { task: 2 }],
+      ['web', hm(20, 40), 35, { commit: 1, task: 1 }],
+      ['web', hm(19, 59), 10, { task: 1 }],
+    ],
+  );
+  assert.strictEqual(new Set(rows.map((r) => r.key)).size, rows.length);
+});
+
+test('groupFeed: a daily quest keeps its own row; no event is lost', () => {
+  const feed = [logEv('quest', hm(20, 50), undefined, 30, { quest: '5 görev bitir' }), logEv('task', hm(20, 50), 'api', 10), logEv('quest', hm(20, 20), undefined, 40, { quest: '2 commit at' }), logEv('task', hm(20, 10), '', 10)];
+  const rows = V.groupFeed(feed);
+  assert.deepStrictEqual(rows.map((r) => r.quest), ['5 görev bitir', undefined, '2 commit at', undefined]);
+  assert.strictEqual(rows.reduce((s, r) => s + r.xp, 0), 90);
+  // the row of an event can be found again from the event alone (a comet starts there)
+  for (const e of feed) assert.ok(rows.some((r) => r.key === V.groupKey(e)));
+  assert.deepStrictEqual(V.groupFeed([]), []);
+});
+
+test('groupKey: two quests done by the same event are two rows', () => {
+  const two = [logEv('quest', hm(9), undefined, 30, { quest: 'a' }), logEv('quest', hm(9), undefined, 40, { quest: 'b' })];
+  assert.deepStrictEqual(V.groupFeed(two).map((r) => r.quest), ['a', 'b']);
+});
+
+test('groupText: what a row holds, in a fixed order', () => {
+  assert.strictEqual(V.groupText({ file: 4, commit: 1, task: 2 }), '2 görev, 1 commit, 4 dosya');
+  assert.strictEqual(V.groupText({ reply: 1, push: 3 }), '3 push/PR, 1 hızlı cevap');
+});
+
+test('nextBadges: the unearned ones closest to their goal; earned ones never', () => {
+  const b = (id, have, goal, earnedAt = null) => ({ id, have, goal, earnedAt });
+  const all = [b('done', 5, 5, 1), b('low', 1, 10), b('zero', 0, 1), b('high', 9, 10), b('mid', 50, 100)];
+  assert.deepStrictEqual(V.nextBadges(all).map((x) => x.id), ['high', 'mid']);
+  assert.deepStrictEqual(V.nextBadges(all, 9).map((x) => x.id), ['high', 'mid', 'low', 'zero']);
+  assert.deepStrictEqual(V.nextBadges([b('done', 5, 5, 1)]), []);
+  assert.strictEqual(all[0].id, 'done', 'the list itself keeps its order');
+});
+
+test('cardPlace: under its anchor, above it without room below, never out of the window', () => {
+  const win = { width: 1000, height: 600 };
+  const size = { width: 240, height: 100 };
+  assert.deepStrictEqual(V.cardPlace({ left: 400, top: 100, right: 440, bottom: 140 }, size, win), { left: 300, top: 148 });
+  assert.deepStrictEqual(V.cardPlace({ left: 400, top: 540, right: 440, bottom: 580 }, size, win), { left: 300, top: 432 });
+  assert.strictEqual(V.cardPlace({ left: 0, top: 100, right: 40, bottom: 140 }, size, win).left, 8);
+  assert.strictEqual(V.cardPlace({ left: 960, top: 100, right: 1000, bottom: 140 }, size, win).left, 752);
+  assert.strictEqual(V.cardPlace({ left: 400, top: 60, right: 440, bottom: 90 }, size, { width: 1000, height: 150 }).top, 8, 'no room either way');
+});

@@ -1,5 +1,5 @@
 // The Sezon tab's decisions that need no page: which rank a level is in, how big the body is drawn, how a time is
-// labelled, which feed events are new, and what to celebrate (once) when a new XP picture arrives.
+// labelled, how the feed is grouped, which feed events are new, which badges are next, and what to celebrate (once) when a new XP picture arrives.
 // Loaded by the page (window.xpView, used by renderer/xp.js) and by the tests.
 (function (root) {
   // ranks: [{ level, name }], lowest first. The index of the highest rank `level` has reached (0 below the first).
@@ -115,7 +115,50 @@
     return { seen, toast, levelUp, badges };
   }
 
-  const api = { rankIndex, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, DAYS };
+  // ---- the feed, one row per project and clock hour ----
+  // By the clock, not by the gap between two events: several sessions take turns in the feed, and a row must not change
+  // what it holds when a new event comes in. A daily quest belongs to no project and keeps its own row.
+  function groupKey(e) {
+    if (e.type === 'quest') return `quest:${e.ts}:${e.quest || ''}`;
+    return `hour:${new Date(e.ts).setMinutes(0, 0, 0)}:${e.project || ''}`;
+  }
+  // feed: newest first. Rows: { key, ts (of the newest event), type (of the newest), project, quest, xp, counts, files, events }
+  function groupFeed(feed) {
+    const rows = new Map();
+    for (const e of feed) {
+      const key = groupKey(e);
+      let r = rows.get(key);
+      if (!r) rows.set(key, (r = { key, ts: e.ts, type: e.type, project: e.project, quest: e.quest, xp: 0, counts: {}, files: [], events: [] }));
+      r.xp += e.xp;
+      r.counts[e.type] = (r.counts[e.type] || 0) + 1;
+      if (e.file && !r.files.includes(e.file)) r.files.push(e.file);
+      r.events.push(e);
+    }
+    return [...rows.values()];
+  }
+  const KIND = { task: 'görev', commit: 'commit', push: 'push/PR', file: 'dosya', reply: 'hızlı cevap', quest: 'günlük görev' };
+  const groupText = (counts) =>
+    Object.keys(KIND)
+      .filter((k) => counts[k])
+      .map((k) => `${counts[k]} ${KIND[k]}`)
+      .join(', ');
+
+  // the badges not earned yet that are closest to their goal
+  const nextBadges = (badges, n = 2) =>
+    badges
+      .filter((b) => !b.earnedAt)
+      .sort((a, b) => b.have / b.goal - a.have / a.goal)
+      .slice(0, n);
+
+  // Where a card of `size` goes: centred under `anchor` (a DOMRect), above it when there is no room below, inside `win`.
+  function cardPlace(anchor, size, win, gap = 8) {
+    const left = Math.max(gap, Math.min(win.width - size.width - gap, (anchor.left + anchor.right) / 2 - size.width / 2));
+    const below = anchor.bottom + gap;
+    const top = below + size.height + gap <= win.height ? below : Math.max(gap, anchor.top - gap - size.height);
+    return { left: Math.round(left), top: Math.round(top) };
+  }
+
+  const api = { rankIndex, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, groupKey, groupFeed, groupText, nextBadges, cardPlace, KIND, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);
