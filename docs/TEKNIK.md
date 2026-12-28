@@ -95,6 +95,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [test/](../test) | Birim ve entegrasyon testleri (`npm test`) |
 | [src/xp.js](../src/xp.js), [renderer/xp.js](../renderer/xp.js) | Sezon: XP, seviye, rozetler ve günlük görevler; Sezon sekmesi |
 | [src/xpledger.js](../src/xpledger.js) | XP defteri: XP kazandıran olayları aylık dosyalarda saklar |
+| [renderer/usta.js](../renderer/usta.js) | Usta sezonlarının yapısı: seviyeyle büyüyen Selçuklu taç kapısı. Unvan listeleri ve hangi hafta hangisinin geldiği `src/xp.js`'de (`RANK_THEMES`, `THEME_PLAN`) |
 | [renderer/strange.js](../renderer/strange.js), [renderer/strange3d.mjs](../renderer/strange3d.mjs), [renderer/strangebodies.js](../renderer/strangebodies.js) | Gizli unvanların garip olayları: zamanlama ve hareket, haritadaki nesneler, Sezon'daki gök cisimleri |
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |

@@ -9,23 +9,37 @@
     return i;
   }
 
-  // The page's accent colours for each rank, lowest first (renderer/themes.js tint()). Kept away from the status
-  // colours (busy orange, waiting red, idle blue), which stay the theme's.
-  const RANK_TINTS = [
-    { accent: '#9fb0cf', accent2: '#c3cde0' }, // Toz Bulutu: dusty blue-grey
-    { accent: '#d99a6c', accent2: '#e8bd9a' }, // Asteroit: copper
-    { accent: '#d5dbe8', accent2: '#aebbd6' }, // Ay: silver
-    { accent: '#7fd069', accent2: '#b5e38f' }, // Gezegen: green
-    { accent: '#f2d14e', accent2: '#ffe79a' }, // Yıldız: gold
-    { accent: '#ff8fd6', accent2: '#ffb8e6' }, // Süpernova: pink
-    { accent: '#b184ff', accent2: '#d3b5ff' }, // Galaksi: violet
-    { accent: '#4ff0cf', accent2: '#c79bff' }, // Kara Delik: turquoise and violet
-    { accent: '#7f8bff', accent2: '#8ff0ff' }, // Solucan Deliği: indigo and ice
-    { accent: '#c8f760', accent2: '#ff7ad9' }, // Paralel Evren: lime and its opposite
-    { accent: '#f0dcc0', accent2: '#b9a6ff' }, // Zaman Kırılması: old paper
-    { accent: '#f25cff', accent2: '#8dffb0' }, // Bilinmeyen: magenta and a sick green
-  ];
-  const rankTint = (level, ranks) => RANK_TINTS[Math.min(rankIndex(level, ranks), RANK_TINTS.length - 1)];
+  // The page's accent colours for each kind of rank (src/xp.js), lowest first (renderer/themes.js tint()). Kept away
+  // from the status colours (busy orange, waiting red, idle blue), which stay the theme's.
+  const TINTS = {
+    dust: { accent: '#9fb0cf', accent2: '#c3cde0' }, // dusty blue-grey
+    asteroid: { accent: '#d99a6c', accent2: '#e8bd9a' }, // copper
+    moon: { accent: '#d5dbe8', accent2: '#aebbd6' }, // silver
+    planet: { accent: '#7fd069', accent2: '#b5e38f' }, // green
+    star: { accent: '#f2d14e', accent2: '#ffe79a' }, // gold
+    supernova: { accent: '#ff8fd6', accent2: '#ffb8e6' }, // pink
+    galaxy: { accent: '#b184ff', accent2: '#d3b5ff' }, // violet
+    blackhole: { accent: '#4ff0cf', accent2: '#c79bff' }, // turquoise and violet
+    wormhole: { accent: '#7f8bff', accent2: '#8ff0ff' }, // indigo and ice
+    twin: { accent: '#c8f760', accent2: '#ff7ad9' }, // lime and its opposite
+    rewind: { accent: '#f0dcc0', accent2: '#b9a6ff' }, // old paper
+    eye: { accent: '#f25cff', accent2: '#8dffb0' }, // magenta and a sick green
+    // the master builder's: matte stone and glaze
+    usta1: { accent: '#b7ab94', accent2: '#d3cab8' }, // Çırak: raw stone
+    usta2: { accent: '#cbb48a', accent2: '#e0d0b0' }, // Kalfa: sand
+    usta3: { accent: '#cf9f66', accent2: '#e3c39b' }, // Taşçı: ochre
+    usta4: { accent: '#c4805a', accent2: '#dcab8e' }, // Nakkaş: brick
+    usta5: { accent: '#4fa7a0', accent2: '#8fcac4' }, // Çinici: turquoise glaze
+    usta6: { accent: '#6f9f86', accent2: '#a3c4b2' }, // Usta: green glaze
+    usta7: { accent: '#6b8fbd', accent2: '#a2b9d8' }, // Mimar: blue glaze
+    usta8: { accent: '#d8b45c', accent2: '#ead39b' }, // Mimarbaşı: gilding
+  };
+  const KINDS = Object.keys(TINTS).slice(0, 12); // of a ladder without kinds: the sky's, in order
+  const kindOf = (level, ranks) => {
+    const i = rankIndex(level, ranks);
+    return ranks[i].kind || KINDS[i];
+  };
+  const rankTint = (level, ranks) => TINTS[kindOf(level, ranks)];
 
   // The strange ranks (src/xp.js: odd) keep their name and colour to themselves until they were reached once.
   const SECRET = { name: '???', accent: '#7c8296' };
@@ -158,7 +172,7 @@
     return { left: Math.round(left), top: Math.round(top) };
   }
 
-  const api = { rankIndex, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, groupKey, groupFeed, groupText, nextBadges, cardPlace, KIND, DAYS };
+  const api = { rankIndex, KINDS, kindOf, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, groupKey, groupFeed, groupText, nextBadges, cardPlace, KIND, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { XpFile, score, levelOf, need, weekStart, XP, FILE_CAP, questsFor } = require('../src/xp');
+const { XpFile, score, levelOf, need, weekStart, themeOf, LADDERS, XP, FILE_CAP, questsFor } = require('../src/xp');
 
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 const task = (id, ts, cwd = '/w/p') => ({ id, type: 'task', ts, cwd });
@@ -153,4 +153,38 @@ test('xpTable carries every rule the page explains', () => {
   assert.deepStrictEqual([t.task, t.commit, t.push, t.file, t.reply, t.fileCap], [10, 25, 40, 2, 5, FILE_CAP]);
   assert.deepStrictEqual([t.streakStep, t.streakMax], [0.1, 0.5]);
   assert.deepStrictEqual(t.quest, [30, 70]);
+});
+
+const monday = (y, m, d) => new Date(y, m - 1, d).getTime();
+
+test('themes: the sky until 4 January 2027, then the master builder and the sky take turns', () => {
+  assert.strictEqual(themeOf(monday(2026, 12, 21)), 'sky');
+  assert.strictEqual(themeOf(monday(2026, 12, 28)), 'sky', 'the season that was running keeps its ranks');
+  const seen = [];
+  for (let i = 0, d = new Date(2027, 0, 4); i < 60; i++, d.setDate(d.getDate() + 7)) seen.push(themeOf(d.getTime()));
+  assert.deepStrictEqual(seen, seen.map((_, i) => (i % 2 ? 'sky' : 'usta')), 'also across both clock changes');
+});
+
+test('themes: a clock change does not shift the turn', (t) => {
+  const tz = process.env.TZ;
+  t.after(() => (tz === undefined ? delete process.env.TZ : (process.env.TZ = tz)));
+  for (const zone of ['America/New_York', 'Australia/Sydney', 'Asia/Tokyo']) {
+    process.env.TZ = zone;
+    for (let i = 0, d = new Date(2027, 0, 4); i < 53; i++, d.setDate(d.getDate() + 7)) assert.strictEqual(themeOf(d.getTime()), i % 2 ? 'sky' : 'usta', `${zone}, week ${i}`);
+  }
+});
+
+test('themes: only the names of the first eight ranks differ; levels, XP and the secret ranks are the same', () => {
+  const sky = score([], monday(2026, 12, 30));
+  const usta = score([], new Date(2027, 0, 10, 23, 59).getTime()); // the last minute of the first usta season
+  assert.strictEqual(sky.season.rank, 'Toz Bulutu');
+  assert.strictEqual(usta.season.rank, 'Çırak');
+  assert.deepStrictEqual(usta.season.nextRank, { level: 3, name: 'Kalfa' });
+  assert.strictEqual(score([], monday(2027, 1, 11)).season.rank, 'Toz Bulutu', 'a minute later the sky is back');
+  assert.deepStrictEqual(usta.ranks.map((r) => [r.level, r.xp, r.odd]), sky.ranks.map((r) => [r.level, r.xp, r.odd]));
+  assert.deepStrictEqual(usta.ranks.slice(8), sky.ranks.slice(8));
+  assert.strictEqual(usta.ranks[7].name, 'Mimarbaşı');
+  assert.strictEqual(levelOf(startOf(16), 'usta').rank, 'Usta');
+  const kinds = Object.values(LADDERS).flatMap((l) => l.slice(0, 8).map((r) => r.kind));
+  assert.strictEqual(new Set(kinds).size, kinds.length, 'every rank of every theme has a picture of its own');
 });
