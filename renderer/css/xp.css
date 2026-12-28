@@ -483,6 +483,45 @@ body.no-xp .tab[data-tab='xp'] {
 .sz-all:hover {
   color: var(--text);
 }
+.sz-box > h3 b {
+  flex: none;
+  font-weight: inherit;
+}
+.sz-box > h3 em {
+  font-style: normal;
+}
+@container (min-width: 761px) and (max-width: 900px) {
+  .sz-box > h3 em {
+    display: none; /* "28 Ara" instead of "28 Ara – 3 Oca": the XP must fit */
+  }
+}
+/* the finished seasons: older, newer. They add nothing to the height of the title */
+#szWeekSum {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sz-nav {
+  width: 20px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.sz-nav:hover {
+  color: var(--text);
+}
+.sz-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .sz-badges {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
@@ -743,6 +782,45 @@ body.no-xp .tab[data-tab='xp'] {
 .sz-lvl s {
   text-decoration: none;
   color: var(--text-3);
+}
+
+/* a season is over: its summary in the middle, clear of the level notice (top) and the new badges (bottom right) */
+.sz-over {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 8200;
+  width: 300px;
+  padding: 14px 16px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 10px 30px -12px #000;
+  transform: translate(-50%, -50%);
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+body:has(.modal:not([hidden])) .sz-over {
+  visibility: hidden; /* a dialog is open in the same place: the card waits */
+}
+.sz-over span {
+  color: var(--text-3);
+}
+.sz-over > b {
+  display: block;
+  margin: 6px 0 2px;
+  font-size: 20px;
+  color: var(--text);
+}
+.sz-over p {
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.sz-over footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
 }
 
 /* the wave: one ring from under the notice to past the corners; transform and opacity only, never in the way of a click */

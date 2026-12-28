@@ -231,6 +231,48 @@ async function checks({ map, sessions, usta }) {
     tab('xp');
   });
 
+  await check('Bu hafta: turns to the finished seasons and back, in a box of the same size', async () => {
+    const x = window.xpLast;
+    const box = $('szWeek').closest('.sz-box');
+    const size = () => { const r = box.getBoundingClientRect(); return `${r.width}x${r.height}`; };
+    const before = size();
+    const sum = $('szWeekSum').textContent;
+    equal($('szNewer').disabled, true, 'nothing newer than this week');
+    for (const p of x.past) {
+      $('szOlder').click();
+      equal($('szWeekName').textContent, window.xpView.weekSpan(p.start, 'short'), 'the week shown');
+      if (!$('szWeekSum').textContent.includes(p.rank)) throw new Error(`the rank of ${p.rank} is missing`);
+      equal(size(), before, 'size of the box');
+      equal(document.querySelectorAll('.sz-day.has').length, p.days.filter((d) => d.xp > 0).length, 'days with XP');
+    }
+    equal($('szOlder').disabled, true, 'the oldest season');
+    const shown = $('szWeekName').textContent;
+    window.xpDemo('have', { id: x.badges[0].id, have: x.badges[0].have }); // a new picture comes in
+    equal($('szWeekName').textContent, shown, 'the week stays after an update');
+    x.past.forEach(() => $('szNewer').click());
+    equal($('szWeekName').textContent, 'Bu hafta', 'back');
+    equal($('szWeekSum').textContent, sum, 'the XP of this week');
+  });
+
+  await check('the closing card of a season: takes no focus, stays through an update, goes with Tamam', async () => {
+    equal(document.querySelectorAll('.sz-over').length, 0, 'none on the first run');
+    const p = window.xpLast.past[0];
+    const focus = document.activeElement;
+    window.xpDemo('over');
+    const card = document.querySelector('.sz-over');
+    for (const text of [p.rank, window.xpView.weekSpan(p.start), window.xpLast.season.theme, `Seviye ${p.level}`]) if (!card.textContent.includes(text)) throw new Error(`"${text}" is not on the card`);
+    equal(document.activeElement, focus, 'focus');
+    window.xpDemo('over');
+    equal(document.querySelector('.sz-over'), card, 'the same card, not a new one');
+    $('newModal').hidden = false;
+    const covered = getComputedStyle(card).visibility;
+    $('newModal').hidden = true;
+    equal(covered, 'hidden', 'the card while a dialog is open');
+    equal(getComputedStyle(card).visibility, 'visible', 'the card after the dialog');
+    card.querySelector('button').click();
+    equal(document.querySelectorAll('.sz-over').length, 0, 'gone after Tamam');
+  });
+
   await check('an usta season: the names, a building that grows, whole in its picture, and the sky again after it', async () => {
     const real = window.xpLast;
     const raf = [window.requestAnimationFrame, window.cancelAnimationFrame];

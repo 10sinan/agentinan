@@ -150,7 +150,7 @@ const badge = (id, earnedAt = null) => ({ id, earnedAt });
 
 test('celebrate: the first run announces nothing, but remembers what was already earned', () => {
   const r = V.celebrate(null, xpOf({ level: 4, badges: [badge('a', 5), badge('b')] }), null);
-  assert.deepStrictEqual(r, { seen: { season: 100, level: 4, best: 4, announced: ['a'], badges: [] }, toast: false, levelUp: null, badges: [] });
+  assert.deepStrictEqual(r, { seen: { season: 100, level: 4, best: 4, announced: ['a'], badges: [], open: 100 }, closing: null, levelUp: null, badges: [] });
   assert.strictEqual(V.celebrate('junk', xpOf(), null).seen.season, 100, 'a non-object record starts again');
 });
 
@@ -169,13 +169,11 @@ test('celebrate: a level-up is shown once, from the progress the last picture ha
   assert.strictEqual(V.celebrate({ season: 100, level: 1 }, xpOf({ level: 2, need: 0 }), null).levelUp.to.frac, 0);
 });
 
-test('celebrate: a new season (Monday) says so once there is a previous picture, and is not a level-up', () => {
+test('celebrate: a new season (Monday) is not a level-up', () => {
   const seen = { season: 100, level: 9, announced: [] };
   const r = V.celebrate(seen, xpOf({ start: 200, level: 1 }), xpOf({ level: 9 }));
-  assert.strictEqual(r.toast, true);
   assert.strictEqual(r.levelUp, null);
   assert.deepStrictEqual([r.seen.season, r.seen.level], [200, 1]);
-  assert.strictEqual(V.celebrate({ season: 100, level: 9 }, xpOf({ start: 200 }), null).toast, false, 'at start-up: no toast');
   assert.strictEqual(V.celebrate({ season: 100, level: 1 }, xpOf({ start: 200, level: 4 }), null).levelUp, null, 'levels of a new season are not celebrated');
 });
 
@@ -261,4 +259,52 @@ test('cardPlace: under its anchor, above it without room below, never out of the
   assert.strictEqual(V.cardPlace({ left: 0, top: 100, right: 40, bottom: 140 }, size, win).left, 8);
   assert.strictEqual(V.cardPlace({ left: 960, top: 100, right: 1000, bottom: 140 }, size, win).left, 752);
   assert.strictEqual(V.cardPlace({ left: 400, top: 60, right: 440, bottom: 90 }, size, { width: 1000, height: 150 }).top, 8, 'no room either way');
+});
+
+// a picture of the season that began on day `start`, with these finished seasons (newest first)
+const DAY = 86400000;
+const after = (start, ...past) => ({ ...xpOf({ start: start * DAY }), past: past.map((s) => ({ start: s * DAY, xp: 10 })) });
+const reload = (seen) => JSON.parse(JSON.stringify(seen)); // what localStorage gives back
+const closingOf = (seen, x, prev = null) => (V.celebrate(seen, x, prev).closing?.start ?? NaN) / DAY || null;
+
+test('closing card: a season that ended is shown until it is acknowledged, also after a restart', () => {
+  let { seen, closing } = V.celebrate(null, after(100, 50), null);
+  assert.strictEqual(closing, null, 'first run: seasons from before are not news');
+  assert.strictEqual(closingOf(seen, after(100, 50)), null, 'nothing ended yet');
+  ({ seen, closing } = V.celebrate(reload(seen), after(200, 100, 50), null)); // the app was closed on Monday
+  assert.strictEqual(closing.start, 100 * DAY);
+  assert.strictEqual(closingOf(reload(seen), after(200, 100, 50), after(200, 100, 50)), 100, 'the next picture');
+  assert.strictEqual(closingOf(reload(seen), after(300, 200, 100, 50)), 200, 'a week later still open: the newest one');
+  V.closeSeason(seen, after(200, 100, 50));
+  assert.strictEqual(closingOf(reload(seen), after(200, 100, 50)), null, 'acknowledged');
+  assert.strictEqual(closingOf(reload(seen), after(300, 200, 100, 50)), 200, 'the next one is news again');
+});
+
+test('closing card: a season without XP has none; one whose records are read late still gets it', () => {
+  const { seen } = V.celebrate({ season: 100 * DAY, level: 3, open: 100 * DAY }, after(200, 50), null);
+  assert.strictEqual(closingOf(reload(seen), after(200, 50)), null);
+  assert.strictEqual(closingOf(reload(seen), after(200, 100, 50)), 100);
+});
+
+test('closing card: a record from before the card, or a broken one', () => {
+  assert.strictEqual(closingOf({ season: 100 * DAY, level: 3 }, after(200, 100, 50)), 100, 'an older version left it: the season it last showed');
+  for (const open of ['x', null, NaN, {}]) assert.strictEqual(closingOf({ season: 100 * DAY, level: 3, open }, after(200, 100, 50)), 100, String(open));
+  assert.strictEqual(closingOf({ season: 'x', level: 3 }, after(200, 100, 50)), null, 'nothing to go by: as on the first run');
+  assert.strictEqual(closingOf({ season: 100 * DAY, level: 3 }, xpOf({ start: 200 * DAY })), null, 'a picture without past seasons');
+});
+
+test('closing card: the same Monday begins earlier further east; a clock that was ahead does not hold the card back', () => {
+  const east = 6 / 24;
+  assert.strictEqual(closingOf({ season: 100 * DAY, level: 1, open: 100 * DAY }, after(107 - east, 100 - east, 93 - east)), 100 - east, 'moved east in between');
+  assert.strictEqual(closingOf({ season: 100 * DAY, level: 1, open: 100 * DAY }, after(100 - east, 93 - east)), null, 'moved east, the same season');
+  const { seen } = V.celebrate({ season: 900 * DAY, level: 1, open: 900 * DAY }, after(100, 93), null);
+  assert.strictEqual(closingOf(reload(seen), after(107, 100, 93)), 100);
+});
+
+test('weekSpan: Monday to Sunday by the calendar, the month once if both days are in it', () => {
+  const at = (y, m, d) => new Date(y, m - 1, d).getTime();
+  assert.strictEqual(V.weekSpan(at(2026, 12, 21)), '21–27 Aralık');
+  assert.strictEqual(V.weekSpan(at(2026, 12, 21), 'short'), '21–27 Ara');
+  assert.strictEqual(V.weekSpan(at(2026, 12, 28)), '28 Aralık – 3 Ocak');
+  assert.strictEqual(V.weekSpan(at(2026, 12, 28), 'short'), '28 Ara – 3 Oca');
 });

@@ -490,7 +490,7 @@
               <div class="sz-quests" id="szQuests"></div>
             </section>
             <section class="sz-box">
-              <h3>Bu hafta <span id="szWeekSum"></span></h3>
+              <h3><b id="szWeekName"></b> <span id="szWeekSum"></span><button class="sz-nav" id="szOlder" aria-label="Önceki sezon" title="Önceki sezon">‹</button><button class="sz-nav" id="szNewer" aria-label="Sonraki sezon" title="Sonraki sezon">›</button></h3>
               <div class="sz-week" id="szWeek"></div>
             </section>
           </div>
@@ -515,6 +515,8 @@
       badgeSig = '';
       renderBadges(data);
     });
+    $('szOlder').addEventListener('click', () => turnWeek(1));
+    $('szNewer').addEventListener('click', () => turnWeek(-1));
     $('szLogAll').addEventListener('click', () => {
       allLog = !allLog;
       renderLog(data, null);
@@ -625,24 +627,42 @@
     }
   }
 
-  // the week as a small row of bars; heights change in place, so a bar grows when XP comes in
+  // the week as a small row of bars; heights change in place, so a bar grows when XP comes in. ‹ and › show a finished
+  // season in the same box.
+  let weekAt = null; // the start of the finished season shown, or null: this week
+  const pastAt = () => (weekAt === null ? -1 : data.past.findIndex((p) => p.start === weekAt));
+  function turnWeek(by) {
+    const p = data.past[pastAt() + by];
+    weekAt = p ? p.start : null;
+    renderWeek(data);
+  }
   function renderWeek(x) {
-    const max = Math.max(100, ...x.days.map((d) => d.xp));
-    const todayIdx = x.days.findIndex((d) => d.start <= Date.now() && Date.now() < d.start + 86400000);
+    const at = pastAt();
+    const past = x.past[at];
+    if (!past) weekAt = null;
+    const days = past ? past.days : x.days;
+    const max = Math.max(100, ...days.map((d) => d.xp));
+    const todayIdx = days.findIndex((d) => d.start <= Date.now() && Date.now() < d.start + 86400000);
     const box = $('szWeek');
     if (!box.firstChild) box.innerHTML = DAYS.map((n) => `<div class="sz-day"><div class="sz-bar" style="height:0"></div><span>${n}</span></div>`).join('');
     [...box.children].forEach((el, i) => {
-      const d = x.days[i];
+      const d = days[i];
       el.classList.toggle('today', i === todayIdx);
       el.classList.toggle('future', d.future);
       el.classList.toggle('has', d.xp > 0);
       el.querySelector('.sz-bar').style.height = d.xp ? `${Math.max(2, (d.xp / max) * 40)}px` : '0';
       el.title = d.future
         ? 'Henüz gelmedi'
-        : `${new Date(d.start).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}: ${fmt(d.xp)} XP` +
+        : `${new Date(d.start).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}: ${past && !d.xp ? 'kayıt yok' : `${fmt(d.xp)} XP`}` +
           (d.xp ? `\n${d.tasks} görev · ${d.commits} commit · ${d.pushes} push/PR · ${d.files} dosya · ${d.replies} hızlı cevap${d.bonus ? ` · seri +${fmt(d.bonus)}` : ''}${d.questXp ? ` · görev +${fmt(d.questXp)}` : ''}` : '');
     });
-    $('szWeekSum').textContent = `${fmt(x.season.xp)} XP`;
+    // <em>: the end of the week, left out where the box is narrow
+    $('szWeekName').innerHTML = past ? esc(V.weekSpan(past.start, 'short')).replace(/ – .+|–\d+/, '<em>$&</em>') : 'Bu hafta';
+    $('szWeekSum').textContent = past ? `${fmt(past.xp)} XP · ${past.rank}` : `${fmt(x.season.xp)} XP`;
+    $('szWeekSum').title = past ? `${V.weekSpan(past.start)}\n${past.rank} · seviye ${past.level} · ${fmt(past.xp)} XP\n${doneText(past.counts)}` : '';
+    $('szOlder').hidden = $('szNewer').hidden = !x.past.length;
+    $('szOlder').disabled = at === x.past.length - 1;
+    $('szNewer').disabled = !past;
   }
 
   const evKey = V.evKey;
@@ -1004,6 +1024,34 @@
     setTimeout(close, 3500);
   }
 
+  // ---------- a season is over: its summary, until "Tamam" ----------
+  const doneText = (c) => `${fmt(c.tasks)} görev · ${fmt(c.commits)} commit · ${fmt(c.pushes)} push/PR`;
+  // p: the finished season (null: no card). In the way of nothing: it takes no focus and the page behind it stays usable.
+  function closingCard(p) {
+    const old = document.querySelector('.sz-over');
+    const key = p && [p.start, p.xp, data.season.theme].join(); // what the card says
+    if (old && old.dataset.key === key) return;
+    if (old) old.remove();
+    if (!p || off()) return;
+    const el = document.createElement('div');
+    el.className = 'sz-over';
+    el.dataset.key = key;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `
+      <span>Sezon bitti · ${esc(V.weekSpan(p.start))}</span>
+      <b>${esc(p.rank)}</b>
+      <p>Seviye ${p.level} · ${fmt(p.xp)} XP</p>
+      <p>${doneText(p.counts)}</p>
+      <p>En iyi gün: ${new Date(p.bestDay).toLocaleDateString('tr-TR', { weekday: 'long' })}</p>
+      <footer><span>Yeni sezon: ${esc(data.season.theme)}</span><button class="btn">Tamam</button></footer>`;
+    el.querySelector('button').addEventListener('click', () => {
+      V.closeSeason(seen, data);
+      saveSeen();
+      el.remove();
+    });
+    document.body.appendChild(el);
+  }
+
   // ---------- new badge: a card, then the emblem flies to its place ----------
   const queue = [];
   function badgeToast(b) {
@@ -1065,6 +1113,7 @@
     const lv = $('xpTabLv');
     if (!x) {
       lv.hidden = true;
+      closingCard(null);
       window.xpLast = null;
       window.dispatchEvent(new CustomEvent('dash:xp', { detail: null }));
       return;
@@ -1079,7 +1128,7 @@
     // a level or a badge is celebrated once (renderer/xpview.js celebrate())
     const c = V.celebrate(seen, x, prev);
     seen = c.seen;
-    if (c.toast) D.toast('Yeni sezon başladı');
+    closingCard(c.closing);
     if (c.levelUp) levelUp(c.levelUp.from, c.levelUp.to);
     c.badges.forEach(badgeToast);
     saveSeen();
@@ -1174,6 +1223,7 @@
       const next = ranks().find((r) => r.level > arg);
       handle({ ...data, season: { ...data.season, level: arg, rank: ranks()[rankIndex(arg)].name, nextRank: next || null } });
     }
+    if (what === 'over') closingCard(data.past[0]);
     if (what === 'have') handle({ ...data, badges: data.badges.map((b) => (b.id === arg.id ? { ...b, have: arg.have } : b)) });
     if (what === 'levelup') levelUp({ level: Math.max(1, data.season.level - 1), frac: 0.6 }, { level: data.season.level, rank: data.season.rank, frac: data.season.need ? data.season.into / data.season.need : 0 });
     if (what === 'badge') badgeToast(data.badges.find((b) => b.earnedAt) || data.badges[0]);
