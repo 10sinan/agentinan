@@ -114,7 +114,7 @@ Oturumlarınızın çalıştığı git depoları ve profillerinize eklediğiniz 
 
 ## Sezon
 
-Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesaplanır, geçmiş günler de sayılır.
+Haftalık bir uzay yolculuğu. Claude Code'un kendi kayıtlarından hesaplanır, geçmiş günler de sayılır.
 
 | Olay | XP |
 | --- | --- |
@@ -126,6 +126,7 @@ Haftalık bir uzay yolculuğu. Hepsi Claude Code'un kendi kayıtlarından hesapl
 
 - **Seri:** Üst üste çalışılan her gün o günün XP'sine %10 ekler (en çok %50).
 - **Sezon:** Her pazartesi yenisi başlar: XP ve seviye sıfırlanır, rozetler kalıcıdır.
+- **Kalıcılık:** XP kazandıran olaylar Agentinan'ın kendi klasöründe de saklanır (`~/.config/agentinan/xp/`; sohbet metni yazılmaz). Claude Code eski kayıtları silse ya da siz bir sohbeti silseniz de XP, seri ve rozetler kalır. Agentinan'ın hiç görmediği, yani Sezon kapalıyken ya da uygulama açılmadan silinen kayıtlar sayılmaz. Uygulamadan çıkıp bu klasörü silerseniz yalnızca kayıtları artık olmayan günler kaybolur; Claude Code'da duran kayıtlardaki olaylar sonraki açılışta yeniden yazılır.
 - **Gök cismi:** Seviyeniz unvanla birlikte değişen bir gök cismidir (Toz Bulutu → Asteroit → Ay → Gezegen → Yıldız → Süpernova → Galaksi → Kara Delik). Etrafındaki yörüngede dönen kuyruklu yıldız sonraki seviyeye ne kadar kaldığını gösterir.
 - **Renk:** Düğmeler, seçili sekme ve vurgular unvanın rengini alır; her yeni unvan yeni bir renk getirir, pazartesi baştan başlar. "Çalışıyor / Seni bekliyor / Boşta" renkleri temada kalır. **Ayarlar → Renk unvanla değişsin** ile kapatılabilir.
 - **Seviyeler:** Her seviye bir öncekinden 50 XP fazla ister; Kara Delik (seviye 25) 15.000 XP'dedir. Üstünde dört gizli unvan daha vardır (seviye 27, 30, 33 ve 37); adları ulaşana kadar **???** görünür. Sol alttaki **Unvanlar** listesi bütün unvanları, başladıkları seviyeyi ve XP'yi gösterir; geçtikleriniz işaretli, bulunduğunuz unvan parlaktır.

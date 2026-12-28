@@ -18,7 +18,7 @@ Agentinan, kendi kullanıcının makinesinde yerel çalışır. Ağ üzerinden d
 Okuduğu ve yazdığı şeyler:
 
 - `~/.claude/sessions/*.json` ve `~/.claude/projects/**.jsonl`: Claude Code'un yazdığı dosyalar. Agentinan bunları **güvenilmeyen girdi** sayar: pid ve oturum kimlikleri doğrulanır, ekrana basılan her değer kaçışlanır.
-- `~/.config/agentinan/`: kendi ayarları (`settings.json`) ve kapanışta kaydedilen oturum/terminal listesi.
+- `~/.config/agentinan/`: kendi ayarları (`settings.json`) ve kapanışta kaydedilen oturum/terminal listesi. `xp/` klasörü (0700, dosyalar 0600) Sezon için XP kazandıran olayları tutar: kimlik, tür, zaman, proje adı ve yazılan dosyaların yolu; sohbet metni yoktur. Bir sohbet silinince buradaki satırları kalır. Okurken her satır doğrulanır.
 - Kullanıcının isteğiyle: `claude` süreçleri ve kabuklar başlatır, git komutları çalıştırır, sohbet dosyasını yeniden adlandırır ya da siler.
 - Tinan (ana agent) açıksa oturumların son mesajlarını `claude -p` ile Claude'a gönderir. Bu metinler güvenilmeyen girdidir: çalıştırma araçsızdır, önerdiği görev yalnızca kullanıcı **Gönder** deyince, komut alabilen mevcut bir oturuma tek satır düz metin olarak gider.
 

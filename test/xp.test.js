@@ -138,6 +138,9 @@ test('the tracker reads only what was appended and says when the picture changed
     assert.strictEqual(a.changed, true);
     assert.strictEqual(a.data.counts.tasks, 1);
     assert.strictEqual(tr.compute(now).changed, false);
+    // a line that earns nothing: the picture isn't worked out again
+    fs.appendFileSync(f, JSON.stringify({ type: 'user', timestamp: iso(now - 600), message: { role: 'user', content: 'selam' } }) + '\n');
+    assert.strictEqual(tr.compute(now).data, a.data);
     fs.appendFileSync(f, JSON.stringify(turnEnd('m2', now - 500)) + '\n');
     const b = tr.compute(now);
     assert.strictEqual(b.changed, true);

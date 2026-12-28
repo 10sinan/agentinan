@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { Collector, CLAUDE_DIR } = require('./collector');
 const { XpTracker } = require('./xp');
+const { XpLedger } = require('./xpledger');
 const { Terminals, claudeBin, childEnv } = require('./terminals');
 const { Shells } = require('./shells');
 const { findLinks } = require('./links');
@@ -330,7 +331,8 @@ let mainAgentDir = ''; // the empty folder its claude runs in
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
 
 // XP: recomputed at most every few seconds (only appended transcript lines are read); the page gets it when it changed.
-const xpTracker = new XpTracker(path.join(CLAUDE_DIR, 'projects'));
+// The events are kept in <data folder>/xp as well, for when Claude Code deletes the transcripts.
+const xpTracker = new XpTracker(path.join(CLAUDE_DIR, 'projects'), new XpLedger(path.join(app.getPath('userData'), 'xp')));
 let xpAt = 0;
 function pollXp(force) {
   if (settings.xp === false) return null;
@@ -347,7 +349,7 @@ function pollXp(force) {
   }
   if (!r.changed) return r.data;
   const x = r.data;
-  if (prev && settings.notifyXp !== false) {
+  if (prev && !r.restored && settings.notifyXp !== false) {
     if (prev.season.start === x.season.start && x.season.level > prev.season.level) notify(`Seviye ${x.season.level}! ${x.season.rank}`, `Bu sezon ${x.season.xp.toLocaleString('tr-TR')} XP`, null);
     const had = new Set(prev.badges.filter((b) => b.earnedAt).map((b) => b.id));
     for (const b of x.badges) if (b.earnedAt && !had.has(b.id)) notify(`Yeni rozet: ${b.name}`, b.desc, null);
