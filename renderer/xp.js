@@ -2,7 +2,9 @@
 // The Sezon tab (the setting and the data are still called "xp"). The hero is a live sky: your level is a celestial
 // body that changes with the rank (dust cloud → … → black hole) and grows with the level; a comet on its orbit shows the
 // way to the next level. It sits on the left of a panel like the other tabs; on the right, in boxes: today's quests,
-// the week as small bars, the latest events and the earned badges (the rest behind "tümü").
+// the week as small bars, the earned badges (the rest behind "tümü"), the two badges closest to their goal, and the
+// latest events, one row per project and hour (one by one behind "tümü"). A badge and the XP number explain themselves
+// in a small card.
 // Motion only says that something happened: XP that comes in counts up, flies as a comet from where the work was done
 // (the session's planet on the map, the new log row here, the Git / Terminal tab elsewhere); a quest ring fills; a
 // level-up shows a short notice at the top; a new badge's emblem flies to its place. Glow is kept for those two
@@ -483,13 +485,19 @@
               <div class="sz-week" id="szWeek"></div>
             </section>
           </div>
+          <div class="sz-row">
+            <section class="sz-box">
+              <h3>Rozetler <span id="szBadgeCount"></span><button class="sz-all" id="szAll"></button></h3>
+              <div class="sz-badges" id="szBadges"></div>
+            </section>
+            <section class="sz-box">
+              <h3>Sıradaki rozetler</h3>
+              <div class="sz-nexts" id="szNext"></div>
+            </section>
+          </div>
           <section class="sz-box sz-grow">
-            <h3>Son olaylar</h3>
+            <h3>Son olaylar <button class="sz-all" id="szLogAll"></button></h3>
             <div class="sz-log" id="szLog"></div>
-          </section>
-          <section class="sz-box">
-            <h3>Rozetler <span id="szBadgeCount"></span><button class="sz-all" id="szAll"></button></h3>
-            <div class="sz-badges" id="szBadges"></div>
           </section>
         </div>
       </div>`;
@@ -498,6 +506,12 @@
       badgeSig = '';
       renderBadges(data);
     });
+    $('szLogAll').addEventListener('click', () => {
+      allLog = !allLog;
+      renderLog(data, null);
+      $('szLog').scrollTop = 0;
+    });
+    cardEvents();
     sky.canvas = $('szSky');
     sky.ctx = sky.canvas.getContext('2d');
     new ResizeObserver(() => {
@@ -542,7 +556,7 @@
     const left = Math.max(0, s.need - s.into);
     $('szRank').textContent = s.rank;
     const line = $('szLine');
-    if (!line.firstChild) line.innerHTML = `Seviye <b id="szLevel"></b> · <b id="szXp"></b> XP`;
+    if (!line.firstChild) line.innerHTML = `Seviye <b id="szLevel"></b> · <button class="sz-xp" id="szXpHelp" aria-expanded="false" title="XP nasıl kazanılır?"><b id="szXp"></b> XP ${icon('info')}</button>`;
     $('szLevel').textContent = s.level;
     // the number counts up only when XP came in, not every time the tab is opened
     if (prev && prev.season.start === s.start && s.xp > shownXp) countUp($('szXp'), shownXp, s.xp);
@@ -623,25 +637,30 @@
   }
 
   const evKey = V.evKey;
-  const KIND = { task: 'görev', commit: 'commit', push: 'push/PR', file: 'dosya', reply: 'hızlı cevap', quest: 'günlük görev', streak: 'seri' };
-  const LOG_ROWS = 40; // the box scrolls
+  let allLog = false; // every event on its own row, instead of one row per project and hour
+  const rowKey = (e) => (allLog ? evKey(e) : V.groupKey(e)); // the row an event is in (cometsFor() starts there)
   function renderLog(x, prev) {
+    $('szLogAll').textContent = allLog ? 'özet' : 'tümü';
     const old = new Set(prev && prev.season.start === x.season.start ? prev.feed.map(evKey) : []);
     const live = new Set(D.fullSnap().sessions.map((s) => s.project)); // every profile: a click switches to it
-    $('szLog').innerHTML = x.feed.length
-      ? x.feed
-          .slice(0, LOG_ROWS)
-          .map((e) => {
-            const t = TYPES[e.type] || TYPES.task;
-            const onMap = e.project && live.has(e.project);
-            const what = e.quest || e.project || '—';
-            return `<div class="sz-ev ${t.cls}${prev && !old.has(evKey(e)) ? ' fresh' : ''}${onMap ? ' link' : ''}" data-k="${esc(evKey(e))}" data-project="${esc(e.project || '')}" title="${esc([e.project, e.file].filter(Boolean).join(' · '))}${onMap ? '\nTıkla: haritada göster' : ''}"><i></i><time>${when(e.ts)}</time><span class="k">${KIND[e.type] || esc(e.type)}</span><span class="w">${esc(what)}</span><b>+${e.xp}</b></div>`;
+    const rows = allLog ? x.feed.map((e) => ({ ...e, key: evKey(e), files: e.file ? [e.file] : [], events: [e] })) : V.groupFeed(x.feed);
+    $('szLog').innerHTML = rows.length
+      ? rows
+          .map((r) => {
+            const t = TYPES[r.type] || TYPES.task;
+            const onMap = r.project && live.has(r.project);
+            const fresh = prev && r.events.some((e) => !old.has(evKey(e)));
+            const who = r.quest ? 'Günlük görev' : r.project || '—';
+            const what = r.quest || (allLog ? V.KIND[r.type] || r.type : V.groupText(r.counts));
+            const files = r.files.length > 8 ? [...r.files.slice(0, 8), `+${r.files.length - 8} dosya`] : r.files;
+            const tip = [[r.project, ...files].filter(Boolean).join(' · '), onMap ? 'Tıkla: haritada göster' : ''].filter(Boolean).join('\n');
+            return `<div class="sz-ev ${t.cls}${new Set(r.events.map((e) => e.type)).size > 1 ? ' mix' : ''}${fresh ? ' fresh' : ''}${onMap ? ' link' : ''}" data-k="${esc(r.key)}" data-project="${esc(r.project || '')}" title="${esc(tip)}"><i></i><time>${when(r.ts)}</time><span class="w">${esc(who)}</span><span class="k">${esc(what)}</span><b>+${fmt(r.xp)}</b></div>`;
           })
           .join('')
       : `<div class="sz-empty">Bu sezon henüz XP yok.</div>`;
   }
 
-  // badges: the earned ones as small emblems; "tümü" also shows the rest, dim
+  // badges: the earned ones, an emblem and a name each; "tümü" also shows the rest, dim
   let badgeSig = '';
   let allBadges = false;
   function renderBadges(x) {
@@ -655,15 +674,100 @@
     const list = x.badges
       .filter((b) => allBadges || b.earnedAt)
       .sort((a, b) => (b.earnedAt ? 1 : 0) - (a.earnedAt ? 1 : 0) || (b.earnedAt || 0) - (a.earnedAt || 0) || b.have / b.goal - a.have / a.goal);
-    $('szBadges').innerHTML = list.length
+    const box = $('szBadges');
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    card.quiet = true; // the old buttons go: that is no blur, and the focus put back below no new focus
+    box.innerHTML = list.length
       ? list
-          .map((b) => {
-            const on = !!b.earnedAt;
-            const info = on ? `${TIERS[b.tier]} · ${day(b.earnedAt)}` : `${fmt(b.have)}/${fmt(b.goal)}`;
-            return `<div class="sz-bdg tier${b.tier}${on ? ' on' : ''}${fresh.has(b.id) ? ' new' : ''}" data-id="${esc(b.id)}" title="${esc(b.name)}\n${esc(b.desc)}\n${esc(info)}"><i>${icon(b.icon)}</i></div>`;
-          })
+          .map((b) => `<button class="sz-bdg tier${b.tier}${b.earnedAt ? ' on' : ''}${fresh.has(b.id) ? ' new' : ''}" data-id="${esc(b.id)}" aria-label="${esc(`${b.name}, ${TIERS[b.tier]}: ${b.desc}. ${badgeState(b)}`)}"><i>${icon(b.icon)}</i><span>${esc(b.name)}</span></button>`)
           .join('')
       : `<div class="sz-empty">Henüz rozet yok.</div>`;
+    const next = V.nextBadges(x.badges);
+    $('szNext').innerHTML = next.length
+      ? next.map((b) => `<div class="sz-next"><i>${icon(b.icon)}</i><div><div><b>${esc(b.name)}</b><span>${fmt(b.have)}/${fmt(b.goal)}</span></div>${bar(b)}<small>${esc(b.desc)}</small></div></div>`).join('')
+      : `<div class="sz-empty">Bütün rozetler sende.</div>`;
+    // the buttons are new: the keyboard focus and an open card go on where they were
+    const again = (id) => id && box.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if (again(focused)) again(focused).focus({ preventScroll: true });
+    card.quiet = false;
+    if (card.id) again(card.id) ? showCard(again(card.id), card.pinned) : hideCard();
+  }
+  const badgeState = (b) => (b.earnedAt ? `Kazanıldı: ${new Date(b.earnedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}` : `${fmt(b.have)}/${fmt(b.goal)}`);
+  const bar = (b) => `<div class="sz-bprog"><i style="width:${((b.have / b.goal) * 100).toFixed(1)}%"></i></div>`;
+
+  // ---------- the card: what a badge is, or how XP is earned ----------
+  // One card for the page, put next to what it explains. It lives in <body>: the panel scrolls and would cut it off.
+  // A badge shows it on hover and focus; a click keeps it open. The XP number shows it on a click.
+  const card = { el: null, anchor: null, id: null, pinned: false, quiet: false };
+  function badgeCard(b) {
+    return `<header><b>${esc(b.name)}</b><span>${esc(TIERS[b.tier])}</span></header><p>${esc(b.desc)}</p>${b.earnedAt ? '' : bar(b)}<small>${esc(badgeState(b))}</small>`;
+  }
+  function xpCard(t) {
+    const pct = (n) => `%${Math.round(n * 100)}`;
+    const rows = [
+      ['t-task', 'Görev <em>(Claude’un bitirdiği bir cevap turu)</em>', `+${t.task}`],
+      ['t-commit', 'Commit', `+${t.commit}`],
+      ['t-push', 'Push ya da PR', `+${t.push}`],
+      ['t-file', `Yazılan dosya <em>(günde en çok ${t.fileCap})</em>`, `+${t.file}`],
+      ['t-reply', 'Bir dakikada cevaplanan soru', `+${t.reply}`],
+      ['t-quest', 'Günlük görev', `+${t.quest[0]}–${t.quest[1]}`],
+      ['t-streak', 'Seri: üst üste her gün', `${pct(t.streakStep)}, en çok ${pct(t.streakMax)}`],
+    ];
+    return `<header><b>XP nasıl kazanılır?</b></header><ul>${rows.map(([c, k, v]) => `<li class="${c}"><i></i><span>${k}</span><b>${v}</b></li>`).join('')}</ul><small>XP ve seviye her pazartesi 00:00’da sıfırlanır, rozetler kalır.</small>`;
+  }
+  // anchor: a badge's button or the XP number
+  function showCard(anchor, pinned) {
+    if (!data) return;
+    const b = data.badges.find((x) => x.id === anchor.dataset.id);
+    if (!card.el) {
+      card.el = document.createElement('div');
+      card.el.id = 'szCard';
+      document.body.appendChild(card.el);
+    }
+    card.el.className = `sz-card${b ? ` tier${b.tier}` : ' wide'}`;
+    card.el.setAttribute('role', b ? 'tooltip' : 'note');
+    card.el.innerHTML = b ? badgeCard(b) : xpCard(data.xpTable);
+    Object.assign(card, { anchor, id: b ? b.id : null, pinned });
+    const at = V.cardPlace(anchor.getBoundingClientRect(), card.el.getBoundingClientRect(), { width: innerWidth, height: innerHeight });
+    card.el.style.left = at.left + 'px';
+    card.el.style.top = at.top + 'px';
+    $('szXpHelp').setAttribute('aria-expanded', String(!b));
+    if (!b) anchor.setAttribute('aria-describedby', 'szCard'); // a badge's own label says it all
+  }
+  function hideCard() {
+    if (!card.el) return;
+    card.el.remove();
+    Object.assign(card, { el: null, anchor: null, id: null, pinned: false });
+    $('szXpHelp').setAttribute('aria-expanded', 'false');
+    $('szXpHelp').removeAttribute('aria-describedby');
+  }
+  function cardEvents() {
+    const box = $('szBadges');
+    const badge = (e) => e.target.closest('.sz-bdg');
+    box.addEventListener('mouseover', (e) => badge(e) && !card.pinned && showCard(badge(e), false));
+    box.addEventListener('mouseout', (e) => badge(e) && !card.pinned && !badge(e).contains(e.relatedTarget) && hideCard());
+    box.addEventListener('focusin', (e) => badge(e) && !card.quiet && badge(e).matches(':focus-visible') && showCard(badge(e), false));
+    // a pinned card stays while its text is clicked, and goes when the focus moves on to something else
+    box.addEventListener('focusout', (e) => !card.quiet && (!card.pinned || e.relatedTarget) && hideCard());
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('.sz-bdg, .sz-xp');
+      if (a) return card.pinned && card.anchor === a ? hideCard() : showCard(a, true);
+      if (card.el && !card.el.contains(e.target)) hideCard();
+    });
+    document.addEventListener('keydown', (e) => e.key === 'Escape' && hideCard());
+    // Scrolling moves its anchor away and closes it, except when the keyboard moved to a badge out of view: the page
+    // scrolls there by itself, and the card goes along.
+    $('xpWrap').addEventListener(
+      'scroll',
+      (e) => {
+        if (!card.anchor || !e.target.contains(card.anchor)) return;
+        if (!card.pinned && card.anchor.matches(':focus-visible')) showCard(card.anchor, false);
+        else hideCard();
+      },
+      true,
+    );
+    window.addEventListener('resize', hideCard);
+    window.addEventListener('dash:tab', hideCard);
   }
 
   function render(x, prev) {
@@ -818,7 +922,7 @@
         }
       } else if (tab === 'xp') {
         // on this tab: from the new log row into your body, which pulses
-        const row = document.querySelector(`.sz-ev[data-k="${CSS.escape(evKey(e))}"]`);
+        const row = document.querySelector(`.sz-ev[data-k="${CSS.escape(rowKey(e))}"]`);
         const body = bodyOnPage();
         if (row && body) {
           const b = row.getBoundingClientRect();
@@ -1048,7 +1152,7 @@
   });
 
   // for trying the effects by hand (and the screenshot test): xpDemo('levelup' | 'badge' | 'comet'),
-  // xpDemo('level', 37) until the next real XP, xpDemo('strange', 'rewind' | 'eye')
+  // xpDemo('have', { id, have }) (a badge's progress) and xpDemo('level', 37) until the next real XP, xpDemo('strange', 'rewind' | 'eye')
   window.xpDemo = (what, arg) => {
     if (!data) return;
     if (what === 'strange') S.start(odd, arg);
@@ -1056,6 +1160,7 @@
       const next = ranks().find((r) => r.level > arg);
       handle({ ...data, season: { ...data.season, level: arg, rank: ranks()[rankIndex(arg)].name, nextRank: next || null } });
     }
+    if (what === 'have') handle({ ...data, badges: data.badges.map((b) => (b.id === arg.id ? { ...b, have: arg.have } : b)) });
     if (what === 'levelup') levelUp({ level: Math.max(1, data.season.level - 1), frac: 0.6 }, { level: data.season.level, rank: data.season.rank, frac: data.season.need ? data.season.into / data.season.need : 0 });
     if (what === 'badge') badgeToast(data.badges.find((b) => b.earnedAt) || data.badges[0]);
     if (what === 'comet') cometsFor(data.feed.slice(0, 3), data.feed.slice(0, 3).reduce((s, e) => s + e.xp, 0));

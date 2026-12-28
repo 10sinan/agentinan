@@ -149,6 +149,87 @@ async function checks({ map, sessions }) {
     equal(document.querySelectorAll('#szRanks li.done').length, x.ranks.filter((r) => r.level < x.season.level && r.name !== x.season.rank).length, 'passed ranks');
   });
 
+  await check('a badge explains itself on hover, focus and click; Esc and a click elsewhere close it', async () => {
+    const x = window.xpLast;
+    const cards = () => [...document.querySelectorAll('.sz-card')];
+    const first = document.querySelector('.sz-bdg');
+    const b = x.badges.find((y) => y.id === first.dataset.id);
+    const shows = (what) => {
+      equal(cards().length, 1, `cards (${what})`);
+      for (const t of [b.name, b.desc, 'Kazanıldı']) if (!cards()[0].textContent.includes(t)) throw new Error(`${what}: the card lacks "${t}"`);
+      const r = cards()[0].getBoundingClientRect();
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) throw new Error(`${what}: the card is cut off`);
+    };
+    const over = (el, type) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget: document.body }));
+    over(first, 'mouseover');
+    shows('hover');
+    over(first, 'mouseout');
+    equal(cards().length, 0, 'cards after the pointer left');
+    first.click();
+    over(first, 'mouseout');
+    shows('click');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    equal(cards().length, 0, 'cards after Esc');
+    first.click();
+    $('szWeek').click();
+    equal(cards().length, 0, 'cards after a click elsewhere');
+    // all of them: the ones not earned yet show how far they are
+    equal(document.querySelectorAll('.sz-bdg').length, x.badges.filter((y) => y.earnedAt).length, 'earned badges');
+    $('szAll').click();
+    equal(document.querySelectorAll('.sz-bdg').length, x.badges.length, 'all badges');
+    document.querySelector('.sz-bdg:not(.on)').click();
+    equal(cards()[0].querySelectorAll('.sz-bprog').length, 1, 'progress bars in the card of an unearned badge');
+    $('szAll').click();
+    equal(document.querySelectorAll('.sz-next').length, Math.min(2, x.badges.filter((y) => !y.earnedAt).length), 'badges shown as next');
+    // new data rebuilds the badges: an open card and the keyboard focus stay with their badge
+    const open = x.badges.find((y) => !y.earnedAt);
+    const update = (have) => window.xpDemo('have', { id: open.id, have });
+    const again = () => document.querySelector(`.sz-bdg[data-id="${b.id}"]`);
+    again().click();
+    const old = again();
+    update(open.have + 0.5);
+    if (again() === old) throw new Error('the badges were not rebuilt');
+    shows('pinned, after new data');
+    again().click();
+    equal(cards().length, 0, 'cards after a second click on the rebuilt badge');
+    // a window without the keyboard focus gets no focus events: nothing to check there
+    if (document.hasFocus()) {
+      again().focus({ focusVisible: true });
+      shows('focus');
+      update(open.have);
+      shows('focus, after new data');
+      equal(document.activeElement, again(), 'the focused badge after new data');
+      // down in a small panel: the page scrolls to the badge, and the card goes along
+      again().closest('.sz-main').dispatchEvent(new Event('scroll'));
+      shows('focus, after a scroll');
+      again().blur();
+      equal(cards().length, 0, 'cards after blur');
+    }
+    update(open.have);
+  });
+
+  await check('the XP number explains the rules; the log groups, and shows every event behind "tümü"', async () => {
+    const x = window.xpLast;
+    $('szXpHelp').click();
+    const text = document.querySelector('.sz-card').textContent;
+    for (const n of [x.xpTable.task, x.xpTable.commit, x.xpTable.push]) if (!text.includes(`+${n}`)) throw new Error(`the rules lack +${n}`);
+    $('szXpHelp').click();
+    equal(document.querySelectorAll('.sz-card').length, 0, 'cards after a second click');
+    const total = () => [...document.querySelectorAll('.sz-ev > b')].reduce((s, e) => s + Number(e.textContent.replace(/\D/g, '')), 0);
+    const rows = document.querySelectorAll('.sz-ev').length;
+    const sum = total();
+    $('szLogAll').click();
+    equal(document.querySelectorAll('.sz-ev').length, x.feed.length, 'rows one by one');
+    if (rows >= x.feed.length) throw new Error('nothing was grouped');
+    equal(total(), sum, 'XP in the log, grouped and one by one');
+    $('szLogAll').click();
+    equal(document.querySelectorAll('.sz-ev').length, rows, 'rows grouped again');
+    // a click on a project's row still opens its planet
+    document.querySelector('.sz-ev.link').click();
+    equal(D.tab(), 'map', 'the tab after a click on a row');
+    tab('xp');
+  });
+
   await check('the strange ranks: a secret until reached, their events run, end and can be switched off', async () => {
     const real = window.xpLast;
     const secrets = () => [...document.querySelectorAll('#szRanks li b')].filter((b) => b.textContent === '???').length;

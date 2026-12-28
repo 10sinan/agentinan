@@ -108,6 +108,26 @@ body.no-xp .tab[data-tab='xp'] {
   color: var(--text);
   font-weight: 700;
 }
+/* the XP number: a click explains how XP is earned */
+.sz-xp {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.sz-xp .ico {
+  width: 13px;
+  height: 13px;
+  margin: 0 0 0 2px;
+  vertical-align: -2px;
+  color: var(--text-3);
+}
+.sz-xp:hover .ico,
+.sz-xp[aria-expanded='true'] .ico {
+  color: var(--text);
+}
 .sz-prog {
   width: 100%;
   height: 6px;
@@ -388,7 +408,7 @@ body.no-xp .tab[data-tab='xp'] {
   opacity: 0.5;
 }
 
-/* the last few events */
+/* the last events: one row per project and hour, or one by one */
 .sz-log {
   flex: 1;
   min-height: 0;
@@ -398,7 +418,7 @@ body.no-xp .tab[data-tab='xp'] {
 }
 .sz-ev {
   display: grid;
-  grid-template-columns: 6px 3em 8.5em minmax(0, 1fr) auto;
+  grid-template-columns: 6px 3em minmax(0, 1fr) minmax(0, 1.6fr) auto;
   align-items: center;
   gap: 10px;
   padding: 4px 0;
@@ -407,7 +427,8 @@ body.no-xp .tab[data-tab='xp'] {
   cursor: pointer;
 }
 .sz-ev.link:hover .w {
-  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sz-ev > i {
   width: 6px;
@@ -415,15 +436,21 @@ body.no-xp .tab[data-tab='xp'] {
   border-radius: 50%;
   background: var(--c);
 }
+/* a row with several kinds of events has no colour of one kind */
+.sz-ev.mix {
+  --c: var(--text-3);
+}
 .sz-ev time {
   color: var(--text-3);
 }
+.sz-ev .w {
+  color: var(--text);
+}
 .sz-ev .k {
   color: var(--text-2);
-  white-space: nowrap;
 }
-.sz-ev .w {
-  color: var(--text-3);
+.sz-ev .w,
+.sz-ev .k {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -442,7 +469,7 @@ body.no-xp .tab[data-tab='xp'] {
   }
 }
 
-/* badges: small emblems; the ones not earned yet (under "tümü") are dim */
+/* badges: an emblem and its name; the ones not earned yet (under "tümü") are dim */
 .sz-all {
   margin-left: auto;
   padding: 0;
@@ -457,12 +484,30 @@ body.no-xp .tab[data-tab='xp'] {
   color: var(--text);
 }
 .sz-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px 6px;
 }
 .sz-bdg {
   --t: var(--text-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.sz-bdg:hover {
+  color: var(--text);
 }
 .sz-bdg.tier1 {
   --t: var(--bronze);
@@ -491,7 +536,11 @@ body.no-xp .tab[data-tab='xp'] {
   margin: 0;
 }
 .sz-bdg:not(.on) {
-  opacity: 0.35;
+  opacity: 0.55;
+}
+.sz-bdg:not(.on):hover,
+.sz-bdg:not(.on):focus-visible {
+  opacity: 1;
 }
 .sz-bdg:not(.on) > i {
   border-style: dashed;
@@ -506,6 +555,132 @@ body.no-xp .tab[data-tab='xp'] {
   30% {
     box-shadow: 0 0 0 2px var(--t), 0 0 16px var(--t);
   }
+}
+
+/* the badges closest to their goal */
+.sz-nexts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sz-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.sz-next > i {
+  flex: none;
+  color: var(--text-3);
+}
+.sz-next > i .ico {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.sz-next > div {
+  flex: 1;
+  min-width: 0;
+}
+.sz-next > div > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sz-next b {
+  font-weight: 600;
+  color: var(--text);
+}
+.sz-next span {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sz-next small {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.sz-bprog {
+  height: 4px;
+  margin: 5px 0;
+  border-radius: 2px;
+  background: var(--edge-strong);
+  overflow: hidden;
+}
+.sz-bprog i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ---------- the card of a badge, or of how XP is earned (in <body>, next to what it explains) ---------- */
+.sz-card {
+  --t: var(--text-3);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 8300;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 10px 30px -12px #000;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.sz-card.wide {
+  max-width: min(380px, calc(100vw - 16px));
+}
+.sz-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sz-card header b {
+  font-size: 13px;
+  color: var(--text);
+}
+.sz-card header span {
+  color: var(--t);
+}
+.sz-card p {
+  margin: 4px 0 6px;
+}
+.sz-card small {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sz-card ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.sz-card li {
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+}
+.sz-card li i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c);
+  align-self: center;
+}
+.sz-card li b {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.sz-card li em {
+  font-style: normal;
+  color: var(--text-3);
 }
 
 /* ---------- comets (XP coming in) ---------- */
@@ -624,18 +799,22 @@ body.no-xp .tab[data-tab='xp'] {
     transform: translateY(14px);
   }
 }
+.sz-card.tier1,
 .sz-unlock.tier1,
 .sz-ghost.tier1 {
   --t: #c98245;
 }
+.sz-card.tier2,
 .sz-unlock.tier2,
 .sz-ghost.tier2 {
   --t: #b9c3d6;
 }
+.sz-card.tier3,
 .sz-unlock.tier3,
 .sz-ghost.tier3 {
   --t: #e8b93a;
 }
+.sz-card.tier4,
 .sz-unlock.tier4,
 .sz-ghost.tier4 {
   --t: #e05bb8;

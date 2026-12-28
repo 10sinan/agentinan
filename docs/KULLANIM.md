@@ -132,7 +132,9 @@ Haftalık bir uzay yolculuğu. Claude Code'un kendi kayıtlarından hesaplanır,
 - **Seviyeler:** Her seviye bir öncekinden 50 XP fazla ister; Kara Delik (seviye 25) 15.000 XP'dedir. Üstünde dört gizli unvan daha vardır (seviye 27, 30, 33 ve 37); adları ulaşana kadar **???** görünür. Sol alttaki **Unvanlar** listesi bütün unvanları, başladıkları seviyeyi ve XP'yi gösterir; geçtikleriniz işaretli, bulunduğunuz unvan parlaktır.
 - **Garip olaylar:** Gizli unvanların her biri Harita'ya ya da Sezon'a yeni bir garip olay getirir. Birkaç dakikada bir olur, birkaç saniye sürer ve her şey yerine döner; sizi bekleyen oturumların gezegenlerine dokunmaz. Harita kalitesi düşükken ya da sistemde hareket azaltma açıkken olmaz; **Ayarlar → Garip olaylar** ile kapatılır.
 - **Günlük görevler:** Her gün üç küçük hedef ("2 commit at", "5 görev bitir" gibi); biten görev ek XP verir ve bildirim gelir.
-- **Sayfa:** Solda gök cismi, seviye, kısa bir bilgi listesi ve unvanlar; sağda bugünün görevleri, haftanın XP çubukları, son olaylar ve rozetler (**tümü** ile kazanılmayanlar da sönük görünür). Son olaylarda bir satıra tıklayınca o projenin gezegeni haritada açılır.
+- **Sayfa:** Solda gök cismi, seviye, kısa bir bilgi listesi ve unvanlar; sağda bugünün görevleri, haftanın XP çubukları, rozetler, bitmeye en yakın iki rozet ve son olaylar. XP sayısına tıklayınca XP'nin nasıl kazanıldığı açılır.
+- **Rozetler:** Bir hedefi ilk kez tutturunca kendiliğinden kazanılan kalıcı ödüllerdir; XP vermezler. Bir rozetin üzerine gelince ya da tıklayınca nasıl kazanıldığı, kademesi (Bronz, Gümüş, Altın, Efsane) ve kazanıldığı tarih ya da ilerlemesi görünür. **tümü** kazanılmayanları da sönük gösterir.
+- **Son olaylar:** Aynı projenin aynı saat içindeki olayları tek satırdadır; **tümü** tek tek gösterir. Bir satıra tıklayınca o projenin gezegeni haritada açılır.
 - **Hareket:** XP kazanınca sayı yukarı sayar ve işin yapıldığı yerden bir kuyruklu yıldız uçar. Seviye atlayınca üstte kısa bir bildirim çıkar ve ekrandan bir kez unvanın renginde bir ışık dalgası geçer; yeni rozetin amblemi yerine uçar.
 - **Ayarlar → Sezon ve rozetler**'den kapatılabilir.
 
