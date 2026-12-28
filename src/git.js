@@ -134,6 +134,17 @@ async function aheadBehind(r, base, ref) {
   }
 }
 
+// Does the file hold a block git left where it could not merge: <<<<<<<, then =======, then >>>>>>>, each starting a line?
+const MARKERS = [/^<{7}( |\r?$)/, /^={7}\r?$/, /^>{7}( |\r?$)/];
+function hasMarkers(file) {
+  try {
+    if (!fs.lstatSync(file).isFile()) return false;
+    let next = 0;
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) if (MARKERS[next].test(line) && ++next === MARKERS.length) return true;
+  } catch {} // deleted: that is how the conflict was settled
+  return false;
+}
+
 const clipDiff =(s) => (s.length > MAX_DIFF ? s.slice(0, MAX_DIFF) + '\n… (fark çok büyük, kısaltıldı)\n' : s);
 
 class Git {
@@ -195,7 +206,12 @@ class Git {
 
   async stage(r, files) {
     r = this.repo(r);
-    if (files === 'all') return git(r, ['add', '-A']);
+    if (files === 'all') {
+      // `git add` marks a conflict as resolved whatever the file holds: the next commit would take the markers in
+      const open = (await this.status(r)).conflicts.map((f) => f.path).filter((f) => hasMarkers(path.join(r, f)));
+      if (open.length) throw new Error(`Önce çakışmayı çöz: ${open[0]}${open.length > 1 ? ` ve ${open.length - 1} dosya daha` : ''}`);
+      return git(r, ['add', '-A']);
+    }
     return git(r, ['add', '--', ...files.map(safePath)]);
   }
 

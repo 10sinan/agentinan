@@ -159,3 +159,41 @@ test('repos and status leave the index alone, so a git command of the session ne
   await g.status(work);
   assert.ok(before.equals(fs.readFileSync(index)), 'the index was rewritten');
 });
+
+test('stage all refuses a conflicted file that still has its markers, and takes it once resolved', async () => {
+  const repo = path.join(base, 'conflict');
+  fs.mkdirSync(repo);
+  const file = path.join(repo, 'src', 'a.txt');
+  const save = (msg) => {
+    sh(repo, 'add', '-A');
+    sh(repo, 'commit', '-q', '-m', msg);
+  };
+  sh(repo, 'init', '-q', '-b', 'main');
+  sh(repo, 'config', 'user.name', 't');
+  sh(repo, 'config', 'user.email', 't@t');
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, 'base\n');
+  save('base');
+  sh(repo, 'checkout', '-q', '-b', 'side');
+  fs.writeFileSync(file, 'theirs\n');
+  fs.writeFileSync(path.join(repo, 'clean.txt'), 'merges by itself\n');
+  save('side');
+  sh(repo, 'checkout', '-q', 'main');
+  fs.writeFileSync(file, 'ours\n');
+  save('ours');
+  assert.throws(() => sh(repo, 'merge', 'side'));
+
+  const g = new Git();
+  await g.repos([repo], true);
+  await assert.rejects(g.stage(repo, 'all'), /src\/a\.txt/);
+  let s = await g.status(repo);
+  assert.deepStrictEqual(s.conflicts.map((x) => x.path), ['src/a.txt']); // still marked as a conflict
+  assert.deepStrictEqual(s.staged.map((x) => x.path), ['clean.txt']);
+
+  fs.writeFileSync(file, 'ours and theirs\n=======\n'); // a heading underline alone is not a conflict
+  await g.stage(repo, 'all');
+  await g.commit(repo, 'merge');
+  s = await g.status(repo);
+  assert.strictEqual(s.conflicts.length + s.staged.length, 0);
+  assert.strictEqual(sh(repo, 'rev-list', '--count', '--merges', 'HEAD').trim(), '1');
+});
