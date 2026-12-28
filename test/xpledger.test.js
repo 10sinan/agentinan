@@ -155,6 +155,21 @@ test('a month that cannot be read is never overwritten; XP still shows, and it i
   assert.strictEqual(new XpLedger(s.dir).events().length, tr.ledger.events().length);
 });
 
+test('a finished season that is read late reaches the page, although this week stays the same', (t) => {
+  const s = setup(t);
+  fs.mkdirSync(s.month('2026-10'), { recursive: true });
+  // an older event keeps the badges and their dates as they are: only the finished season is new
+  fs.writeFileSync(s.month('2026-09'), JSON.stringify(ev('first', at(2026, 9, 9, 12))) + '\n');
+  const tr = s.tracker();
+  const before = tr.compute(NOW).data;
+  assert.strictEqual(tr.compute(NOW).changed, false);
+  fs.rmdirSync(s.month('2026-10'));
+  fs.writeFileSync(s.month('2026-10'), JSON.stringify(ev('old', at(2026, 10, 7, 12))) + '\n');
+  const later = tr.compute(NOW);
+  assert.strictEqual(later.changed, true);
+  assert.strictEqual(later.data.past.length, before.past.length + 1);
+});
+
 test('a failed write keeps the events and tries again, although no transcript grew', (t) => {
   const s = setup(t);
   fs.writeFileSync(s.dir, 'in the way'); // the folder cannot be made

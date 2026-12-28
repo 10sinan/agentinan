@@ -188,3 +188,40 @@ test('themes: only the names of the first eight ranks differ; levels, XP and the
   const kinds = Object.values(LADDERS).flatMap((l) => l.slice(0, 8).map((r) => r.kind));
   assert.strictEqual(new Set(kinds).size, kinds.length, 'every rank of every theme has a picture of its own');
 });
+
+test('past seasons: every finished week with records, newest first, with its own ranks, counts and best day', () => {
+  const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+  let n = 0;
+  const work = (type, ts, count = 1) => Array.from({ length: count }, () => ({ id: `e${n++}`, type, ts: ts + n, cwd: '/p' }));
+  const events = [
+    ...work('task', at(2026, 9, 9)), // long before the others: nothing in between is listed
+    ...work('task', at(2026, 12, 29), 3), // a sky week
+    ...work('task', at(2027, 1, 5), 2), // an usta week: Tuesday, and more on Sunday
+    ...work('commit', at(2027, 1, 10), 20),
+    ...work('push', at(2027, 1, 10), 1),
+    ...work('task', at(2027, 1, 12)), // this week, the sky again
+  ];
+  const x = score(events, at(2027, 1, 13));
+  assert.strictEqual(x.season.theme, 'Gökyüzü');
+  assert.deepStrictEqual(x.past.map((p) => p.start), [monday(2027, 1, 4), monday(2026, 12, 28), monday(2026, 9, 7)]);
+  const [usta, sky] = x.past;
+  assert.deepStrictEqual([usta.counts.tasks, usta.counts.commits, usta.counts.pushes, usta.bestDay], [2, 20, 1, monday(2027, 1, 10)]);
+  assert.strictEqual(usta.xp, usta.days.reduce((s, d) => s + d.xp, 0));
+  assert.strictEqual(usta.days.length, 7);
+  assert.strictEqual(usta.rank, LADDERS.usta.findLast((r) => r.level <= usta.level).name);
+  assert.strictEqual(sky.rank, LADDERS.sky.findLast((r) => r.level <= sky.level).name);
+  assert.strictEqual(score(events, at(2027, 1, 6)).season.theme, 'Usta');
+  assert.deepStrictEqual(score([], at(2027, 1, 13)).past, []);
+});
+
+test('a week whose Sunday has no midnight (clock change) is one season', (t) => {
+  const tz = process.env.TZ;
+  t.after(() => (tz === undefined ? delete process.env.TZ : (process.env.TZ = tz)));
+  process.env.TZ = 'America/Santiago'; // Sunday 6 September 2026 begins at 01:00
+  const task = (id, d) => ({ id, type: 'task', ts: new Date(2026, 8, d, 12).getTime(), cwd: '/p' });
+  const events = [task('a', 1), task('b', 6)];
+  assert.strictEqual(score(events, new Date(2026, 8, 6, 13).getTime()).past.length, 0, 'the running week is not a finished one');
+  const { past } = score(events, new Date(2026, 8, 9, 13).getTime());
+  assert.deepStrictEqual(past.map((p) => p.counts.tasks), [2]);
+  assert.strictEqual(past[0].xp, past[0].days.reduce((s, d) => s + d.xp, 0));
+});

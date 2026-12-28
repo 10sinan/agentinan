@@ -91,25 +91,31 @@
   }
 
   // What a new XP picture `x` brings, given what was already shown (`seen`, kept in localStorage) and the previous
-  // picture of this run (`prev`). Returns { seen, toast, levelUp, badges }: the updated record, whether to say a new
-  // season began, the level-up to show ({ from, to }) and the badges to announce. A level or badge is celebrated once.
+  // picture of this run (`prev`). Returns { seen, closing, levelUp, badges }: the updated record, the finished season
+  // whose closing card is due (or null), the level-up to show ({ from, to }) and the badges to
+  // announce. A level or badge is celebrated once.
+  // seen.open is the first season whose end the person hasn't acknowledged (closeSeason()): the card is due as long as a
+  // season with XP from then on is over, whether the app was open on Monday or not.
   // seen.best is the highest level of any season, kept because Claude Code deletes old transcripts.
   function celebrate(seen, x, prev) {
     const best = Math.max(Number.isFinite(seen && seen.best) ? seen.best : 0, x.season.level, (x.lifetime && x.lifetime.bestWeekLevel) || 0);
     if (!seen || typeof seen !== 'object' || Array.isArray(seen)) {
       // first run: what was earned before counts as already announced (the badge wall still marks it new)
       return {
-        seen: { season: x.season.start, level: x.season.level, best, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [] },
-        toast: false,
+        seen: { season: x.season.start, level: x.season.level, best, announced: x.badges.filter((b) => b.earnedAt).map((b) => b.id), badges: [], open: x.season.start },
+        closing: null,
         levelUp: null,
         badges: [],
       };
     }
-    let toast = false;
     let levelUp = null;
     seen.best = best;
+    // a record without it (an older version, or a damaged one) goes by the season it last showed
+    if (!Number.isFinite(seen.open)) seen.open = Number.isFinite(seen.season) ? seen.season : x.season.start;
+    seen.open = Math.min(seen.open, x.season.start); // the clock was ahead
+    // newest first; three days of room, because the same Monday begins some hours earlier further east
+    const closing = (x.past || []).find((p) => p.start > seen.open - 3 * 86400000) || null;
     if (seen.season !== x.season.start) {
-      toast = !!prev;
       seen.season = x.season.start;
       seen.level = x.season.level;
     } else if (x.season.level > seen.level) {
@@ -126,7 +132,19 @@
       badges.push(b);
     }
     seen.announced = [...announced];
-    return { seen, toast, levelUp, badges };
+    return { seen, closing, levelUp, badges };
+  }
+  // the person has read the closing card
+  function closeSeason(seen, x) {
+    seen.open = x.season.start;
+  }
+
+  // The days of a season that began on Monday `start`: "21–27 Aralık", "28 Aralık – 3 Ocak".
+  function weekSpan(start, month = 'long') {
+    const a = new Date(start);
+    const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 6);
+    const text = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month });
+    return a.getMonth() === b.getMonth() ? `${a.getDate()}–${text(b)}` : `${text(a)} – ${text(b)}`;
   }
 
   // ---- the feed, one row per project and clock hour ----
@@ -172,7 +190,7 @@
     return { left: Math.round(left), top: Math.round(top) };
   }
 
-  const api = { rankIndex, KINDS, kindOf, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, groupKey, groupFeed, groupText, nextBadges, cardPlace, KIND, DAYS };
+  const api = { rankIndex, KINDS, kindOf, rankTint, rankName, ladder, bodyRadius, seasonLeft, when, evKey, newEvents, celebrate, closeSeason, weekSpan, groupKey, groupFeed, groupText, nextBadges, cardPlace, KIND, DAYS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.xpView = api;
 })(typeof window !== 'undefined' ? window : globalThis);

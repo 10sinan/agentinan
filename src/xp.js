@@ -154,7 +154,7 @@ const addDays = (ms, n) => {
 const weekStart = (ms) => {
   const d = new Date(dayStart(ms));
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.getTime();
+  return dayStart(d.getTime()); // the day may begin at 01:00 (clock change), its Monday does not
 };
 
 // ---- levels ----
@@ -169,6 +169,7 @@ const RANK_THEMES = {
   sky: [['Toz Bulutu', 'dust'], ['Asteroit', 'asteroid'], ['Ay', 'moon'], ['Gezegen', 'planet'], ['Yıldız', 'star'], ['Süpernova', 'supernova'], ['Galaksi', 'galaxy'], ['Kara Delik', 'blackhole']],
   usta: [['Çırak', 'usta1'], ['Kalfa', 'usta2'], ['Taşçı', 'usta3'], ['Nakkaş', 'usta4'], ['Çinici', 'usta5'], ['Usta', 'usta6'], ['Mimar', 'usta7'], ['Mimarbaşı', 'usta8']],
 };
+const THEME_NAMES = { sky: 'Gökyüzü', usta: 'Usta' };
 // the same in every theme; the kind is the strange event too
 const SECRET_RANKS = [
   [27, 'Solucan Deliği', 'wormhole'],
@@ -370,14 +371,11 @@ function score(allEvents, now = Date.now()) {
     }
   }
 
-  // this season
-  const ws = weekStart(now);
-  const theme = themeOf(ws);
-  const weekDays = [];
-  for (let i = 0; i < 7; i++) {
-    const start = addDays(ws, i);
+  // the seven days of a season, and what was done in them
+  const daysOf = (monday) => Array.from({ length: 7 }, (_, i) => {
+    const start = addDays(monday, i);
     const d = days.get(dayKey(start));
-    weekDays.push({
+    return {
       start,
       xp: d ? d.xp : 0,
       bonus: d ? d.bonus : 0,
@@ -389,8 +387,14 @@ function score(allEvents, now = Date.now()) {
       replies: d ? d.replies : 0,
       streak: d ? d.streak : 0,
       future: start > now,
-    });
-  }
+    };
+  });
+  const countsOf = (week) => Object.fromEntries(['tasks', 'commits', 'pushes', 'files', 'replies'].map((k) => [k, week.reduce((s, d) => s + d[k], 0)]));
+
+  // this season
+  const ws = weekStart(now);
+  const theme = themeOf(ws);
+  const weekDays = daysOf(ws);
   const weekXp = weekDays.reduce((s, d) => s + d.xp, 0);
   const sum = (k) => weekDays.reduce((s, d) => s + d[k], 0);
   const sources = {
@@ -402,7 +406,7 @@ function score(allEvents, now = Date.now()) {
     streak: sum('bonus'),
     quest: sum('questXp'),
   };
-  const counts = { tasks: sum('tasks'), commits: sum('commits'), pushes: sum('pushes'), files: sum('files'), replies: sum('replies') };
+  const counts = countsOf(weekDays);
 
   // the run of active days still alive: it ends today, or yesterday if nothing was finished yet today
   const today = days.get(dayKey(now));
@@ -422,16 +426,21 @@ function score(allEvents, now = Date.now()) {
     if (j >= 0) break;
   }
 
-  const past = [];
-  for (let i = 1; i <= 8; i++) {
-    const w = addDays(ws, -7 * i);
-    const xp = weeks.get(w) || 0;
-    past.push({ start: w, xp, level: levelOf(xp).level });
-  }
+  // the finished seasons, newest first. A week without records is left out: that is not the same as a week without work.
+  const past = [...weeks]
+    .filter(([start, xp]) => start < ws && xp > 0)
+    .sort(([a], [b]) => b - a)
+    .map(([start, xp]) => {
+      const week = daysOf(start);
+      const { level } = levelOf(xp);
+      const { name } = LADDERS[themeOf(start)].findLast((r) => r.level <= level);
+      const best = week.reduce((a, d) => (d.xp > a.xp ? d : a));
+      return { start, xp, level, rank: name, counts: countsOf(week), bestDay: best.start, days: week };
+    });
 
   return {
     at: now,
-    season: { start: ws, end: addDays(ws, 7), xp: weekXp, ...levelOf(weekXp, theme) },
+    season: { start: ws, end: addDays(ws, 7), xp: weekXp, theme: THEME_NAMES[theme], ...levelOf(weekXp, theme) },
     days: weekDays,
     sources,
     counts,
@@ -540,7 +549,7 @@ class XpTracker {
     if (!this.dirty && this.last && this.lastDay === dayNow) return { data: this.last, changed: false, restored: false };
     const data = score(this.events(), now);
     this.dirty = false;
-    const key = JSON.stringify([data.season.xp, data.feed.length && data.feed[0].ts, data.badges.map((b) => b.earnedAt), data.streak.days, dayNow]);
+    const key = JSON.stringify([data.season.xp, data.lifetime.xp, data.feed.length && data.feed[0].ts, data.badges.map((b) => b.earnedAt), data.streak.days, dayNow]);
     const changed = key !== this.lastKey;
     this.last = data;
     this.lastKey = key;
