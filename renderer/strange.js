@@ -6,7 +6,7 @@
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 
-  // the events of the ranks reached so far (src/xp.js RANKS: odd)
+  // the events of the ranks reached so far (src/xp.js SECRET_RANKS)
   const unlocked = (level, ranks) => (ranks || []).filter((r) => r.odd && level >= r.level).map((r) => r.odd);
 
   // ---------- when: { kind, t } is the running event and its age; wait the seconds until the next ----------

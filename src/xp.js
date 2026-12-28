@@ -158,44 +158,57 @@ const weekStart = (ms) => {
 };
 
 // ---- levels ----
-// Reaching level n+1 from n takes need(n) XP: each level costs 50 more than the last. Kara Delik (level 25) is at
+// Reaching level n+1 from n takes need(n) XP: each level costs 50 more than the last. The eighth rank (level 25) is at
 // 15 000 XP, which a busy week reaches. The ranks above it are a secret until they are reached, and each brings a
-// strange event to the map or the Sezon tab (the third value, renderer/strange.js).
+// strange event to the map or the Sezon tab (renderer/strange.js).
 const need = (n) => 50 * n;
-const RANKS = [
-  [1, 'Toz Bulutu'],
-  [3, 'Asteroit'],
-  [5, 'Ay'],
-  [8, 'Gezegen'],
-  [12, 'Yıldız'],
-  [16, 'Süpernova'],
-  [20, 'Galaksi'],
-  [25, 'Kara Delik'],
+const RANK_LEVELS = [1, 3, 5, 8, 12, 16, 20, 25];
+// The names of those eight change with the season's theme, the levels never do. A rank's kind says what the page draws
+// and which colour it takes (renderer/xpview.js): [name, kind].
+const RANK_THEMES = {
+  sky: [['Toz Bulutu', 'dust'], ['Asteroit', 'asteroid'], ['Ay', 'moon'], ['Gezegen', 'planet'], ['Yıldız', 'star'], ['Süpernova', 'supernova'], ['Galaksi', 'galaxy'], ['Kara Delik', 'blackhole']],
+  usta: [['Çırak', 'usta1'], ['Kalfa', 'usta2'], ['Taşçı', 'usta3'], ['Nakkaş', 'usta4'], ['Çinici', 'usta5'], ['Usta', 'usta6'], ['Mimar', 'usta7'], ['Mimarbaşı', 'usta8']],
+};
+// the same in every theme; the kind is the strange event too
+const SECRET_RANKS = [
   [27, 'Solucan Deliği', 'wormhole'],
   [30, 'Paralel Evren', 'twin'],
   [33, 'Zaman Kırılması', 'rewind'],
   [37, 'Bilinmeyen', 'eye'],
 ];
-function rankOf(level) {
-  let r = RANKS[0][1];
-  for (const [l, name] of RANKS) if (level >= l) r = name;
-  return r;
+// Which themes take turns, week by week, from a Monday on; before the first one every season is 'sky'. To add a theme,
+// add a row with a coming Monday: changing an old row would rename seasons that are over.
+const THEME_PLAN = [{ from: '2027-01-04', themes: ['usta', 'sky'] }];
+function themeOf(seasonStart) {
+  const day = dayKey(seasonStart);
+  const plan = THEME_PLAN.filter((p) => p.from <= day).pop();
+  if (!plan) return 'sky';
+  const weeks = Math.round((Date.parse(day) - Date.parse(plan.from)) / (7 * 86400000)); // both as UTC dates: no DST
+  return plan.themes[weeks % plan.themes.length];
 }
+// a theme's whole ladder, lowest first: { level, name, kind, odd }
+const LADDERS = Object.fromEntries(
+  Object.entries(RANK_THEMES).map(([theme, ranks]) => [
+    theme,
+    [...ranks.map(([name, kind], i) => ({ level: RANK_LEVELS[i], name, kind, odd: null })), ...SECRET_RANKS.map(([level, name, kind]) => ({ level, name, kind, odd: kind }))],
+  ]),
+);
 // the XP at which `level` starts
 function xpAt(level) {
   let xp = 0;
   for (let n = 1; n < level; n++) xp += need(n);
   return xp;
 }
-function levelOf(xp) {
+function levelOf(xp, theme = 'sky') {
   let level = 1;
   let rest = Math.max(0, Math.floor(xp));
   while (rest >= need(level)) {
     rest -= need(level);
     level++;
   }
-  const next = RANKS.find(([l]) => l > level);
-  return { level, into: rest, need: need(level), rank: rankOf(level), nextRank: next ? { level: next[0], name: next[1] } : null };
+  const ladder = LADDERS[theme];
+  const next = ladder.find((r) => r.level > level);
+  return { level, into: rest, need: need(level), rank: ladder.findLast((r) => r.level <= level).name, nextRank: next ? { level: next.level, name: next.name } : null };
 }
 
 // ---- badges ----
@@ -359,6 +372,7 @@ function score(allEvents, now = Date.now()) {
 
   // this season
   const ws = weekStart(now);
+  const theme = themeOf(ws);
   const weekDays = [];
   for (let i = 0; i < 7; i++) {
     const start = addDays(ws, i);
@@ -417,7 +431,7 @@ function score(allEvents, now = Date.now()) {
 
   return {
     at: now,
-    season: { start: ws, end: addDays(ws, 7), xp: weekXp, ...levelOf(weekXp) },
+    season: { start: ws, end: addDays(ws, 7), xp: weekXp, ...levelOf(weekXp, theme) },
     days: weekDays,
     sources,
     counts,
@@ -437,7 +451,7 @@ function score(allEvents, now = Date.now()) {
     })),
     // the rules, for the page to explain (quest: the least and the most a daily quest gives)
     xpTable: { ...XP, fileCap: FILE_CAP, streakStep: STREAK_STEP, streakMax: STREAK_STEP * STREAK_MAX, quest: [Math.min(...QUESTS.map((q) => q.xp)), Math.max(...QUESTS.map((q) => q.xp))] },
-    ranks: RANKS.map(([level, name, odd = null]) => ({ level, name, xp: xpAt(level), odd })), // the ladder on the Sezon tab, lowest first
+    ranks: LADDERS[theme].map((r) => ({ ...r, xp: xpAt(r.level) })), // the ladder on the Sezon tab, lowest first
     // today's quests with their progress
     quests: (() => {
       const d = days.get(dayKey(now));
@@ -535,4 +549,4 @@ class XpTracker {
   }
 }
 
-module.exports = { XpFile, XpTracker, score, levelOf, need, shellKinds, weekStart, BADGES, XP, FILE_CAP, QUESTS, questsFor };
+module.exports = { XpFile, XpTracker, score, levelOf, need, shellKinds, weekStart, themeOf, LADDERS, BADGES, XP, FILE_CAP, QUESTS, questsFor };

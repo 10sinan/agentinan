@@ -12,12 +12,13 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+const { score } = require('../src/xp');
 
 const MAP = !process.argv.includes('--no-map');
 const TIMEOUT = 120_000;
 
 // Runs in the page. Returns [{ name, error }], error being null for a check that passed.
-async function checks({ map, sessions }) {
+async function checks({ map, sessions, usta }) {
   const D = window.dash;
   const $ = (id) => document.getElementById(id);
   const names = (list) => list.map((s) => s.name).sort().join(', ');
@@ -230,6 +231,41 @@ async function checks({ map, sessions }) {
     tab('xp');
   });
 
+  await check('an usta season: the names, a building that grows, whole in its picture, and the sky again after it', async () => {
+    const real = window.xpLast;
+    const raf = [window.requestAnimationFrame, window.cancelAnimationFrame];
+    window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);
+    window.cancelAnimationFrame = clearTimeout;
+    const c = $('szSky');
+    // rows of the picture with something in them (the first and the last must stay free)
+    const rows = () => {
+      const { width, height } = c;
+      const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
+      copy.drawImage(c, 0, 0);
+      const { data } = copy.getImageData(0, 0, width, height);
+      return Array.from({ length: height }, (_, y) => data.subarray(y * width * 4, (y + 1) * width * 4).some((v, i) => i % 4 === 3 && v > 40));
+    };
+    try {
+      window.xpDemo('ranks', usta);
+      for (const r of usta.slice(0, 8)) {
+        window.xpDemo('level', r.level);
+        equal($('szRank').textContent, r.name, `rank at level ${r.level}`);
+        await new Promise((ok) => setTimeout(ok, 300));
+        const seen = rows();
+        if (!seen.some(Boolean)) throw new Error(`${r.name}: nothing is drawn`);
+        if (seen[0] || seen[seen.length - 1]) throw new Error(`${r.name}: the picture is cut off`);
+      }
+      equal([...document.querySelectorAll('#szRanks li b')].slice(0, 8).map((b) => b.textContent).join(), usta.slice(0, 8).map((r) => r.name).join(), 'the ladder');
+      window.xpDemo('levelup');
+      equal(document.querySelectorAll('.sz-lvl canvas').length, 1, 'the level-up notice');
+    } finally {
+      window.xpDemo('ranks', real.ranks);
+      window.xpDemo('level', real.season.level);
+      [window.requestAnimationFrame, window.cancelAnimationFrame] = raf;
+    }
+    equal($('szRank').textContent, real.season.rank, 'the real rank again');
+  });
+
   await check('the strange ranks: a secret until reached, their events run, end and can be switched off', async () => {
     const real = window.xpLast;
     const secrets = () => [...document.querySelectorAll('#szRanks li b')].filter((b) => b.textContent === '???').length;
@@ -336,10 +372,11 @@ async function run() {
   fs.writeFileSync(blog.file, JSON.stringify({ ...JSON.parse(fs.readFileSync(blog.file, 'utf8')), status: 'shell' }));
 
   const sessions = SESSIONS.map((s) => ({ name: s.name || s.project, project: s.project, status: s.status, vscode: !!s.vscode }));
+  const usta = score([], new Date(2027, 0, 5).getTime()).ranks; // the ranks of an usta season
   const env = appEnv();
   Object.assign(env, {
     AGENTINAN_SHOT: process.env.UI_SHOT ? path.resolve(process.env.UI_SHOT) : path.join(ROOT, 'ui-test.png'),
-    AGENTINAN_EVAL: `(${checks})(${JSON.stringify({ map: MAP, sessions })})`,
+    AGENTINAN_EVAL: `(${checks})(${JSON.stringify({ map: MAP, sessions, usta })})`,
   });
   const child = spawn(ELECTRON, ['.'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';

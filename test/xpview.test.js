@@ -54,6 +54,35 @@ test('ladder and rankName: a strange rank is a secret until it was reached once,
   assert.strictEqual(V.rankName(ranks[2], 9), 'C');
 });
 
+test('rankTint: every rank of every theme has its own colours, also next to the other themes', () => {
+  const ladders = Object.values(require('../src/xp').LADDERS);
+  const all = ladders.flatMap((ranks, i) => (i ? ranks.slice(0, 8) : ranks).map((r) => V.rankTint(r.level, ranks)));
+  assert.strictEqual(new Set(all.map((t) => t.accent)).size, all.length);
+  for (const t of all) assert.ok(/^#[0-9a-f]{6}$/.test(t.accent) && /^#[0-9a-f]{6}$/.test(t.accent2));
+  assert.deepStrictEqual(ladders[0].map((r) => r.kind), V.KINDS, 'the kinds the page assumes for ranks without one');
+});
+
+test('the usta portal: every stage fits its picture, with the ring around it, tall and short', () => {
+  const U = require('../renderer/usta.js');
+  const ranks = require('../src/xp').LADDERS.usta;
+  let last = 0;
+  for (let level = 1; level < 27; level++) {
+    const stage = Number(V.kindOf(level, ranks).slice(4));
+    assert.strictEqual(stage, V.rankIndex(level, ranks) + 1);
+    for (const h of [220, 170]) {
+      const p = U.place(stage, V.bodyRadius(level, ranks), 280, h);
+      const size = U.fit(stage, p.r);
+      assert.ok(p.y + size.h / 2 - size.h * 1.04 >= 1 && p.ring.y + p.ring.ry <= h - 3, `level ${level} in ${h} px, grown by an XP pulse: ${p.y + size.h / 2 - size.h * 1.04} to ${p.ring.y + p.ring.ry}`);
+      assert.ok(size.w < p.ring.rx * 2, `level ${level}: narrower than its ring`);
+      if (h === 220) {
+        // the last level fills the picture already: it stays as tall
+        assert.ok(level < 26 ? size.h > last : size.h >= last - 1e-9, `level ${level} is taller than the one before`);
+        last = size.h;
+      }
+    }
+  }
+});
+
 test('rankTint: every rank of the game has its own colours; the body stops growing before it leaves its picture', () => {
   const ranks = require('../src/xp').score([], Date.now()).ranks;
   assert.strictEqual(new Set(ranks.map((r) => V.rankTint(r.level, ranks).accent)).size, ranks.length);

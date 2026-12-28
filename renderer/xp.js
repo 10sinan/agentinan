@@ -1,7 +1,8 @@
 'use strict';
 // The Sezon tab (the setting and the data are still called "xp"). The hero is a live sky: your level is a celestial
 // body that changes with the rank (dust cloud → … → black hole) and grows with the level; a comet on its orbit shows the
-// way to the next level. It sits on the left of a panel like the other tabs; on the right, in boxes: today's quests,
+// way to the next level. In an "usta" season it is a building instead (renderer/usta.js), and the comet runs on a ring on
+// the ground around it. It sits on the left of a panel like the other tabs; on the right, in boxes: today's quests,
 // the week as small bars, the earned badges (the rest behind "tümü"), the two badges closest to their goal, and the
 // latest events, one row per project and hour (one by one behind "tümü"). A badge and the XP number explain themselves
 // in a small card.
@@ -32,10 +33,6 @@
   };
   const TIERS = ['', 'Bronz', 'Gümüş', 'Altın', 'Efsane'];
   const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-  // body kinds in rank order (src/xp.js RANKS); used when the data has no ranks list yet
-  const KINDS = ['dust', 'asteroid', 'moon', 'planet', 'star', 'supernova', 'galaxy', 'blackhole', 'wormhole', 'twin', 'rewind', 'eye'];
-  const DEFAULT_RANKS = [1, 3, 5, 8, 12, 16, 20, 25, 27, 30, 33, 37].map((level, i) => ({ level, name: ['Toz Bulutu', 'Asteroit', 'Ay', 'Gezegen', 'Yıldız', 'Süpernova', 'Galaksi', 'Kara Delik', 'Solucan Deliği', 'Paralel Evren', 'Zaman Kırılması', 'Bilinmeyen'][i] }));
-
   // what the person has already been shown, so a level-up or a badge is celebrated once
   const SEEN = 'xp.seen';
   let seen = null;
@@ -53,8 +50,10 @@
   let shownXp = 0;
 
   const V = window.xpView; // the decisions that need no page (renderer/xpview.js)
-  const ranks = () => (data && data.ranks) || DEFAULT_RANKS;
+  const ranks = () => (data ? data.ranks : [{ level: 1, name: '', kind: 'dust' }]);
   const rankIndex = (level) => V.rankIndex(level, ranks());
+  const kindOf = (level) => V.kindOf(level, ranks()); // what is drawn for a level
+  const ustaStage = (kind) => (kind.startsWith('usta') ? Number(kind.slice(4)) : 0); // 1..8, or 0: a celestial body
   const bodyRadius = (level) => V.bodyRadius(level, ranks());
   const bestLevel = (x) => Math.max(x.season.level, (seen && seen.best) || 0);
 
@@ -87,7 +86,7 @@
   const SHAPE = {};
   function shape(kind) {
     if (SHAPE[kind]) return SHAPE[kind];
-    const R = rng(KINDS.indexOf(kind) * 7919 + 17);
+    const R = rng(V.KINDS.indexOf(kind) * 7919 + 17);
     const sh = {};
     sh.craters = Array.from({ length: 9 }, () => ({ a: R() * Math.PI * 2, d: R() * 0.7, s: 0.08 + R() * 0.16 }));
     sh.rock = Array.from({ length: 15 }, () => 0.74 + R() * 0.3);
@@ -121,6 +120,7 @@
   // Draws one body centred on (x, y) with radius r at time t (seconds). Rings and disks are split around the body so
   // their front half passes in front of it.
   function drawBody(ctx, kind, x, y, r, t) {
+    if (ustaStage(kind)) return window.usta.draw(ctx, ustaStage(kind), x, y, r);
     const sh = shape(kind);
     ctx.save();
     if (kind === 'dust') {
@@ -334,7 +334,7 @@
   window.addEventListener('pointermove', (e) => ((pointer.x = e.clientX), (pointer.y = e.clientY)), { passive: true });
   function moveLook(dt) {
     let to = { x: 0, y: 0 };
-    if (oddOn() && KINDS[rankIndex(sky.level)] === 'eye') {
+    if (oddOn() && kindOf(sky.level) === 'eye') {
       const b = sky.canvas.getBoundingClientRect();
       const dx = pointer.x - (b.left + b.width / 2);
       const dy = pointer.y - (b.top + b.height / 2);
@@ -346,7 +346,7 @@
     look.y += (to.y - look.y) * k;
   }
 
-  // The level orbit around a body: dim all round, bright as far as `frac`, with a comet at its end. Drawn in two
+  // The level orbit around a body (o.color, or the busy orange): dim all round, bright as far as `frac`, with a comet at its end. Drawn in two
   // passes (behind and in front of the body).
   function orbitPoint(o, a) {
     const px = Math.cos(a) * o.rx;
@@ -357,6 +357,7 @@
   // turn: how far the comet is off its place (a strange event sends it the wrong way round)
   function drawOrbit(ctx, o, frac, front, turn = 0) {
     const N = 160;
+    const color = o.color || C.busy;
     ctx.lineCap = 'round';
     for (let i = 0; i < N; i++) {
       const a0 = ORBIT_START + (i / N) * Math.PI * 2;
@@ -365,7 +366,7 @@
       if (p0.front !== front) continue;
       const p1 = orbitPoint(o, a1);
       const lit = i / N < frac;
-      ctx.strokeStyle = lit ? withAlpha(C.busy, 0.85) : withAlpha(C.text, 0.12);
+      ctx.strokeStyle = lit ? withAlpha(color, 0.85) : withAlpha(C.text, 0.12);
       ctx.lineWidth = lit ? 2.2 : 1;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
@@ -378,19 +379,24 @@
     if (orbitPoint(o, head).front !== front) return;
     for (let k = 24; k >= 0; k--) {
       const p = orbitPoint(o, head - back * k * 0.022);
-      ctx.fillStyle = withAlpha(k ? C.busy : '#ffffff', k ? 0.5 * (1 - k / 24) : 1);
+      ctx.fillStyle = withAlpha(k ? color : '#ffffff', k ? 0.5 * (1 - k / 24) : 1);
       ctx.beginPath();
       ctx.arc(p.x, p.y, k ? 3.2 * (1 - k / 26) : 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
     const p = orbitPoint(o, head);
-    glow(ctx, p.x, p.y, 16, C.busy, 0.55);
+    if (!o.color) glow(ctx, p.x, p.y, 16, color, 0.55); // the usta seasons are matte
   }
 
   // ---------- the hero sky ----------
   const sky = { canvas: null, ctx: null, w: 0, h: 0, frac: 0, target: 0, level: 1, pulse: 0, intro: 1, raf: 0, last: 0, drawn: -1e9 };
   function skyGeom() {
     const r = bodyRadius(sky.level);
+    const stage = ustaStage(kindOf(sky.level));
+    if (stage) {
+      const p = window.usta.place(stage, r, sky.w, sky.h);
+      return { r: p.r, x: p.x, y: p.y, orbit: { ...p.ring, color: C.accent } };
+    }
     const x = sky.w / 2;
     const y = sky.h / 2;
     const rx = Math.min(sky.w * 0.42, Math.max(r * 2.6, 120));
@@ -431,14 +437,17 @@
     ctx.clearRect(0, 0, sky.w, sky.h);
     const g = skyGeom();
     const e = 1 - Math.pow(1 - sky.intro, 3);
-    const scale = (0.35 + 0.65 * e) * (1 + 0.12 * Math.sin(sky.pulse * Math.PI));
+    const stage = ustaStage(kindOf(sky.level));
+    const scale = (0.35 + 0.65 * e) * (1 + (stage ? 0.04 : 0.12) * Math.sin(sky.pulse * Math.PI));
+    const lift = stage ? (window.usta.fit(stage, g.r).h * (1 - scale)) / 2 : 0; // a building grows from the ground, not around its middle
     ctx.save();
     ctx.globalAlpha = e;
     drawOrbit(ctx, g.orbit, sky.frac, false, turn);
-    drawBody(ctx, KINDS[rankIndex(sky.level)], g.x, g.y, g.r * scale, calm() ? 0 : t);
+    drawBody(ctx, kindOf(sky.level), g.x, g.y + lift, g.r * scale, calm() ? 0 : t);
     drawOrbit(ctx, g.orbit, sky.frac, true, turn);
     ctx.restore();
-    if (!calm() || sky.intro < 1 || sky.frac !== sky.target || sky.pulse) skyRun();
+    // a building stands still: its next frame comes with the next change (skyRun)
+    if ((!calm() && !stage) || sky.intro < 1 || sky.frac !== sky.target || sky.pulse) skyRun();
   }
   // the letters of the rank's name break up for a moment, then it is the plain name again
   let brokenAt = 0;
@@ -545,7 +554,7 @@
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    const r = { dust: 0.3, asteroid: 0.36, moon: 0.36, planet: 0.25, star: 0.24, supernova: 0.2, galaxy: 0.22, blackhole: 0.22, wormhole: 0.3, twin: 0.3, rewind: 0.36, eye: 0.36 }[kind] * size;
+    const r = ({ dust: 0.3, asteroid: 0.36, moon: 0.36, planet: 0.25, star: 0.24, supernova: 0.2, galaxy: 0.22, blackhole: 0.22, wormhole: 0.3, twin: 0.3, rewind: 0.36, eye: 0.36, usta8: 0.335 }[kind] || 0.385) * size;
     drawBody(ctx, kind, size / 2, size / 2, r, 1.3);
     return c;
   }
@@ -978,8 +987,8 @@
     el.innerHTML = `<canvas></canvas><div><b>Seviye ${to.level}</b><span>${changed ? `<s>${esc(fromRank)}</s> → ${esc(to.rank)}` : esc(to.rank)}${data ? ` · ${fmt(data.season.xp)} XP` : ''}</span></div>`;
     document.body.appendChild(el);
     const c = el.querySelector('canvas');
-    const oldKind = KINDS[rankIndex(from.level)];
-    const newKind = KINDS[rankIndex(to.level)];
+    const oldKind = kindOf(from.level);
+    const newKind = kindOf(to.level);
     bodyIcon(oldKind, 52, c);
     if (changed && !calm()) setTimeout(() => bodyIcon(newKind, 52, c), 600);
     else bodyIcon(newKind, 52, c);
@@ -1153,8 +1162,13 @@
 
   // for trying the effects by hand (and the screenshot test): xpDemo('levelup' | 'badge' | 'comet'),
   // xpDemo('have', { id, have }) (a badge's progress) and xpDemo('level', 37) until the next real XP, xpDemo('strange', 'rewind' | 'eye')
+  // xpDemo('ranks', list) gives this season another theme's ranks (src/xp.js), until the next real XP too
   window.xpDemo = (what, arg) => {
     if (!data) return;
+    if (what === 'ranks') {
+      data = { ...data, ranks: arg };
+      window.xpDemo('level', data.season.level);
+    }
     if (what === 'strange') S.start(odd, arg);
     if (what === 'level') {
       const next = ranks().find((r) => r.level > arg);
