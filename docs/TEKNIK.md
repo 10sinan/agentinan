@@ -20,13 +20,14 @@ Agentinan'ın hangi dosyaları okuyup yazdığı, nasıl çalıştığı ve kodu
 | Dosya | Ne zaman |
 | --- | --- |
 | `~/.config/agentinan/` (`settings.json`, `own-sessions.json`, `bg-sessions.json`, `shells.json`, `queue.json`) | Kendi ayarları, yeniden açılacak ve uyuyan oturumlar, terminal çekmecesi, Bitince sırası |
+| `~/.config/agentinan/xp/<yıl>-<ay>.jsonl` | Sezon açıkken XP kazandıran her olay: kimlik, tür, zaman, proje adı ve yazılan dosyanın yolu. Sohbet metni yazılmaz. Claude Code eski kayıtları silince XP, seri ve rozetler buradan sayılır |
 | `~/.config/agentinan/main-agent/` | Tinan'ın (ana agent) çalıştığı boş klasör; içine bir şey yazılmaz |
 | `~/.config/agentinan/Local Storage/` | Arayüz tercihleri (son sekme, ekran bölme, Sohbet seçimi) ve oturum notları |
 | `~/.config/agentinan/limits.json`, `statusline.sh`, `statusline-next` | Yalnızca "Kullanım limitleri" açıksa |
 | `~/.claude/settings.json` | Yalnızca **Kullanım limitleri**'ni siz açar ya da kapatırsanız: `statusLine` alanı eklenir / eski haline döner, diğer alanlara dokunulmaz |
 | `~/.claude/projects/.../<oturum>.jsonl` | **Ad değiştir**: dosyanın sonuna bir başlık satırı eklenir |
 
-**Yedek:** `~/.claude/settings.json` her değişmeden önce aynı klasöre `settings.json.bak-<zaman damgası>` olarak kopyalanır (son 5 yedek tutulur). Yazma başarısız olursa önceki içerik otomatik geri yüklenir. Yazma atomiktir (geçici dosyaya yazılır, sonra yeniden adlandırılır) ve yazılacak metin önce JSON olarak ayrıştırılıp doğrulanır. Dosya geçerli JSON değilse hiç dokunulmaz. Uygulamanın kendi dosyaları (`~/.config/agentinan/*.json`) de aynı atomik yöntemle yazılır. Elle geri dönmek için: `cp ~/.claude/settings.json.bak-<zaman damgası> ~/.claude/settings.json`.
+**Yedek:** `~/.claude/settings.json` her değişmeden önce aynı klasöre `settings.json.bak-<zaman damgası>` olarak kopyalanır (son 5 yedek tutulur). Yazma başarısız olursa önceki içerik otomatik geri yüklenir. Yazma atomiktir (geçici dosyaya yazılır, sonra yeniden adlandırılır) ve yazılacak metin önce JSON olarak ayrıştırılıp doğrulanır. Dosya geçerli JSON değilse hiç dokunulmaz. Uygulamanın kendi dosyaları (`~/.config/agentinan/*.json` ve `xp/*.jsonl`) de aynı atomik yöntemle yazılır. XP dosyalarına yalnızca satır eklenir; okunamayan bir dosyanın üzerine yazılmaz. Elle geri dönmek için: `cp ~/.claude/settings.json.bak-<zaman damgası> ~/.claude/settings.json`.
 
 **Silme:** **Sil** düğmesi önce uygulamanın kendi onay penceresini gösterir (dosya adı ve alt-ajan kaydı sayısıyla). Onaylarsanız oturum kapatılır ve sohbet dosyası ile alt-ajan klasörü **çöp kutusuna** taşınır; kalıcı olarak silinmez. Çöp kutusu kullanılamıyorsa hiçbir şey silinmez ve hata gösterilir.
 
@@ -93,6 +94,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [src/limits.js](../src/limits.js) | Plan limitleri: status line betiği, ayara ekleme / kaldırma, okuma |
 | [test/](../test) | Birim ve entegrasyon testleri (`npm test`) |
 | [src/xp.js](../src/xp.js), [renderer/xp.js](../renderer/xp.js) | Sezon: XP, seviye, rozetler ve günlük görevler; Sezon sekmesi |
+| [src/xpledger.js](../src/xpledger.js) | XP defteri: XP kazandıran olayları aylık dosyalarda saklar |
 | [renderer/strange.js](../renderer/strange.js), [renderer/strange3d.mjs](../renderer/strange3d.mjs), [renderer/strangebodies.js](../renderer/strangebodies.js) | Gizli unvanların garip olayları: zamanlama ve hareket, haritadaki nesneler, Sezon'daki gök cisimleri |
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |

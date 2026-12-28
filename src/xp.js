@@ -1,6 +1,6 @@
 // XP, levels and badges, worked out from Claude Code's own transcripts (~/.claude/projects/**/<session>.jsonl), so
-// past days count too and nothing has to be recorded while Agentinan runs. The week is a season: XP and the level
-// start again every Monday; badges are for good.
+// past days count too. The events found are also kept in Agentinan's own ledger (src/xpledger.js), because Claude Code
+// deletes old transcripts. The week is a season: XP and the level start again every Monday; badges are for good.
 //   task    a turn Claude finished (an assistant reply that ends with stop_reason "end_turn")       +10
 //   commit  a `git commit` that succeeded                                                          +25
 //   push    a `git push` or `gh pr create` that succeeded                                          +40
@@ -258,6 +258,8 @@ const projectOf = (cwd) => {
   const m = /^(.*?)[\\/]\.claude[\\/]worktrees[\\/]/.exec(cwd);
   return path.basename(m ? m[1] : cwd);
 };
+// an event's project: a ledger event carries the name, one from a transcript the folder it happened in
+const eventProject = (e) => (e.project === undefined ? projectOf(e.cwd) : e.project);
 
 // The whole picture from a list of events (duplicates by id are counted once: a resumed conversation copies records).
 function score(allEvents, now = Date.now()) {
@@ -288,7 +290,7 @@ function score(allEvents, now = Date.now()) {
       const h = new Date(e.ts).getHours();
       if (h < 5) stats.nightTasks++;
       else if (h < 7) stats.earlyTasks++;
-      const p = projectOf(e.cwd);
+      const p = eventProject(e);
       if (p) d.projects.add(p);
       stats.bestDayTasks = Math.max(stats.bestDayTasks, d.tasks);
       stats.bestDayProjects = Math.max(stats.bestDayProjects, d.projects.size);
@@ -312,7 +314,7 @@ function score(allEvents, now = Date.now()) {
       xp = XP.file;
     } else continue;
     d.base += xp;
-    d.events.push({ type: e.type, ts: e.ts, xp, project: projectOf(e.cwd), file: e.path ? path.basename(e.path) : undefined });
+    d.events.push({ type: e.type, ts: e.ts, xp, project: eventProject(e), file: e.path ? path.basename(e.path) : undefined });
     for (const q of d.quests) {
       if (q.doneAt || questStat(d, q.stat) < q.goal) continue;
       q.doneAt = e.ts;
@@ -447,10 +449,13 @@ function score(allEvents, now = Date.now()) {
   };
 }
 
-// Keeps an XpFile per transcript and rescans only what changed.
+// Keeps an XpFile per transcript and rescans only what changed. With a ledger (src/xpledger.js) the events are written
+// down there too, and those whose transcript is gone still count; without one nothing is written.
 class XpTracker {
-  constructor(projDir) {
+  constructor(projDir, ledger = null) {
     this.dir = projDir;
+    this.ledger = ledger;
+    this.dirty = false; // events came in that the last picture doesn't have; stays set when a scan or score() throws
     this.files = new Map(); // path → XpFile
     this.last = null;
     this.lastKey = '';
@@ -476,26 +481,51 @@ class XpTracker {
     return out;
   }
 
-  // Returns { data, changed }: `changed` when the XP picture differs from the previous call.
+  // every event known: the ledger's, and those of the transcripts it doesn't have
+  events() {
+    const live = [...this.files.values()].flatMap((x) => x.events);
+    if (!this.ledger) return live;
+    this.ledger.add(live.filter((e) => !this.ledger.has(e.id)).map(({ cwd, ...e }) => ({ ...e, project: projectOf(cwd) })));
+    return [...this.ledger.events(), ...live.filter((e) => !this.ledger.has(e.id))];
+  }
+
+  // Returns { data, changed, restored }: `changed` when the XP picture differs from the previous call, `restored` when
+  // that is (also) because old events were read late from the ledger: nothing in it is news then.
   compute(now = Date.now()) {
     const seen = new Set();
-    let grew = false;
+    let restored = false;
     for (const f of this.list()) {
       seen.add(f);
       let x = this.files.get(f);
       if (!x) this.files.set(f, (x = new XpFile(f)));
-      if (x.update()) grew = true;
+      // most appended lines earn nothing: only events (or a file that began again) are worth working it all out again
+      const { events } = x;
+      const had = events.length;
+      try {
+        x.update();
+      } finally {
+        if (x.events !== events || events.length !== had) this.dirty = true;
+      }
     }
     for (const f of this.files.keys()) if (!seen.has(f)) this.files.delete(f);
+    // what the ledger couldn't read or write earlier is tried again, also when no transcript grew
+    if (this.ledger) {
+      if (this.ledger.load()) {
+        this.dirty = true;
+        restored = !!this.last;
+      }
+      this.ledger.flush();
+    }
     const dayNow = dayKey(now);
-    if (!grew && this.last && this.lastDay === dayNow) return { data: this.last, changed: false };
-    const data = score([...this.files.values()].flatMap((x) => x.events), now);
+    if (!this.dirty && this.last && this.lastDay === dayNow) return { data: this.last, changed: false, restored: false };
+    const data = score(this.events(), now);
+    this.dirty = false;
     const key = JSON.stringify([data.season.xp, data.feed.length && data.feed[0].ts, data.badges.map((b) => b.earnedAt), data.streak.days, dayNow]);
     const changed = key !== this.lastKey;
     this.last = data;
     this.lastKey = key;
     this.lastDay = dayNow;
-    return { data, changed };
+    return { data, changed, restored };
   }
 }
 
