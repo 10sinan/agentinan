@@ -30,7 +30,7 @@ Değişiklikler, commit, push / pull ve bütün dalların geçmişi; oturumları
 
 ## Sezon
 
-Çalıştıkça XP kazanırsınız: görev +10, commit +25, push +40. Her pazartesi yeni sezon başlar; günlük görevler ve kalıcı rozetler var.
+Çalıştıkça XP kazanırsınız: görev +10, commit +25, push +40. Seviye atladıkça unvanınız değişir; günlük görevler ve kalıcı rozetler var. Her pazartesi yeni sezon başlar: biten sezonun özeti çıkar, geçmiş haftalara dönüp bakabilirsiniz.
 
 ![Sezon: seviye, günlük görevler, haftanın XP'si ve rozetler](docs/screenshots/sezon.png)
 
@@ -72,6 +72,7 @@ Node.js 20 veya üstü gerekir.
 npm install
 npm start                     # uygulamayı aç
 npm test                      # testler
+npm run test:ui               # arayüz duman testi (ekran gerekir)
 npm run dist                  # dist/ altında AppImage ve RPM
 node scripts/screenshots.js   # README görüntüleri (örnek verilerle)
 node scripts/measure.js       # sekme ve pencere durumu başına CPU/bellek tablosu (örnek verilerle)
