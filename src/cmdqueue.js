@@ -18,6 +18,8 @@ const SETTLE_MS = 1000; // Claude Code writes the end of a turn (a limit error, 
 // a command it started in the background (a dev server, say) still runs; that may never end, so it can't be waited for.
 const atPrompt = (status) => status === 'idle' || status === 'shell';
 
+const CLEAR = /^\/(clear|new|reset)(\s|$)/; // starts a new conversation (src/cleared.js) but no turn
+
 const cleanText = (t) => (typeof t === 'string' ? promptLine(t) : ''); // one line, no control characters
 const validId = (id) => typeof id === 'string' && /^[\w.:-]{1,200}$/.test(id);
 
@@ -31,6 +33,7 @@ class CommandQueue {
     this.owed = new Set(); // sessions to get their next command at the first check that allows it
     this.paused = new Set(); // sessions that were at their prompt while the plan's limit held them back
     this.tries = new Map(); // session id → failed tries to type the command at the front
+    this.clearing = new Set(); // sessions whose latest queued command was /clear
     this.held = []; // ids of the sessions the plan's limit holds back, as of the latest due()
     this.finished = []; // the sessions that had just finished at the latest due(), queue or not (the Ana agent sums them up)
     if (!file) return;
@@ -74,6 +77,7 @@ class CommandQueue {
   // A command due() gave out could not be typed: back to the front. It is tried again at the next check, and after
   // MAX_TRIES failures at the session's next finish.
   putBack(id, text) {
+    this.clearing.delete(id);
     this.q.set(id, [text, ...this.list(id)]);
     const n = (this.tries.get(id) || 0) + 1;
     if (n < MAX_TRIES) {
@@ -81,6 +85,18 @@ class CommandQueue {
       this.owed.add(id);
     } else this.tries.delete(id);
     this.save();
+  }
+
+  // The session goes on under a new id after /clear: everything known about it goes along. When the queue sent that
+  // /clear itself, no finish will follow it, so the next command is due now.
+  move(from, to) {
+    for (const m of [this.q, this.last, this.turn, this.tries]) {
+      if (m.has(from)) m.set(to, m.get(from));
+      m.delete(from);
+    }
+    for (const set of [this.owed, this.paused]) if (set.delete(from)) set.add(to);
+    if (this.clearing.delete(from)) this.owed.add(to);
+    if (this.q.has(to)) this.save();
   }
 
   list(id) {
@@ -119,6 +135,7 @@ class CommandQueue {
       if (done) {
         this.finished.push(s);
         this.tries.delete(s.id);
+        this.clearing.delete(s.id);
       }
       const list = this.q.get(s.id);
       if (!list || !s.control || s.dormant || !atPrompt(s.status)) {
@@ -136,7 +153,9 @@ class CommandQueue {
       if (limits?.enabled && now - (s.statusSince || 0) < SETTLE_MS) continue; // look for a limit error once more first
       this.owed.delete(s.id);
       this.paused.delete(s.id);
-      out.push({ id: s.id, control: s.control, text: list.shift() });
+      const text = list.shift();
+      if (CLEAR.test(text)) this.clearing.add(s.id);
+      out.push({ id: s.id, control: s.control, text });
       if (!list.length) this.q.delete(s.id);
     }
     if (out.length) this.save();
