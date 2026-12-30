@@ -17,6 +17,7 @@ const { sanitize } = require('./settings-schema');
 const { writeFileAtomic } = require('./atomic');
 const { ownSessionList } = require('./ownsessions');
 const { CommandQueue, atPrompt } = require('./cmdqueue');
+const { ClearedSessions } = require('./cleared');
 const { parseBgList, bgListJson, seedBg, ownRestoreList, shellRestoreList } = require('./bgsessions');
 const { promptLine } = require('./promptline');
 const { MainAgent, recentSessions, runClaude } = require('./mainagent');
@@ -326,6 +327,7 @@ const monitor = new Monitor();
 let hogs = [];
 let limits = null; // created once the app knows its data folder
 let cmdQueue = null; // "Bitince gönder" commands (src/cmdqueue.js), created with the data folder too
+const cleared = new ClearedSessions();
 let mainAgent = null; // the Ana agent in the Sohbet tab (src/mainagent.js), created with the data folder too
 let mainAgentDir = ''; // the empty folder its claude runs in
 const limitNotified = new Map(); // window → { resetsAt, level } already announced
@@ -395,6 +397,8 @@ function poll() {
     addDormant(annotate(snap));
     snap.recent = recentSessions(snap.sessions).map((s) => s.id); // "Şu an" above the Ana agent
     snap.links = findLinks(snap.sessions);
+    snap.cleared = cleared.update(snap.sessions); // the page moves their notes
+    for (const { from, to } of snap.cleared) cmdQueue?.move(from, to);
   } catch (e) {
     console.error('snapshot failed', e);
     return;

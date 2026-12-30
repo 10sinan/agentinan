@@ -376,11 +376,18 @@ const NOTES = 'notes';
 const NL = window.notesLogic; // renderer/notes.js
 const notes = () => NL.parseNotes(localStorage.getItem(NOTES));
 const noteOf = (id) => notes()[id] || '';
-function setNote(id, text) {
-  const n = NL.withNote(notes(), id, text);
+function saveNotes(n) {
   try {
     localStorage.setItem(NOTES, JSON.stringify(n));
   } catch {}
+}
+const setNote = (id, text) => saveNotes(NL.withNote(notes(), id, text));
+// after /clear a session goes on under a new id (src/cleared.js): its note and the open card follow it
+function followCleared(list) {
+  for (const { from, to } of list || []) {
+    if (noteOf(from)) saveNotes(NL.moveNote(notes(), from, to));
+    if (selected === from) selected = to;
+  }
 }
 function noteBox(s) {
   const can = !!s.control;
@@ -1152,6 +1159,7 @@ window.dash = {
 api.onSnapshot((s) => {
   full = s;
   gotSnap = true;
+  followCleared(s.cleared);
   renderToday();
   renderLimits();
   $('claudeDir').textContent = s.claudeDir || '—';

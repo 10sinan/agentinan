@@ -100,6 +100,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
+| [src/cleared.js](../src/cleared.js) | `/clear` sonrası kimliği değişen oturumu tanır; sırası ve notu yeni kimliğe taşınır |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
 | [src/ptyend.js](../src/ptyend.js) | Çıkışta terminallerin kapanmasını bekler (beklenmezse `node-pty` uygulamayı çökertebilir) |
 | [scripts/sample-data.js](../scripts/sample-data.js) | Geliştirme betiklerinin ortak örnek verisi (geçici klasörde) |

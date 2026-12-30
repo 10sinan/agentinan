@@ -20,6 +20,15 @@
     return notes;
   }
 
+  // `notes` after a session's id changed (/clear): its note goes along, unless the new id already has one
+  function moveNote(notes, from, to) {
+    if (notes[from] && !notes[to]) {
+      notes[to] = notes[from];
+      delete notes[from];
+    }
+    return notes;
+  }
+
   // What "Gönder" takes from a note: the selection [start, end), or without one the line the cursor is on.
   // Returns { text, rest }: the trimmed text to send ('' when there is nothing) and the note without it.
   function takeLine(value, start, end) {
@@ -46,7 +55,7 @@
     return { text, rest: (v.slice(0, a) + v.slice(b)).replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '') };
   }
 
-  const api = { parseNotes, withNote, takeLine, MAX_NOTE };
+  const api = { parseNotes, withNote, moveNote, takeLine, MAX_NOTE };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.notesLogic = api;
 })(typeof window !== 'undefined' ? window : globalThis);
