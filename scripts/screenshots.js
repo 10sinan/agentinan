@@ -3,7 +3,7 @@
 // Takes the README screenshots (docs/screenshots/*.png) from sample data, never from your own ~/.claude or projects.
 // The app runs once per screenshot on the sample world of scripts/sample-data.js, through the development screenshot
 // hooks (AGENTINAN_SHOT / AGENTINAN_EVAL, which a packaged app ignores).
-//   node scripts/screenshots.js             all screenshots
+//   node scripts/screenshots.js             the README's two (every one with SHOTS_OUT)
 //   node scripts/screenshots.js map chat    only these
 //   KEEP=1 node scripts/screenshots.js      keep the sample folder (its path is printed)
 // Nothing is sent anywhere and nothing outside the sample folder and docs/screenshots is written.
@@ -106,6 +106,7 @@ const EXTRA = {
   })()`,
 };
 if (process.env.SHOTS_OUT) Object.assign(SHOTS, EXTRA);
+const IN_README = ['split', 'git']; // the README shows the other tabs as GIFs (film.js)
 
 async function shoot(name) {
   fs.rmSync(path.join(DATA, 'Local Storage'), { recursive: true, force: true }); // start on the default tab, not split
@@ -150,7 +151,7 @@ let failed = 0;
   try {
     build();
     fs.mkdirSync(OUT, { recursive: true });
-    const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SHOTS);
+    const names = process.argv.slice(2).length ? process.argv.slice(2) : process.env.SHOTS_OUT ? Object.keys(SHOTS) : IN_README;
     for (const n of names) {
       if (!SHOTS[n]) {
         console.log(`? ${n} (choose from: ${Object.keys(SHOTS).join(', ')})`);

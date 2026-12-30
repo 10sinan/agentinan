@@ -106,6 +106,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [scripts/sample-data.js](../scripts/sample-data.js) | Geliştirme betiklerinin ortak örnek verisi (geçici klasörde) |
 | [scripts/ui-test.js](../scripts/ui-test.js) | Arayüz duman testi: sekmeler, profiller, bekleyen oturum, sayfa hataları |
 | [scripts/screenshots.js](../scripts/screenshots.js) | README ekran görüntüleri, örnek verilerle |
+| [scripts/film.js](../scripts/film.js) | README GIF'leri ve tema görüntüleri, örnek verilerle (Node 22 ve ffmpeg gerekir) |
 | [scripts/measure.js](../scripts/measure.js) | Performans ölçümü (CPU, bellek, fps, snapshot) sekme ve pencere durumu başına; `--long` ile bellek zaman içinde |
 | [src/main.js](../src/main.js) | Electron penceresi, okuma (pencere açıkken 1,5 sn, gizliyken 5 sn), bildirimler, ayarlar |
 | [renderer/app.js](../renderer/app.js) | Sekmeler, oturum kartları, harita bilgi kartı ve ayarlar |
