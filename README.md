@@ -11,6 +11,24 @@
 Ortadaki güneş sizsiniz, her oturum bir gezegen.<br>**Turuncu** çalışıyor, **kırmızı** sizi bekliyor, **mavi** boşta.
 
 <br>
+## Kodunuz da bir galaksi
+
+<img src="docs/screenshots/galaxy.gif" width="960" alt="Harita, deponun dallarının main çevresinde döndüğü bir galaksiye dönüşür; bir dal seçilir">
+
+Bir gezegeni seçip <kbd>G</kbd> tuşuna basın: ortada ana dal, çevresinde diğerleri.
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/git.png" alt="Git sekmesi: değişiklikler ve bütün dalların geçmişi"><br><b>Git</b><br><sub>Fark, commit, push / pull ve bütün dalların geçmişi.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/split.png" alt="Solda harita, sağda bir oturumun terminali"><br><b>Ekranı bölün</b><br><sub>Terminal; haritanın, Git’in ya da Sezon’un yanında.</sub></td>
+</tr>
+</table>
+
+## Çalıştıkça seviye atlayın
+
+<img src="docs/screenshots/sezon.gif" width="960" alt="Sezon sekmesinde seviye atlama: ekrana bir ışık dalgası yayılır ve yeni seviye görünür">
+
+Görev +10, commit +25, push +40. Unvanınız değişir, rozetler kalır, her pazartesi yeni sezon başlar.
 
 ## Bir yıldız, üç an
 
@@ -30,24 +48,7 @@ Sol üstte durur, hangi sekmede olursanız olun.
 
 Solda ana agent **Tinan** kimin ne yaptığını anlatır ve görev önerir; siz onaylamadan hiçbir şey gitmez.<br>Sağda bütün oturumlar: hepsine aynı soruyu sorun ya da tek tek cevap verin.
 
-## Kodunuz da bir galaksi
 
-<img src="docs/screenshots/galaxy.gif" width="960" alt="Harita, deponun dallarının main çevresinde döndüğü bir galaksiye dönüşür; bir dal seçilir">
-
-Bir gezegeni seçip <kbd>G</kbd> tuşuna basın: ortada ana dal, çevresinde diğerleri.
-
-<table>
-<tr>
-<td width="50%" align="center"><img src="docs/screenshots/git.png" alt="Git sekmesi: değişiklikler ve bütün dalların geçmişi"><br><b>Git</b><br><sub>Fark, commit, push / pull ve bütün dalların geçmişi.</sub></td>
-<td width="50%" align="center"><img src="docs/screenshots/split.png" alt="Solda harita, sağda bir oturumun terminali"><br><b>Ekranı bölün</b><br><sub>Terminal; haritanın, Git’in ya da Sezon’un yanında.</sub></td>
-</tr>
-</table>
-
-## Çalıştıkça seviye atlayın
-
-<img src="docs/screenshots/sezon.gif" width="960" alt="Sezon sekmesinde seviye atlama: ekrana bir ışık dalgası yayılır ve yeni seviye görünür">
-
-Görev +10, commit +25, push +40. Unvanınız değişir, rozetler kalır, her pazartesi yeni sezon başlar.
 
 ## Kendinize göre ayarlayın
 
