@@ -55,14 +55,14 @@ const PRELUDE = `
     window.requestAnimationFrame = () => 0;
   };
 `;
-const SPLIT_HIDE = ['api-testleri', 'docs-site'];
-const HIDE = { split: SPLIT_HIDE };
+// sessions left out of a shot: with more planets the labels never get clear of each other
+const HIDE = { map: ['harita-katmani'], split: ['api-testleri', 'docs-site', 'blog'] };
 const SHOTS = {
   map: () => `(async () => {
     window.dash.setTab('map');
     await wait(3000);
     await zoomOut(350);
-    await holdMap(innerWidth, ${SESSIONS.length});
+    await holdMap(innerWidth, ${SESSIONS.length - HIDE.map.length});
     quiet(); scrub();
   })()`,
   chat: () => `(async () => { window.dash.setTab('chat'); document.getElementById('maStart').click(); await wait(5000); quiet(); scrub(); })()`,
@@ -73,7 +73,7 @@ const SHOTS = {
     document.getElementById('splitBtn').click();
     await wait(2500);
     await zoomOut(650);
-    await holdMap(document.querySelector('.view[data-view="terminal"]').getBoundingClientRect().left, ${SESSIONS.length - SPLIT_HIDE.length});
+    await holdMap(document.querySelector('.view[data-view="terminal"]').getBoundingClientRect().left, ${SESSIONS.length - HIDE.split.length});
     quiet(); scrub();
   })()`,
   git: () => `(async () => {

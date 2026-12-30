@@ -118,21 +118,65 @@
     return list.find((s) => !s.dormant)?.control || pendingKey || null;
   }
 
-  function renderList(list) {
-    const items = list
-      .map(
-        (s) => `<div class="titem${s.control === current ? ' active' : ''}" data-id="${D.esc(s.id)}">
-          <i class="sdot ${D.statusClass(s.status)}"></i>
-          <div class="tn"><b>${D.esc(s.name)}</b><span>${D.LABELS[s.status] || D.esc(s.status)} · ${D.esc(s.project)}</span></div>
-        </div>`,
-      )
-      .join('');
+  // ---------- the list: sessions grouped by project folder (termlist.js) ----------
+  const TL = window.termList;
+  let closed = new Set(); // roots of the folders you closed
+  try {
+    closed = TL.parseClosed(localStorage.getItem('term.closed'));
+  } catch {}
+  function setClosed(root, on) {
+    closed.delete(root);
+    if (on) closed.add(root);
+    try {
+      localStorage.setItem('term.closed', JSON.stringify([...closed]));
+    } catch {}
+  }
+
+  const statusWord = (s) => D.LABELS[s.status] || s.status;
+  const clashText = (c) => `${c.file} dosyasına iki oturum yazdı (diğeri: ${c.other})`;
+  const warnSign = (text) => `<span class="tf-warn" title="${D.esc(text)}">${icon('warn')}</span>`;
+  const chip = '<span class="tf-chip" title="Seni bekliyor">bekliyor</span>';
+  const addButton = (g) =>
+    g.root
+      ? `<button class="tf-add" data-dir="${D.esc(g.root)}" title="Bu klasörde yeni oturum" aria-label="${D.esc(g.label)} içinde yeni oturum">${icon('plus')}</button>`
+      : '';
+
+  // One session. On its own in a project (g given) the row carries the project's name, then its own if that differs.
+  function rowHtml(s, clash, g) {
+    const own = g && s.name !== g.label ? `<span class="tf-own">${D.esc(s.name)}</span>` : '';
+    const side = `${clash ? warnSign(clashText(clash)) : ''}${s.status === 'waiting' ? chip : ''}`;
+    return `<div class="titem tf-item${s.control === current ? ' active' : ''}" data-id="${D.esc(s.id)}" title="${D.esc(`${s.name} · ${statusWord(s)}\n${s.cwd}`)}">
+      <i class="sdot ${D.statusClass(s.status)}"></i><b>${D.esc(g ? g.label : s.name)}</b>${own}<span class="tf-side">${side}</span>${g ? addButton(g) : ''}
+    </div>`;
+  }
+
+  function groupHtml(g, clashMap) {
+    if (g.sessions.length === 1) return rowHtml(g.sessions[0], clashMap.get(g.sessions[0].id), g);
+    const open = !closed.has(g.root);
+    const st = TL.folderState(g, clashMap);
+    // a closed folder still shows what needs you
+    const side = open
+      ? ''
+      : `${st.clash ? warnSign('İki oturum aynı dosyaya yazdı') : ''}${st.waiting ? chip : `${st.busy ? `<i class="sdot busy" title="${D.LABELS.busy}"></i>` : ''}<span class="tf-count">${g.sessions.length}</span>`}`;
+    const here = !open && g.sessions.some((s) => s.control === current);
+    return `<div class="tf-group">
+      <div class="tf-bar${here ? ' active' : ''}">
+        <button class="tf-head" data-root="${D.esc(g.root)}" aria-expanded="${open}" title="${D.esc(g.root || g.label)}">${icon('chevron')}<b>${D.esc(g.label)}</b><span class="tf-side">${side}</span></button>${addButton(g)}
+      </div>
+      ${open ? `<div class="tf-kids">${g.sessions.map((s) => rowHtml(s, clashMap.get(s.id))).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  let drawn = '';
+  function renderList(list, clashMap) {
+    const groups = TL.groupSessions(list);
     const pending =
       pendingKey && !list.some((s) => s.control === pendingKey)
         ? `<div class="titem${current === pendingKey ? ' active' : ''}"><i class="sdot busy"></i><div class="tn"><b>Yeni oturum</b><span>Başlıyor…</span></div></div>`
         : '';
-    // the active profile's folders: a click opens the new-session form on that folder
-    const dirs = D.profileDirs();
+    // the active profile's folders that are not in the list above: a click opens the new-session form on that folder
+    const listed = new Set(groups.map((g) => g.root));
+    const dirs = D.profileDirs().filter((d) => !listed.has(d.replace(/\/+$/, '') || '/'));
     const folders = dirs.length
       ? `<h4 class="tdirs-h">Profilin klasörleri</h4>${dirs
           .map(
@@ -142,7 +186,16 @@
           )
           .join('')}`
       : '';
-    $('tlist').innerHTML = `<h4>Komut verilebilen</h4>${items}${pending}<button class="btn sm" id="tlistNew">${icon('plus')}Yeni oturum</button>${folders}`;
+    const html = `<h4>Komut verilebilen</h4>${groups.map((g) => groupHtml(g, clashMap)).join('')}${pending}<button class="btn sm" id="tlistNew">${icon('plus')}Yeni oturum</button>${folders}`;
+    if (html === drawn) return;
+    drawn = html;
+    const host = $('tlist');
+    const had = host.contains(document.activeElement) ? document.activeElement : null;
+    host.innerHTML = html;
+    if (!had) return;
+    // the keyboard stays on the button it was on
+    const same = (b) => b.id === had.id && b.className === had.className && b.dataset.root === had.dataset.root && b.dataset.dir === had.dataset.dir;
+    [...host.querySelectorAll('button')].find(same)?.focus({ preventScroll: true });
   }
 
   function update(retry) {
@@ -160,7 +213,8 @@
     const key = pick();
     const changed = key !== current;
     current = key;
-    renderList(list);
+    const clashMap = TL.clashes(D.fullSnap().links, D.fullSnap().sessions);
+    renderList(list, clashMap);
     $('tempty').hidden = !!key;
     $('tmain').hidden = !key;
     if (!key) return;
@@ -174,16 +228,30 @@
           s.status === 'waiting' && s.waitingFor ? ' · ' + D.esc(s.waitingFor) : ''
         }</span>${D.modelPicker(s)}`
       : `<i class="sdot busy"></i><b>Yeni oturum</b><span class="pill busy">Başlıyor…</span>`;
-    $('conNote').textContent = key.startsWith('own:')
+    // one line, whatever it says (.con-note): another height would resize Claude's pty
+    const own = key.startsWith('own:');
+    const clash = !own && s && clashMap.get(s.id);
+    const where = s ? s.cwd + ' · ' : '';
+    const note = own
       ? 'Bu klasör ilk kez açılıyor: Claude\'un güven sorusunu terminalde cevapla. Agentinan kapanınca bu oturum da kapanır.'
-      : `${s ? s.cwd + ' · ' : ''}Agentinan'ı kapatsan da arka planda çalışmaya devam eder.`;
+      : clash
+        ? clashText(clash)
+        : `${where}Agentinan'ı kapatsan da arka planda çalışmaya devam eder.`;
+    $('conNote').textContent = note;
+    $('conNote').title = clash ? where + note : note;
+    $('conNote').classList.toggle('tf-clash', !!clash);
     if (changed) {
       requestAnimationFrame(fitNow);
       if (D.tab() === 'terminal') t.term.focus(); // in split mode the left side keeps the keyboard
     }
   }
 
-  window.addEventListener('dash:select', () => update(true));
+  window.addEventListener('dash:select', (e) => {
+    // a session of this list, chosen anywhere (map, bell), is not left inside a closed folder
+    const s = e.detail && D.fullSnap().sessions.find((x) => x.id === e.detail);
+    if (s && s.control && closed.has(TL.projectRoot(s.cwd))) setClosed(TL.projectRoot(s.cwd), false);
+    update(true);
+  });
   window.addEventListener('dash:snapshot', () => update(false));
   window.addEventListener('dash:term', () => {
     update(true);
@@ -205,7 +273,12 @@
 
   $('tlist').addEventListener('click', (e) => {
     if (e.target.closest('#tlistNew')) return openModal();
-    const dir = e.target.closest('.tdir[data-dir]');
+    const head = e.target.closest('.tf-head');
+    if (head) {
+      setClosed(head.dataset.root, !closed.has(head.dataset.root));
+      return update(false);
+    }
+    const dir = e.target.closest('.tf-add, .tdir[data-dir]');
     if (dir) return openModal(dir.dataset.dir);
     const it = e.target.closest('.titem[data-id]');
     if (it) D.select(it.dataset.id);

@@ -50,6 +50,18 @@
   .term-panel .con-head .btn .ico {
     margin-right: 0;
   }
+  /* no room for the word: a red dot on a folder; a session's own dot already says it */
+  .term-panel .tf-chip {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .term-panel .tf-item .tf-chip,
+  .term-panel .tf-side > :is(.sdot, .tf-warn) ~ .tf-count {
+    display: none;
+  }
 }
 /* very narrow (split screen): the session's name gets its own row above the buttons */
 @container (max-width: 620px) {
@@ -119,6 +131,133 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* sessions grouped by project folder (console.js, termlist.js) */
+.titem.tf-item,
+.tf-bar {
+  gap: 0;
+  padding: 0;
+  height: 32px;
+  flex-shrink: 0;
+}
+.tf-bar {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+}
+.tf-bar:hover {
+  background: var(--glass-hi);
+}
+.tf-bar.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.tf-head {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 2px 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.tf-head > .ico {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.tf-head[aria-expanded='true'] > .ico {
+  transform: rotate(90deg);
+}
+.tf-item > .sdot {
+  margin: 0 9px 0 9px;
+}
+.tf-item > b,
+.tf-head > b {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* when space is short the session's own name gives way before the project's */
+.tf-own {
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: 7px;
+  font-size: 11px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tf-side {
+  margin-left: auto;
+  padding: 0 2px 0 5px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.tf-chip {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--waiting);
+  color: #2b0a10;
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 18px;
+  white-space: nowrap;
+}
+/* both on one session: its red dot says it waits, the name keeps the room */
+.tf-item .tf-warn + .tf-chip {
+  display: none;
+}
+.tf-warn {
+  display: grid;
+  color: var(--waiting);
+}
+.tf-warn .ico,
+.tf-add .ico {
+  width: 14px;
+  height: 14px;
+}
+.tf-add {
+  width: 24px;
+  height: 100%;
+  padding: 0;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.tf-add:hover {
+  color: var(--accent);
+  background: var(--glass-hi);
+}
+.tf-kids {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 4px 11px;
+  padding-left: 5px;
+  border-left: 1px solid var(--edge);
+}
 .tlist .btn {
   margin-top: 8px;
   justify-content: center;
@@ -184,6 +323,14 @@
   color: var(--text-3);
   border-bottom: 1px solid var(--edge);
   background: rgba(0, 0, 0, 0.12);
+  /* always one line: a second one would take a row from the terminal and resize Claude's pty */
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.con-note.tf-clash {
+  color: var(--waiting);
 }
 .term {
   flex: 1;

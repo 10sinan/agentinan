@@ -37,6 +37,7 @@
     play: '<polygon points="6 4 20 12 6 20 6 4"/>',
     pause: '<line x1="8" y1="5" x2="8" y2="19"/><line x1="16" y1="5" x2="16" y2="19"/>',
     chevron: '<polyline points="9 6 15 12 9 18"/>',
+    warn: '<path d="M12 3 2 20h20z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   };
 

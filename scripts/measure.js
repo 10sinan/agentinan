@@ -213,8 +213,8 @@ function orchestrate() {
   const longTabs = (arg('--tabs') || 'map,chat').split(',').filter(Boolean).length;
   const W = require('./sample-data');
 
-  // 5 sessions: the sample's own ones minus the VS Code one
-  const extra = W.SESSIONS.filter((s) => s.vscode);
+  // 5 sessions: the sample's own ones minus the VS Code one and the second one in weather-app
+  const extra = W.SESSIONS.filter((s) => s.vscode || s.name === 'harita-katmani');
   const SCEN = [
     { name: 'boş', off: W.SESSIONS },
     { name: '5', off: extra, live: true },

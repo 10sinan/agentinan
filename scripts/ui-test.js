@@ -72,6 +72,89 @@ async function checks({ map, sessions, usta }) {
     });
   }
 
+  await check('Terminal: sessions of a project share a folder', async () => {
+    // opening the tab focuses the terminal in the next frame, which can be late: let that pass before focusing a button
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 0);
+    tab('terminal');
+    window.requestAnimationFrame = raf;
+    await until(() => document.activeElement.closest('.term'), 'the terminal has the keyboard');
+    const head = () => document.querySelector('.tf-head');
+    const rows = () => [...document.querySelectorAll('.tf-kids .titem[data-id]')].map((e) => e.querySelector('b').textContent).sort().join(', ');
+    const redraw = () => window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: D.snap() }));
+    const height = () => document.querySelector('.term').getBoundingClientRect().height;
+    const byName = (n) => D.fullSnap().sessions.find((s) => s.name === n);
+    await until(() => head() && height() > 0, 'a folder in the list');
+    equal(document.querySelectorAll('.tf-head').length, 1, 'folders: only the project with two sessions');
+    equal(head().querySelector('b').textContent, 'weather-app', 'name of the folder');
+    equal(rows(), web, 'sessions in the folder');
+    equal(document.querySelectorAll('#tlist .titem[data-id]').length, sessions.filter((s) => !s.vscode).length, 'sessions in the list');
+
+    D.select(byName('blog').id);
+    const tall = height();
+    head().focus();
+    head().click();
+    equal(rows(), '', 'sessions of the closed folder');
+    equal(head().getAttribute('aria-expanded'), 'false', 'aria-expanded');
+    equal(document.activeElement, head(), 'the focused button after closing');
+    equal(height(), tall, 'height of the terminal');
+    await new Promise((r) => setTimeout(r, 1800)); // a poll later
+    equal(rows(), '', 'the folder after a poll');
+    equal(document.activeElement, head(), 'the focused button after a poll');
+    D.select(D.fullSnap().sessions.find((s) => !s.control).id);
+    equal(rows(), '', 'the folder after choosing a session that is not in the list');
+    equal(localStorage.getItem('term.closed'), JSON.stringify([byName('weather-app').cwd]), 'the remembered folder');
+
+    // a closed folder shows what needs you; the keyboard stays on the button through the redraw
+    const s = byName('harita-katmani');
+    const { conflicts } = D.fullSnap().links;
+    const add = () => head().parentElement.querySelector('.tf-add');
+    add().focus();
+    s.status = 'waiting';
+    D.fullSnap().links.conflicts = [{ a: s.id, b: byName('weather-app').id, file: '/x/orders.ts', ts: Date.now() }];
+    const old = head();
+    redraw();
+    if (head() === old) throw new Error('the list was not redrawn');
+    equal(document.activeElement, add(), 'the focused button after a redraw');
+    equal(head().querySelectorAll('.tf-chip').length, 1, 'bekliyor on the closed folder');
+    equal(head().querySelectorAll('.tf-warn').length, 1, 'warning sign on the closed folder');
+
+    // choosing a session opens its folder; the clash is named without changing the size of the terminal
+    D.select(s.id);
+    equal(rows(), web, 'the folder after choosing a session in it');
+    equal(document.querySelector('.titem.active').dataset.id, s.id, 'the active row');
+    equal($('conNote').textContent, 'orders.ts dosyasına iki oturum yazdı (diğeri: weather-app)', 'the note');
+    equal(height(), tall, 'height of the terminal with a clash');
+
+    // the list never takes the keyboard from the terminal
+    const typing = [...document.querySelectorAll('.term .xterm-helper-textarea')].find(visible);
+    typing.focus();
+    D.fullSnap().links.conflicts = conflicts;
+    s.status = 'idle';
+    redraw();
+    equal(document.activeElement, typing, 'focus after a redraw');
+
+    // a narrow panel: the note stays on one line, short or long
+    const panel = document.querySelector('.term-panel');
+    try {
+      panel.style.width = '560px';
+      $('conNote').textContent = 'kısa';
+      const short = height();
+      $('conNote').textContent = 'uzun bir not '.repeat(30);
+      equal(height(), short, 'height of the terminal with a long note');
+    } finally {
+      panel.style.width = '';
+      redraw();
+    }
+
+    add().click();
+    equal(visible($('newModal')), true, 'the new session dialog');
+    equal($('newCwd').value, s.cwd, 'its folder');
+    $('newCancel').click();
+    equal(visible($('newModal')), false, 'the dialog after Vazgeç');
+    D.select(null);
+  });
+
   await check('Sohbet: the Ana agent on the left, a task it suggests waits for Gönder', async () => {
     tab('chat');
     const box = (sel) => document.querySelector(sel).getBoundingClientRect();

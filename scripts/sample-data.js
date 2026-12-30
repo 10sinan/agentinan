@@ -218,6 +218,17 @@ const SESSIONS = [
     reply:
       'Üç kırık bağlantı vardı: ikisi eski `v1` adreslerine, biri silinmiş bir başlığa gidiyordu. `install.md` ve `cli.md` dosyalarında düzelttim; tekrar taradım, kırık bağlantı kalmadı.',
   },
+  // a second session in one project: a folder in the Terminal list
+  {
+    project: 'weather-app',
+    name: 'harita-katmani',
+    model: 'claude-sonnet-5-5',
+    status: 'idle',
+    context: 22_000,
+    prompt: 'Haritaya yağış katmanı ekle.',
+    steps: [rd('src/components/MapView.tsx', 73), wr('src/components/RainLayer.tsx'), sh('npm test -- --run', '✓ 48 tests passed')],
+    reply: 'Haritada artık açılıp kapanan bir **yağış katmanı** var. Testler geçiyor.',
+  },
 ];
 
 // ---------------------------------------------------------------- git repositories
