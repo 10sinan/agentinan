@@ -200,7 +200,7 @@ test('limits not followed or not known: the queue works as if there were none', 
   for (const limits of [undefined, { enabled: false }, { ...full, enabled: false }]) {
     const { at } = limited('one');
     at(T, limits, S('busy', { statusSince: T }));
-    assert.deepStrictEqual(at(T, limits, S('idle', { statusSince: T, limitHit: hit })), ['one'], JSON.stringify(limits));
+    assert.deepStrictEqual(at(T + 1520, limits, S('idle', { statusSince: T, limitHit: hit })), ['one'], JSON.stringify(limits));
   }
   const { at } = limited('one');
   at(T, { enabled: true }, S('busy'));
@@ -249,4 +249,18 @@ test('a session that goes on by itself after the reset is let finish first', () 
   // it never went on (Claude Code was closed meanwhile): the queue does not wait for ever
   assert.deepStrictEqual(at(RESET + 91_000, free, s('idle')), []);
   assert.deepStrictEqual(at(RESET + CONTINUE_WAIT, free, s('idle')), ['two']);
+});
+
+test('a turn stopped with Esc sends nothing; the queue goes on after the next finished turn', () => {
+  for (const limits of [undefined, free]) {
+    const { q, at } = limited('commit', 'push');
+    at(T, limits, S('busy', { unanswered: true }));
+    // the record of the stop can come just after the status: the first look decides nothing
+    assert.deepStrictEqual(at(T + 20, limits, S('idle', { statusSince: T })), []);
+    assert.deepStrictEqual(at(T + 1520, limits, S('idle', { statusSince: T, unanswered: true })), []);
+    assert.deepStrictEqual(at(T + 9000, limits, S('idle', { statusSince: T, unanswered: true })), []);
+    assert.deepStrictEqual(q.list('abc'), ['commit', 'push'], 'kept');
+    at(T + 10_000, limits, S('busy', { statusSince: T + 10_000, unanswered: true }));
+    assert.deepStrictEqual(at(T + 20_000, limits, S('idle', { statusSince: T + 15_000 })), ['commit']);
+  }
 });

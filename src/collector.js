@@ -153,6 +153,7 @@ class Transcript {
     this.lastPrompt = '';
     this.lastPromptAt = 0; // when the latest prompt was typed: the start of the current turn
     this.lastReplyAt = 0; // Claude's latest reply; error notices Claude Code writes itself (a limit, a failed request) don't count
+    this.unanswered = false; // nothing came after the latest prompt. Esc also ends that way: Claude Code writes "[Request interrupted by user…]" as a prompt, or nothing at all when no reply had begun
     this.limitHit = null; // Claude's latest answer was "you've hit your limit": { at, resetsAt, account, continues }
     this.lastText = '';
     this.chat = []; // { you, at, claude, claudeAt }: the latest turns, for the Sohbet view
@@ -263,6 +264,7 @@ class Transcript {
     const m = j.message || {};
     if (ts) this.lastActivity = Math.max(this.lastActivity, ts);
     this.mark(ts);
+    if (!j.isSidechain) this.unanswered = false;
     if (ts && !j.isSidechain && m.model !== '<synthetic>') {
       this.lastReplyAt = Math.max(this.lastReplyAt, ts);
       this.limitHit = null;
@@ -325,6 +327,7 @@ class Transcript {
   prompt(t, ts) {
     if (t && !looksInjected(t)) {
       this.lastPrompt = clip(t, 300);
+      this.unanswered = true;
       this.chat.push({ you: clipText(t, 2000), at: ts || Date.now(), claude: '', claudeAt: 0 });
       if (this.chat.length > CHAT_TURNS) this.chat.shift();
       this.chatRev++;
@@ -679,6 +682,7 @@ class Collector {
       lastPrompt: t ? t.lastPrompt : '',
       lastPromptAt: t ? t.lastPromptAt : 0,
       lastReplyAt: t ? t.lastReplyAt : 0,
+      unanswered: t ? t.unanswered : false,
       limitHit: t && t.limitHit ? { ...t.limitHit } : null,
       lastText: t ? t.lastText : '',
       chatRev: t ? t.chatRev : 0,
