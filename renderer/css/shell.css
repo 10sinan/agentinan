@@ -20,13 +20,66 @@
   padding: 14px 0;
   gap: 6px;
 }
+/* the star is you, the dots are your sessions (starlogo.js); cream and terracotta as in the app's icon */
 .logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  margin-bottom: 14px;
-  background: radial-gradient(circle at 34% 30%, #fff8e0 0%, #ffcf7a 30%, #f08a24 62%, #8a3a0a 100%);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--busy) 55%, transparent), 0 0 0 4px color-mix(in srgb, var(--busy) 8%, transparent);
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  margin: -6px 0 6px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  cursor: pointer;
+}
+.logo:hover {
+  background: var(--glass-hi);
+}
+.logo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.logo svg {
+  display: block;
+  width: 46px;
+  height: 46px;
+}
+.logo-star {
+  fill: #f2e8d8;
+}
+.logo-core {
+  fill: #d9763c;
+}
+.logo-hole {
+  fill: color-mix(in srgb, var(--text) 18%, var(--surface));
+}
+.logo-dot {
+  --dot: color-mix(in srgb, var(--idle) 80%, var(--surface));
+  fill: var(--dot);
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.35s ease-out, fill 0.3s;
+}
+.logo-dot.on {
+  transform: scale(1);
+}
+.logo-dot[data-state='busy'] {
+  --dot: color-mix(in srgb, var(--busy) 88%, var(--surface));
+}
+.logo-dot[data-state='waiting'] {
+  --dot: color-mix(in srgb, var(--waiting) 92%, var(--surface));
+}
+/* asleep: an empty ring */
+.logo-dot[data-state='sleeping'] {
+  fill: var(--surface);
+  stroke: var(--dot);
+  stroke-width: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-dot {
+    transition: none;
+  }
 }
 .rail-spacer {
   flex: 1;

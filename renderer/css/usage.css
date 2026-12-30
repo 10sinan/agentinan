@@ -117,9 +117,8 @@
     opacity: 1;
   }
 }
-body.overheat .rail .logo {
-  background: radial-gradient(circle at 34% 30%, #fff3c4 0%, #ffb020 30%, #ff3b12 62%, #7a0d00 100%);
-  box-shadow: 0 0 28px rgba(255, 60, 20, 0.9), 0 0 0 4px rgba(255, 60, 20, 0.2);
+body.overheat .rail .logo-core {
+  fill: #ff3b12;
   animation: blink 0.8s ease-in-out infinite;
 }
 

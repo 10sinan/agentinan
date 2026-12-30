@@ -193,6 +193,39 @@ async function checks({ map, sessions, usta }) {
     await until(() => visible($('maOff')) && !visible($('maForm')), 'switched off');
   });
 
+  await check('the star shows every session and opens the one that waits', async () => {
+    const dots = () => [...document.querySelectorAll('#logo .logo-dot.on')].map((d) => d.dataset.state);
+    const count = (list, state) => list.filter((x) => x === state).length;
+    const redraw = () => window.dispatchEvent(new CustomEvent('dash:snapshot', { detail: D.snap() }));
+    equal(dots().length, Math.min(8, sessions.length), 'dots');
+    equal(dots()[0], 'waiting', 'the first dot');
+    equal(count(dots(), 'waiting'), count(sessions.map((s) => s.status), 'waiting'), 'waiting dots');
+    equal(count(dots(), 'busy'), sessions.filter((s) => s.status === 'busy' || s.status === 'shell').length, 'working dots');
+    if (!$('logo').title.includes('1 seni bekliyor')) throw new Error(`the title says "${$('logo').title}"`);
+    const endless = document.getAnimations().filter((a) => $('logo').contains(a.effect.target) && a.effect.getTiming().iterations === Infinity);
+    equal(endless.length, 0, 'endless animations on the star');
+
+    D.select(null);
+    tab('git');
+    $('logo').click();
+    const s = D.fullSnap().sessions.find((x) => x.name === waiting.name);
+    equal(D.selected(), s.id, 'the selected session');
+    equal(D.tab(), s.control ? 'terminal' : 'map', 'the tab of the waiting session');
+
+    // nobody waits: the map. Then it starts to wait again: one pulse
+    s.status = 'idle';
+    redraw();
+    equal(count(dots(), 'waiting'), 0, 'waiting dots when nobody waits');
+    tab('git');
+    $('logo').click();
+    equal(D.tab(), 'map', 'the tab when nobody waits');
+    s.status = 'waiting';
+    redraw();
+    const pulses = document.querySelector('#logo .logo-dot').getAnimations().filter((a) => !(a instanceof CSSTransition));
+    equal(pulses.length, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, 'pulses');
+    D.select(null);
+  });
+
   await check('a status that is also a class name of the page keeps its look', async () => {
     const s = sessions.find((x) => x.status === 'shell');
     for (const t of ['terminal', 'chat', 'map']) {

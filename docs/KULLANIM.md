@@ -4,6 +4,7 @@ Kısa tanıtım ve ekran görüntüleri [README](../README.md)'de. Bu sayfa her 
 
 Arayüz soldaki **Harita**, **Terminal**, **Sohbet**, **Git**, **Sezon** ve **Ayarlar** sekmelerinden oluşur. Her yerde JetBrains Mono kullanılır; paneller haritanın üzerinde yüzen buzlu cam görünümündedir.
 
+- [Yıldız simgesi](#yıldız-simgesi)
 - [Harita](#harita)
 - [Gezegen kartı](#gezegen-kartı)
 - [Oturum başlatma ve komut verme](#oturum-başlatma-ve-komut-verme)
@@ -15,6 +16,15 @@ Arayüz soldaki **Harita**, **Terminal**, **Sohbet**, **Git**, **Sezon** ve **Ay
 - [Uyarılar ve bildirimler](#uyarılar-ve-bildirimler)
 - [Profiller](#profiller)
 - [Görünüm](#görünüm)
+
+## Yıldız simgesi
+
+Sol üstteki yıldız sizsiniz, çevresindeki sekiz nokta oturumlarınız; hangi sekmede olursanız olun görünür.
+
+- **Noktalar:** Kırmızı sizi bekliyor, turuncu çalışıyor, mavi boşta, içi boş halka uykuda (tonlar temaya göre değişir). Bekleyenler önce gelir. Seçili profil ne olursa olsun tüm oturumlar sayılır.
+- **Üzerine gelince** kaç oturumun hangi durumda olduğu yazar; sekizden fazlası varsa kaçının sığmadığı da.
+- **Tıklayınca** en uzun süredir bekleyen oturum açılır; bekleyen yoksa Harita.
+- **Hareket:** Bir oturum beklemeye başlayınca noktası bir kez atar, seviye atlayınca yıldız bir tur döner. Bir işlem bilgisayarı yorunca ortası kızarıp yanıp söner.
 
 ## Harita
 
