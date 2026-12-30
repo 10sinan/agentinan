@@ -1,49 +1,70 @@
+<div align="center">
+
 # Agentinan
 
-Claude Code oturumlarınızı bir güneş sistemi olarak gösteren **Linux** masaüstü uygulaması. Hangi oturum çalışıyor, hangisi sizi bekliyor, bugün ne kadar harcandı: tek bakışta.
+### Claude Code oturumlarınız, bir güneş sistemi.
 
-![Harita: ortadaki güneş sizsiniz, her oturum bir gezegen](docs/screenshots/map.png)
+![Linux](https://img.shields.io/badge/Linux-Fedora_44-4a86cf?style=flat-square&logo=linux&logoColor=white) ![Lisans](https://img.shields.io/badge/lisans-MIT-5ee6b5?style=flat-square) [![İndir](https://img.shields.io/github/v/release/10sinan/agentinan?style=flat-square&label=indir&color=ff8a5c)](https://github.com/10sinan/agentinan/releases/latest)
 
-**[İndir](https://github.com/10sinan/agentinan/releases)** · [Kullanım kılavuzu](docs/KULLANIM.md) · [Teknik ayrıntılar](docs/TEKNIK.md)
+<img src="docs/screenshots/demo.gif" width="960" alt="Haritada bir oturum kırmızıya döner, yıldıza tıklanınca terminali açılır, onay verilince oturum çalışmaya devam eder">
 
-## Harita
+Ortadaki güneş sizsiniz, her oturum bir gezegen.<br>**Turuncu** çalışıyor, **kırmızı** sizi bekliyor, **mavi** boşta.
 
-Her Claude Code oturumu bir gezegen. **Turuncu** çalışıyor, **kırmızı halka** sizi bekliyor, **mavi** boşta. Gezegenden uçuşan yazılar Claude'un o anda ne yaptığını gösterir. Bir gezegene tıklayınca kartı açılır; oradan komut gönderir, terminali açarsınız.
+<br>
 
-## Sohbet
+## Bir yıldız, üç an
 
-Solda ana agent **Tinan** kimin ne yaptığını kısaca anlatır ve siz onaylayınca diğer oturumlara görev verir. Sağda bütün oturumlar: alttaki kutudan hepsine aynı soruyu sorun, cevapları tek ekranda okuyun, her birine ayrı cevap verin. Çalışan oturum mesajı işini bitirince alır.
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/screenshots/star-busy.gif" alt="Yıldızın çevresindeki mavi noktalar sırayla turuncuya döner"><br><b>Çalışıyor</b><br><sub>Her nokta bir oturum.</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/star-waiting.gif" alt="Bir nokta kırmızıya döner ve bir kez atar"><br><b>Sizi bekliyor</b><br><sub>Tıklayın, o oturum açılır.</sub></td>
+<td width="33%" align="center"><img src="docs/screenshots/star-level.gif" alt="Yıldız kendi çevresinde bir tur döner"><br><b>Seviye atladınız</b><br><sub>Bir tur döner.</sub></td>
+</tr>
+</table>
 
-![Sohbet: solda oturumları özetleyen Tinan, sağda oturumların sohbetleri](docs/screenshots/chat.png)
+Sol üstte durur, hangi sekmede olursanız olun.
 
-## Ekranı böl
+## Hepsiyle tek ekrandan konuşun
 
-Terminal haritanın, Git'in ya da Sezon'un yanında açık kalır.
+<img src="docs/screenshots/chat.gif" width="960" alt="Tinan oturumları özetler, istenen görevi önerir ve Gönder'e basılınca oturumun sırasına bırakır">
 
-![Solda harita, sağda bir oturumun terminali](docs/screenshots/split.png)
+Solda ana agent **Tinan** kimin ne yaptığını anlatır ve görev önerir; siz onaylamadan hiçbir şey gitmez.<br>Sağda bütün oturumlar: hepsine aynı soruyu sorun ya da tek tek cevap verin.
 
-## Git
+## Kodunuz da bir galaksi
 
-Değişiklikler, commit, push / pull ve bütün dalların geçmişi; oturumlarınızın çalıştığı depolar kendiliğinden listelenir.
+<img src="docs/screenshots/galaxy.gif" width="960" alt="Harita, deponun dallarının main çevresinde döndüğü bir galaksiye dönüşür; bir dal seçilir">
 
-![Git geçmişi](docs/screenshots/git.png)
+Bir gezegeni seçip <kbd>G</kbd> tuşuna basın: ortada ana dal, çevresinde diğerleri.
 
-## Sezon
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/git.png" alt="Git sekmesi: değişiklikler ve bütün dalların geçmişi"><br><b>Git</b><br><sub>Fark, commit, push / pull ve bütün dalların geçmişi.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/split.png" alt="Solda harita, sağda bir oturumun terminali"><br><b>Ekranı bölün</b><br><sub>Terminal; haritanın, Git’in ya da Sezon’un yanında.</sub></td>
+</tr>
+</table>
 
-Çalıştıkça XP kazanırsınız: görev +10, commit +25, push +40. Seviye atladıkça unvanınız değişir; günlük görevler ve kalıcı rozetler var. Her pazartesi yeni sezon başlar: biten sezonun özeti çıkar, geçmiş haftalara dönüp bakabilirsiniz.
+## Çalıştıkça seviye atlayın
 
-![Sezon: seviye, günlük görevler, haftanın XP'si ve rozetler](docs/screenshots/sezon.png)
+<img src="docs/screenshots/sezon.gif" width="960" alt="Sezon sekmesinde seviye atlama: ekrana bir ışık dalgası yayılır ve yeni seviye görünür">
 
-## Ayrıca
+Görev +10, commit +25, push +40. Unvanınız değişir, rozetler kalır, her pazartesi yeni sezon başlar.
 
-- **Bildirim:** bir oturum sizi beklediğinde ya da işini bitirdiğinde.
-- **Bitince sırası:** çalışan oturuma sıradaki komutu bırakın, iş bitince kendisi gönderilir.
-- **Uyuyan oturumlar:** bilgisayar kapansa da kaybolmaz, terminalini açınca kaldığı yerden uyanır.
-- **Kullanım limitleri:** Pro / Max planının 5 saatlik ve haftalık limiti üst çubukta.
-- **Zorlanma uyarısı:** bir oturumun başlattığı işlem bilgisayarı yorarsa.
-- **12 tema** ve yazı boyutu ayarı.
+## Kendinize göre ayarlayın
 
-Hepsinin ayrıntısı [kullanım kılavuzunda](docs/KULLANIM.md).
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/theme-agentinan.png" alt="Agentinan teması"><br><sub>Agentinan</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/theme-rose-pine.png" alt="Rosé Pine teması"><br><sub>Rosé Pine</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/theme-gruvbox.png" alt="Gruvbox teması"><br><sub>Gruvbox</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/theme-solarized.png" alt="Solarized Dark teması"><br><sub>Solarized Dark</sub></td>
+</tr>
+</table>
+
+12 tema, yazı boyutu, bildirimler ve proje klasörlerine göre profiller.
+
+</div>
 
 ## Kurulum
 
@@ -60,11 +81,31 @@ chmod +x Agentinan-*-x86_64.AppImage
 sudo dnf install ./agentinan-*.x86_64.rpm
 ```
 
-## Veri ve güvenlik
+> **Agentinan ağa kendisi bağlanmaz.** `~/.claude` altındaki dosyaları okur; Git'te push / pull gibi ağ kullanan işleri siz başlatırsınız.
+
+Bütün özellikler: [kullanım kılavuzu](docs/KULLANIM.md).
+
+<details>
+<summary><b>Bilmekte fayda var</b></summary>
+
+- **Bildirim:** bir oturum sizi beklediğinde ya da işini bitirdiğinde.
+- **Bitince sırası:** çalışan oturuma sıradaki komutu bırakın, iş bitince kendisi gönderilir.
+- **Uyuyan oturumlar:** bilgisayar kapansa da kaybolmaz, terminalini açınca kaldığı yerden uyanır.
+- **Yalnızca izlenenler:** VS Code'da ya da başka bir terminalde açtığınız oturumlar görünür, ama komut vermek için oturumu Agentinan'dan başlatmanız gerekir.
+- **Kullanım limitleri:** Pro / Max planının 5 saatlik ve haftalık limiti üst çubukta.
+- **Zorlanma uyarısı:** bir oturumun başlattığı işlem bilgisayarı yorarsa.
+
+</details>
+
+<details>
+<summary><b>Veri ve güvenlik</b></summary>
 
 Agentinan `~/.claude` altındaki dosyaları okur ve ağa kendisi bağlanmaz. Bir şeyi değiştirdiği yerler yalnızca sizin kullandığınız özelliklerdir: yeni oturum, Git işlemleri (push / pull ağa bağlanır), ad değiştirme, silme (çöp kutusuna, onayla) ve kullanım limitleri (`~/.claude/settings.json`'a yedek alarak). Ayrıntılar: [teknik ayrıntılar](docs/TEKNIK.md) ve [SECURITY.md](SECURITY.md).
 
-## Geliştirme
+</details>
+
+<details>
+<summary><b>Geliştirme</b></summary>
 
 Node.js 20 veya üstü gerekir.
 
@@ -74,13 +115,14 @@ npm start                     # uygulamayı aç
 npm test                      # testler
 npm run test:ui               # arayüz duman testi (ekran gerekir)
 npm run dist                  # dist/ altında AppImage ve RPM
-node scripts/screenshots.js   # README görüntüleri (örnek verilerle)
+node scripts/screenshots.js   # ekran görüntüleri (örnek verilerle)
+node scripts/film.js          # bu sayfadaki GIF'ler (örnek verilerle; Node 22 ve ffmpeg gerekir)
 node scripts/measure.js       # sekme ve pencere durumu başına CPU/bellek tablosu (örnek verilerle)
 node scripts/measure.js --long 60   # bellek zamanla büyüyor mu: Harita ve Sohbet, dakikada bir, 60 dk
 ```
 
-[Orbiterm](https://github.com/atalaykarahan/orbiterm) fikrinden esinlenildi, ama kod sıfırdan yazıldı.
+Dosya haritası ve okunan / yazılan dosyalar: [teknik ayrıntılar](docs/TEKNIK.md).
 
-## Lisans
+</details>
 
-[MIT](LICENSE)
+Bir sorun mu buldunuz? [Bildirin](https://github.com/10sinan/agentinan/issues). · [Orbiterm](https://github.com/atalaykarahan/orbiterm) fikrinden esinlenildi, ama kod sıfırdan yazıldı. · [MIT](LICENSE)
