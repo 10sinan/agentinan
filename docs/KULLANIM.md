@@ -61,6 +61,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 
 - **Yeni oturum:** Üst çubuktaki **Yeni oturum** ile bir klasörde Claude başlatırsınız. Bunlar Claude Code'un arka plan oturumlarıdır (`claude --bg`): Agentinan kapansa da çalışmaya devam ederler, tekrar açınca yeniden bağlanılır.
 - **Terminal sekmesi:** Seçili oturumun terminali ve altında bir komut kutusu. Onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz.
+- **Proje klasörleri:** Listede aynı projenin oturumları tek klasör altında durur; başlığa tıklayınca açılıp kapanır, kapattıklarınız hatırlanır. Tek oturumu olan proje tek satırdır. Claude Code worktree'leri ana projenin altındadır. Kapalı klasör de içinde sizi bekleyen varsa **bekliyor**, iki oturum son 15 dakikada aynı dosyaya yazdıysa uyarı işareti gösterir. Yanındaki **+**, **Yeni oturum** penceresini o klasörle açar.
 - **Uyuyan oturumlar:** Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz; haritada soluk, **Uykuda** olarak kalır. Terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
 - **Güvenilmeyen klasör:** Daha önce hiç onaylanmamış bir klasör seçerseniz Claude'un "bu klasöre güveniyor musun" sorusu terminalde çıkar. Böyle bir oturum Agentinan kapanınca kapanır.
 - **Dışarıda açılan oturumlar:** VS Code'da ya da başka bir terminalde açılan oturumlar sadece izlenir. Kartlarındaki **Agentinan'a al** düğmesi oturumu orada kapatır ve aynı sohbeti Agentinan'da arka plan oturumu olarak sürdürür.
@@ -154,7 +155,7 @@ Proje gruplarını ayrı galaksiler olarak gösterir; örneğin okul projeleri b
 - **Profil ekleme:** **Ayarlar → Profiller → Profil ekle**. Her profilin bir adı, rengi ve klasörleri vardır; **Klasör ekle** ile klasör seçilir.
 - **Hangi oturum hangi profilde:** Klasörü bir profilin klasörlerinden birinin içinde olan oturum o profile girer (worktree'ler dahil). Birden çok profile uyarsa listede üstteki kazanır. Hiçbirine uymayanlar **Genel**'dedir.
 - **Seçici:** Üst çubuktaki menüden **Tümü**, bir profil ya da **Genel** seçilir. Harita, Sohbet ve Terminal yalnızca o profilin oturumlarını, Git yalnızca o profilin depolarını gösterir; **Yeni oturum** profilin ilk klasörünü önerir. Seçim, Agentinan yeniden açılınca korunur.
-- **Profilin klasörleri:** Terminal sekmesinde, oturum listesinin altında seçili profilin klasörleri durur. Birine tıklayınca **Yeni oturum** penceresi o klasörle açılır.
+- **Profilin klasörleri:** Terminal sekmesinde, oturum listesinin altında seçili profilin, listede henüz oturumu olmayan klasörleri durur. Birine tıklayınca **Yeni oturum** penceresi o klasörle açılır.
 - **Bekleyen oturumlar gizlenmez:** Masaüstü bildirimleri ve **Bekleyen** düğmesi bütün profilleri kapsar. Başka profildeki bir oturuma oradan (ya da bildirimden) geçince seçici o oturumun profiline döner.
 - Sezon ve kullanım limitleri bütün profillerde ortaktır. Profil tanımlanmadıysa seçici görünmez. Profili silmek oturumlara dokunmaz.
 
