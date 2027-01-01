@@ -75,6 +75,11 @@ class CommandQueue {
     return true;
   }
 
+  // the session was deleted: nothing waits for it any more
+  drop(id) {
+    if (this.q.delete(id)) this.save();
+  }
+
   // A command due() gave out could not be typed: back to the front. It is tried again at the next check, and after
   // MAX_TRIES failures at the session's next finish.
   putBack(id, text) {

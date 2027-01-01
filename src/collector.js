@@ -1,5 +1,5 @@
 // Reads Claude Code's own files under ~/.claude and turns them into a snapshot for the UI. The only writes are the ones
-// the user asks for: rename() appends a title record to a transcript, deleteSession() removes a transcript.
+// the user asks for: rename() appends a title record to a transcript, purgeSession() removes everything a session left.
 //   sessions/<pid>.json                      one per running Claude Code process: cwd, status (busy / idle / waiting)
 //   projects/<dir>/<sessionId>.jsonl          the transcript: prompts, replies with token usage, tool calls
 //   projects/<dir>/<sessionId>/subagents/     each subagent's own transcript and a .meta.json
@@ -367,7 +367,9 @@ function readJSON(f) {
 }
 
 class Collector {
-  constructor() {
+  // deletedSpend: () → what deleted conversations had cost (src/spendlog.js rows)
+  constructor({ deletedSpend = () => [] } = {}) {
+    this.deletedSpend = deletedSpend;
     this.transcripts = new Map(); // file → Transcript
     this.fileOf = new Map(); // sessionId → transcript file
     this.shownSubs = new Set(); // subagent transcripts of the sessions described since the last snapshot began
@@ -408,42 +410,6 @@ class Collector {
     return name;
   }
 
-  // What deleting a conversation would remove, for the confirmation dialog: { file, name, subagents } where
-  // `subagents` is the number of subagent transcripts in the folder next to it (0 when there is none).
-  deletePlan(sid, cwd) {
-    const file = this.transcriptFor(sid, cwd);
-    let subagents = 0;
-    const dir = file.replace(/\.jsonl$/, '');
-    try {
-      if (!fs.lstatSync(dir).isSymbolicLink() && realInside(PROJ_DIR, dir)) {
-        const walk = (d) => {
-          for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-            if (e.isDirectory()) walk(path.join(d, e.name));
-            else if (e.name.endsWith('.jsonl')) subagents++;
-          }
-        };
-        walk(dir);
-      }
-    } catch {}
-    return { file, name: path.basename(file), subagents };
-  }
-
-  // Like deleteSession, but moves the files to the trash through `trashItem(path) -> Promise` (Electron's
-  // shell.trashItem) so a mistake can be undone. If the trash is unavailable it throws and nothing is deleted.
-  async trashSession(sid, cwd, trashItem) {
-    const cached = this.fileOf.get(sid);
-    const file = this.transcriptFor(sid, cwd);
-    const dir = file.replace(/\.jsonl$/, '');
-    await trashItem(file);
-    try {
-      if (fs.lstatSync(dir).isSymbolicLink()) fs.unlinkSync(dir);
-      else if (realInside(PROJ_DIR, dir)) await trashItem(dir);
-    } catch {}
-    this.transcripts.delete(file);
-    if (cached) this.transcripts.delete(cached);
-    this.fileOf.delete(sid);
-  }
-
   // Permanently removes a conversation: its transcript and the folder holding its subagents' transcripts.
   deleteSession(sid, cwd) {
     const cached = this.fileOf.get(sid);
@@ -455,9 +421,72 @@ class Collector {
       if (fs.lstatSync(dir).isSymbolicLink()) fs.unlinkSync(dir);
       else if (realInside(PROJ_DIR, dir)) fs.rmSync(dir, { recursive: true, force: true });
     } catch {}
-    this.transcripts.delete(file);
-    if (cached) this.transcripts.delete(cached);
+    for (const f of this.transcripts.keys()) if (f === file || f === cached || f.startsWith(dir + path.sep)) this.transcripts.delete(f);
     this.fileOf.delete(sid);
+  }
+
+  // Removes everything Claude Code keeps for a session that has ended: the conversation, the files it remembers for
+  // undo, and a background session's job folder with its temporary files (often the largest part). The project's own
+  // folder and its worktrees are not touched. Returns the names of what could not be removed.
+  purgeSession(sid, cwd, jobId = null) {
+    if (!ID_RE.test(String(sid)) || (jobId !== null && !ID_RE.test(String(jobId)))) throw new Error('Geçersiz oturum kimliği');
+    const left = [];
+    const file = this.findTranscript(sid, cwd); // none when nothing was ever typed
+    if (file) {
+      this.deleteSession(sid, cwd);
+      if (fs.existsSync(file.replace(/\.jsonl$/, ''))) left.push('alt ajan kayıtları');
+    }
+    const kept = [['file-history', sid], ['session-env', sid], ['tasks', sid]];
+    if (jobId !== null) kept.push(['jobs', jobId]);
+    for (const [kind, id] of kept) {
+      const root = path.join(CLAUDE_DIR, kind);
+      const p = path.join(root, id);
+      try {
+        if (fs.lstatSync(p).isSymbolicLink()) fs.unlinkSync(p);
+        else if (realInside(root, p)) fs.rmSync(p, { recursive: true, force: true });
+      } catch (e) {
+        if (e.code !== 'ENOENT') left.push(`${kind}/${id}`);
+      }
+    }
+    return left;
+  }
+
+  // What a conversation and its subagents cost, as src/spendlog.js rows. Replies that are also in another transcript of
+  // the project (a fork or a resumed copy, which starts with them) are left out: history() still counts them there.
+  spendOf(sid, cwd) {
+    if (!this.findTranscript(sid, cwd)) return [];
+    const file = this.transcriptFor(sid, cwd);
+    const msgs = new Map(); // message id → { day, model, usage, project }
+    const files = [file];
+    try {
+      const dir = path.join(file.replace(/\.jsonl$/, ''), 'subagents');
+      files.push(...fs.readdirSync(dir).filter((n) => n.endsWith('.jsonl')).map((n) => path.join(dir, n)));
+    } catch {}
+    const read = (f) => {
+      const t = this.transcripts.get(f) || new Transcript(f);
+      t.update();
+      return t;
+    };
+    for (const f of files) {
+      const t = read(f);
+      for (const [id, v] of t.msgs) msgs.set(id, { ...v, project: projectName(t.cwd) });
+    }
+    const head = Buffer.alloc(256 * 1024);
+    for (const n of fs.readdirSync(path.dirname(file))) {
+      const f = path.join(path.dirname(file), n);
+      if (!n.endsWith('.jsonl') || f === file) continue;
+      try {
+        const fd = fs.openSync(f, 'r');
+        let text;
+        try {
+          text = head.toString('utf8', 0, fs.readSync(fd, head, 0, head.length, 0));
+        } finally {
+          fs.closeSync(fd);
+        }
+        if ([...text.matchAll(/"id":"([^"]+)"/g)].some((m) => msgs.has(m[1]))) for (const id of read(f).msgs.keys()) msgs.delete(id);
+      } catch {}
+    }
+    return [...msgs.values()].map((v) => ({ day: v.day, model: prettyModel(v.model), project: v.project, tokens: totalTokens(v.usage), output: v.usage.output, cost: costOf(v.model, v.usage) }));
   }
 
   // The transcript of a session id (the id comes from the UI). Returned as a real path: symlinks resolved, and
@@ -614,6 +643,17 @@ class Collector {
       p.output += v.usage.output;
       byProject.set(proj, p);
     }
+    for (const r of this.deletedSpend()) {
+      const d = byDay.get(r.day);
+      if (!d) continue;
+      d.cost += r.cost;
+      d.output += r.output;
+      d.byModel[r.model] = (d.byModel[r.model] || 0) + r.cost;
+      const p = byProject.get(r.project) || { name: r.project, cost: 0, output: 0 };
+      p.cost += r.cost;
+      p.output += r.output;
+      byProject.set(r.project, p);
+    }
     const daysOut = [...byDay.values()];
     return {
       days: daysOut,
@@ -746,12 +786,23 @@ class Collector {
         bm.cost += c;
       }
     }
+    let gone = 0; // tokens of today's deleted conversations
+    for (const r of this.deletedSpend()) {
+      if (r.day !== today) continue;
+      gone += r.tokens - r.output; // the output is added to the usage below
+      day.usage.output += r.output;
+      day.cost += r.cost;
+      const bm = (day.byModel[r.model] ||= { tokens: 0, output: 0, cost: 0 });
+      bm.tokens += r.tokens;
+      bm.output += r.output;
+      bm.cost += r.cost;
+    }
 
     return {
       at: now,
       claudeDir: CLAUDE_DIR,
       sessions,
-      today: { tokens: totalTokens(day.usage), output: day.usage.output, cost: day.cost, byModel: day.byModel },
+      today: { tokens: totalTokens(day.usage) + gone, output: day.usage.output, cost: day.cost, byModel: day.byModel },
     };
   }
 }

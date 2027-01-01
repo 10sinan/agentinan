@@ -101,7 +101,7 @@ Bütün özellikler: [kullanım kılavuzu](docs/KULLANIM.md).
 <details>
 <summary><b>Veri ve güvenlik</b></summary>
 
-Agentinan `~/.claude` altındaki dosyaları okur ve ağa kendisi bağlanmaz. Bir şeyi değiştirdiği yerler yalnızca sizin kullandığınız özelliklerdir: yeni oturum, Git işlemleri (push / pull ağa bağlanır), ad değiştirme, silme (çöp kutusuna, onayla) ve kullanım limitleri (`~/.claude/settings.json`'a yedek alarak). Ayrıntılar: [teknik ayrıntılar](docs/TEKNIK.md) ve [SECURITY.md](SECURITY.md).
+Agentinan `~/.claude` altındaki dosyaları okur ve ağa kendisi bağlanmaz. Bir şeyi değiştirdiği yerler yalnızca sizin kullandığınız özelliklerdir: yeni oturum, Git işlemleri (push / pull ağa bağlanır), ad değiştirme, silme (kalıcı, onayla) ve kullanım limitleri (`~/.claude/settings.json`'a yedek alarak). Ayrıntılar: [teknik ayrıntılar](docs/TEKNIK.md) ve [SECURITY.md](SECURITY.md).
 
 </details>
 

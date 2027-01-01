@@ -19,7 +19,7 @@ Okuduğu ve yazdığı şeyler:
 
 - `~/.claude/sessions/*.json` ve `~/.claude/projects/**.jsonl`: Claude Code'un yazdığı dosyalar. Agentinan bunları **güvenilmeyen girdi** sayar: pid ve oturum kimlikleri doğrulanır, ekrana basılan her değer kaçışlanır.
 - `~/.config/agentinan/`: kendi ayarları (`settings.json`) ve kapanışta kaydedilen oturum/terminal listesi. `xp/` klasörü (0700, dosyalar 0600) Sezon için XP kazandıran olayları tutar: kimlik, tür, zaman, proje adı ve yazılan dosyaların yolu; sohbet metni yoktur. Bir sohbet silinince buradaki satırları kalır. Okurken her satır doğrulanır.
-- Kullanıcının isteğiyle: `claude` süreçleri ve kabuklar başlatır, git komutları çalıştırır, sohbet dosyasını yeniden adlandırır ya da siler.
+- Kullanıcının isteğiyle: `claude` süreçleri ve kabuklar başlatır, git komutları çalıştırır, sohbet dosyasını yeniden adlandırır; onay isteyip bir oturumun `~/.claude` altında bıraktığı dosyaları kalıcı olarak siler.
 - Tinan (ana agent) açıksa oturumların son mesajlarını `claude -p` ile Claude'a gönderir. Bu metinler güvenilmeyen girdidir: çalıştırma araçsızdır, önerdiği görev yalnızca kullanıcı **Gönder** deyince, komut alabilen mevcut bir oturuma tek satır düz metin olarak gider.
 
 ## Alınan önlemler
@@ -33,7 +33,7 @@ Okuduğu ve yazdığı şeyler:
 - Ana işleme gelen her IPC çağrısı (`ipcMain.handle` ve `ipcMain.on`) tek bir yerde sarılır ve yalnızca yerel `renderer/index.html` sayfasının üst çerçevesinden kabul edilir (`src/ipc-guard.js`).
 - `settings:set` yalnızca izin verilen anahtarları ve geçerli tür/aralıktaki değerleri kabul eder (`src/settings-schema.js`).
 - `open-folder` yalnızca gerçek bir klasörü açar.
-- Sohbet silme ve yeniden adlandırma: yol sembolik bağlar çözüldükten sonra `projects/` altında kalmalı ve `.jsonl` ile bitmelidir.
+- Sohbet silme ve yeniden adlandırma: yol sembolik bağlar çözüldükten sonra `projects/` altında kalmalı ve `.jsonl` ile bitmelidir. Oturumun diğer klasörleri de yalnızca kendi üst klasörlerinin (`jobs/`, `file-history/`…) içindeyse silinir; sembolik bağın kendisi kaldırılır, gösterdiği yer değil.
 - Arayüzdeki HTML şablonlarında dışarıdan gelen her değer `esc()` ile kaçışlanır.
 - Hata ayıklama kancaları (`AGENTINAN_SHOT`, `AGENTINAN_EVAL`) paketlenmiş uygulamada çalışmaz.
 

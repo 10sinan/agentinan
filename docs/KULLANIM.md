@@ -64,7 +64,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 - Altta **Klasör**, **Not**, `--resume` (komutu kopyalar) ve **Sil**.
 - **Not:** Her oturum için ayrı bir not alanı; yazdıkça kaydedilir. Seçili metni ya da imlecin olduğu satırı tek tuşla gönderebilir ya da Bitince sırasına ekleyebilirsiniz.
 - **Ad değiştirme:** ✎ ile sohbetin adını değiştirebilirsiniz; ad Claude Code'un kendi listesinde (`/resume`) de görünür.
-- **Sil:** Önce onay ister, sonra oturumu kapatır ve sohbet dosyasını çöp kutusuna taşır.
+- **Sil / Oturumu kapat:** Önce sorar. **Kapat ve sil** oturumu kapatır; sohbeti, alt ajan kayıtlarını ve oturumun geçici dosyalarını tamamen siler. Çöp kutusuna gitmez, geri alınamaz. **Kapat ama sakla** yalnızca oturumu kapatır; sohbet **Eski sohbetten devam et** listesinde kalır. Proje klasörünüze ve worktree'lere dokunulmaz. Silinen sohbetin harcaması geçmişte kalır.
 - **Dar pencerede** (1200 px ve altı) kart incelir, yalnızca temel bilgileri ve simge düğmeleri gösterir; harita, seçili gezegen kartın altında kalmayacak kadar kayar.
 
 ## Oturum başlatma ve komut verme
@@ -73,7 +73,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 - **Eski sohbetten devam et:** **Yeni oturum** penceresindeki bu düğme, kapanmış sohbetleri en yenisi üstte listeler; ada, klasöre ve son isteğe göre aranır. Seçtiğiniz sohbet kaldığı yerden sürer. Liste üstteki profile göre süzülür. Klasörü silinmiş sohbetler soluk görünür ve devam ettirilemez. Claude Code eski kayıtları varsayılan olarak 30 gün sonra siler; silinenler listede olmaz.
 - **Terminal sekmesi:** Seçili oturumun terminali ve altında bir komut kutusu. Onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz. İlk kez açılan bir klasörün güven sorusu terminalde cevaplanır; o sırada **Onayla** kapalıdır.
 - **Proje klasörleri:** Listede aynı projenin oturumları tek klasör altında durur; başlığa tıklayınca açılıp kapanır, kapattıklarınız hatırlanır. Tek oturumu olan proje tek satırdır. Claude Code worktree'leri ana projenin altındadır. Kapalı klasör de içinde sizi bekleyen varsa **bekliyor**, iki oturum son 15 dakikada aynı dosyaya yazdıysa uyarı işareti gösterir. Yanındaki **+**, **Yeni oturum** penceresini o klasörle açar.
-- **Uyuyan oturumlar:** Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz; haritada soluk, **Uykuda** olarak kalır. Terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
+- **Uyuyan oturumlar:** Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz; haritada soluk, **Uykuda** olarak kalır. Terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Oturumu kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
 - **Güvenilmeyen klasör:** Daha önce hiç onaylanmamış bir klasör seçerseniz Claude'un "bu klasöre güveniyor musun" sorusu terminalde çıkar. Böyle bir oturum Agentinan kapanınca kapanır.
 - **Dışarıda açılan oturumlar:** VS Code'da ya da başka bir terminalde açılan oturumlar sadece izlenir. Kartlarındaki **Agentinan'a al** düğmesi oturumu orada kapatır ve aynı sohbeti Agentinan'da arka plan oturumu olarak sürdürür.
 

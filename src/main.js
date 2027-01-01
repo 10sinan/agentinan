@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { Collector, CLAUDE_DIR } = require('./collector');
 const { ClosedChats } = require('./closedchats');
+const { SpendLog } = require('./spendlog');
 const { XpTracker } = require('./xp');
 const { XpLedger } = require('./xpledger');
 const { Terminals, claudeBin, childEnv } = require('./terminals');
@@ -203,7 +204,8 @@ function notify(title, body, sessionId) {
   n.show();
 }
 
-const collector = new Collector();
+const spendLog = new SpendLog(path.join(app.getPath('userData'), 'deleted-spend.json')); // what deleted conversations had cost
+const collector = new Collector({ deletedSpend: () => spendLog.rows });
 const closedChats = new ClosedChats(path.join(CLAUDE_DIR, 'projects'));
 const toWindow = (ch, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send(ch, payload);
@@ -612,29 +614,35 @@ if (!app.requestSingleInstanceLock()) {
         return collector.chat(s.id, s.cwd, n);
       }),
     );
-    // Closes the session (if it is still running) and deletes its conversation for good.
+    // "Oturumu kapat" and "Sil": closes the session and deletes everything it left, or keeps its conversation.
+    // Asked here, in the main process, so the page can't skip it. → { cancelled } | { kept } | { deleted, left }
     ipcMain.handle(
       'session:delete',
       wrap(async (id) => {
         const s = liveSession(String(id));
-        // Asked here, in the main process, so the page can't skip it: names what goes and says where it goes.
-        const plan = collector.deletePlan(s.id, s.cwd);
         const { response } = await dialog.showMessageBox(win, {
           type: 'warning',
-          title: 'Sohbeti sil',
-          message: 'Oturum kapatılıp sohbeti çöp kutusuna taşınacak',
-          detail: `Dosya: ${plan.name}\nAlt-ajan kaydı: ${plan.subagents}\nKlasör: ${s.cwd}\n\nDosyalar çöp kutusuna taşınır; oradan geri alınabilir.`,
-          buttons: ['Vazgeç', 'Çöpe taşı'],
+          title: 'Oturumu kapat',
+          message: `"${s.name}" kapatılıp tamamen silinsin mi?`,
+          detail:
+            (s.status === 'busy' ? 'Claude şu an çalışıyor; yaptığı iş yarıda kalır.\n\n' : '') +
+            'Sohbet, alt ajan kayıtları ve oturumun geçici dosyaları silinir. Çöp kutusuna gitmez, geri alınamaz.\n' +
+            `Proje klasörüne dokunulmaz: ${s.cwd}`,
+          buttons: ['Vazgeç', 'Kapat ama sakla', 'Kapat ve sil'],
           defaultId: 0,
           cancelId: 0,
         });
-        if (response !== 1) return { cancelled: true };
+        if (response !== 1 && response !== 2) return { cancelled: true };
         if (s.jobId) forgetBg(s.jobId);
         if (s.control) terminals.stop(s.control);
-        else {
+        else if (s.pid) {
           try {
             process.kill(s.pid, 'SIGTERM');
           } catch {}
+        }
+        if (response === 1) {
+          setTimeout(poll, 500);
+          return { kept: true };
         }
         const alive = () => {
           if (!s.pid) return false; // a sleeping session has no process
@@ -646,10 +654,18 @@ if (!app.requestSingleInstanceLock()) {
           }
         };
         for (let i = 0; i < 30 && alive(); i++) await new Promise((r) => setTimeout(r, 200)); // it would rewrite the file while it lives
-        if (alive()) throw new Error('Oturum kapanmadı; sohbet silinmedi');
-        await collector.trashSession(s.id, s.cwd, (p) => shell.trashItem(p));
+        if (alive()) throw new Error('Oturum kapanmadı; hiçbir şey silinmedi');
+        pollXp(true); // its last events go to the XP ledger first
+        const spent = collector.spendOf(s.id, s.cwd);
+        const left = collector.purgeSession(s.id, s.cwd, s.jobId);
+        try {
+          spendLog.add(spent); // after the delete: were it to fail, the history would count the conversation twice
+        } catch (e) {
+          console.error('spending of a deleted conversation not saved', e);
+        }
+        cmdQueue.drop(s.id);
         setTimeout(poll, 300);
-        return true;
+        return { deleted: true, left };
       }),
     );
     // Moves a session opened outside Agentinan (VS Code, another terminal) here: its process is ended, then the

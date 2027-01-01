@@ -29,7 +29,7 @@ Agentinan'ın hangi dosyaları okuyup yazdığı, nasıl çalıştığı ve kodu
 
 **Yedek:** `~/.claude/settings.json` her değişmeden önce aynı klasöre `settings.json.bak-<zaman damgası>` olarak kopyalanır (son 5 yedek tutulur). Yazma başarısız olursa önceki içerik otomatik geri yüklenir. Yazma atomiktir (geçici dosyaya yazılır, sonra yeniden adlandırılır) ve yazılacak metin önce JSON olarak ayrıştırılıp doğrulanır. Dosya geçerli JSON değilse hiç dokunulmaz. Uygulamanın kendi dosyaları (`~/.config/agentinan/*.json` ve `xp/*.jsonl`) de aynı atomik yöntemle yazılır. XP dosyalarına yalnızca satır eklenir; okunamayan bir dosyanın üzerine yazılmaz. Elle geri dönmek için: `cp ~/.claude/settings.json.bak-<zaman damgası> ~/.claude/settings.json`.
 
-**Silme:** **Sil** düğmesi önce uygulamanın kendi onay penceresini gösterir (dosya adı ve alt-ajan kaydı sayısıyla). Onaylarsanız oturum kapatılır ve sohbet dosyası ile alt-ajan klasörü **çöp kutusuna** taşınır; kalıcı olarak silinmez. Çöp kutusu kullanılamıyorsa hiçbir şey silinmez ve hata gösterilir.
+**Silme:** **Sil** ve **Oturumu kapat** önce uygulamanın kendi onay penceresini gösterir. **Kapat ve sil** seçilirse oturum kapatılır ve sürecin bittiği görülünce `~/.claude` altında o oturuma ait olanlar **kalıcı olarak** silinir: sohbet dosyası ve alt ajan klasörü (`projects/`), `file-history/`, `session-env/`, `tasks/` ve arka plan oturumunun geçici dosyaları (`jobs/<iş>`). Çöp kutusuna gitmez. Oturum kapanmazsa hiçbir şey silinmez; silinemeyen bir klasör kalırsa adı gösterilir. Proje klasörüne, worktree'lere ve Claude Code'un ortak komut geçmişine (`history.jsonl`) dokunulmaz. Harcama geçmişi bozulmasın diye sohbetin günlük toplamları (gün, model, proje, token, tutar; metin ve kimlik yok) `~/.config/agentinan/deleted-spend.json` dosyasına eklenir.
 
 **Komutlar:** Dışarıda çalıştırılan her şey (`claude`, `git`) argüman dizisiyle başlatılır, hiçbir zaman kabuk komutu olarak birleştirilmez; oturum ve iş kimlikleri `[A-Za-z0-9_-]` ile doğrulanır. Arayüz penceresi `sandbox`, `contextIsolation` ve sıkı bir Content-Security-Policy ile çalışır; yeni pencere, gezinme, `<webview>` ve izin istekleri reddedilir. Ayrıntılar için [SECURITY.md](../SECURITY.md).
 
@@ -42,7 +42,7 @@ Dışarıya dokunduğu yerler sadece sizin açtığınız özelliklerdir:
 - **Git sekmesi** commit, push, pull ve fetch yapar; bunlar `git` programını çalıştırır, push / pull / fetch ağa bağlanır.
 - **Yeni oturum** Claude Code başlatır.
 - **Tinan** (ana agent) açılırsa bir oturum bitince ya da siz yazınca `claude -p` çalıştırır. Claude'a giden veri: sürmekte olan, son 1 dakikada çalışmış ve yeni biten oturumların adı, proje adı, durumu, son isteği, son cevabı (en çok 1500 karakter), son araç çağrılarının kısa adı ve değişen dosyaların adı; görev verilebilecek diğer oturumların kimliği, adı, projesi ve durumu; Tinan'la son birkaç mesajınız. Çalıştırma araçsızdır (`--tools ""`), hook, eklenti, `CLAUDE.md` ve MCP yüklemez (`--safe-mode`, `--strict-mcp-config`) ve sohbet kaydı bırakmaz (`--no-session-persistence`). İstem komut satırına değil stdin'e yazılır.
-- **Ad değiştirme** sohbet dosyasının sonuna bir başlık kaydı ekler; **Sil**, onay istedikten sonra sohbet dosyasını çöp kutusuna taşır.
+- **Ad değiştirme** sohbet dosyasının sonuna bir başlık kaydı ekler; **Sil** ve **Oturumu kapat**, onay istedikten sonra oturumun bıraktığı dosyaları kalıcı olarak siler.
 
 Okunan dosyalar:
 
@@ -100,6 +100,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |
 | [src/closedchats.js](../src/closedchats.js) | Kapanmış sohbetlerin listesi (dosyaların yalnızca başı ve sonu okunur) |
+| [src/spendlog.js](../src/spendlog.js) | Silinen sohbetlerin günlük harcama toplamları |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/cleared.js](../src/cleared.js) | `/clear` sonrası kimliği değişen oturumu tanır; sırası ve notu yeni kimliğe taşınır |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
