@@ -13,6 +13,8 @@ const pty = require('@lydell/node-pty');
 const { withoutParentVars } = require('./childenv');
 const { promptLine } = require('./promptline');
 const { endPtys } = require('./ptyend');
+const { CLAUDE_DIR } = require('./collector');
+const { atPrompt } = require('./cmdqueue');
 
 const MAX_BUFFER = 400 * 1024; // scrollback kept per terminal, replayed when the page reloads
 
@@ -39,6 +41,16 @@ function isTrusted(cwd) {
   try {
     const cfg = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude.json'), 'utf8'));
     return !!cfg.projects?.[cwd]?.hasTrustDialogAccepted;
+  } catch {
+    return false;
+  }
+}
+
+// Is the interactive claude with this pid waiting for a prompt? Claude Code writes sessions/<pid>.json only after the
+// folder's trust question is answered, and its status is "waiting" while any other question is open.
+function sessionReady(pid) {
+  try {
+    return atPrompt(JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, 'sessions', `${pid}.json`), 'utf8')).status);
   } catch {
     return false;
   }
@@ -203,19 +215,25 @@ class Terminals {
     return key;
   }
 
-  // Types the first prompt once Claude Code's input box has appeared (its "❯" marker), not before.
+  // Types the first prompt once Claude Code's input box has appeared (its "❯" marker), not before. The questions of a new
+  // folder have that marker too, so there (needsTrust) the session itself has to be ready, for two checks in a row: the
+  // input box is drawn just after the record. How long you take to answer doesn't count towards the time limit.
   queuePrompt(t, prompt, needsTrust) {
-    let sent = false;
-    const started = Date.now();
+    let started = Date.now();
+    let ready = !needsTrust;
     const tick = setInterval(() => {
-      if (sent || !this.terms.has(t.key) || Date.now() - started > 120_000) return clearInterval(tick);
-      const tail = t.buffer.slice(-4000);
-      if (needsTrust && /trust/i.test(tail) && !/❯\s*Try/.test(tail)) return; // still on the trust question
-      if (/❯/.test(tail)) {
-        sent = true;
+      if (!this.terms.has(t.key)) return clearInterval(tick);
+      if (needsTrust && !sessionReady(t.proc.pid)) {
+        ready = false;
+        started = Date.now();
+        return;
+      }
+      if (Date.now() - started > 120_000) return clearInterval(tick);
+      if (ready && /❯/.test(t.buffer.slice(-4000))) {
         clearInterval(tick);
         setTimeout(() => this.sendLine(t.key, prompt), 600);
       }
+      ready = true;
     }, 500);
   }
 
