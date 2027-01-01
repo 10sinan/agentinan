@@ -99,6 +99,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/strange.js](../renderer/strange.js), [renderer/strange3d.mjs](../renderer/strange3d.mjs), [renderer/strangebodies.js](../renderer/strangebodies.js) | Gizli unvanların garip olayları: zamanlama ve hareket, haritadaki nesneler, Sezon'daki gök cisimleri |
 | [renderer/chat.js](../renderer/chat.js) | Sohbet sekmesi |
 | [src/mainagent.js](../src/mainagent.js), [renderer/mainagent.js](../renderer/mainagent.js) | Tinan (ana agent): Claude'a verilen özet, çalıştırma, görev önerileri; Sohbet'in sol yarısı |
+| [src/closedchats.js](../src/closedchats.js) | Kapanmış sohbetlerin listesi (dosyaların yalnızca başı ve sonu okunur) |
 | [src/cmdqueue.js](../src/cmdqueue.js) | Bitince sırası |
 | [src/cleared.js](../src/cleared.js) | `/clear` sonrası kimliği değişen oturumu tanır; sırası ve notu yeni kimliğe taşınır |
 | [src/shells.js](../src/shells.js), [renderer/dock.js](../renderer/dock.js) | Terminal çekmecesi |
@@ -113,6 +114,7 @@ Node'un yerleşik `node:test`'i kullanılır, ek bağımlılık yoktur. Testler 
 | [renderer/css/](../renderer/css) | Stiller, `index.html`'deki yükleme sırasıyla: `base` (renkler, cam), `shell` (üst çubuk, sekmeler, bölünmüş ekran), `controls` (terminal çekmecesi, düğmeler), `map`, `terminal`, `settings` (ayarlar, pencereler, bildirimler), `git`, `usage` (tema seçici, zorlanma, profiller, limitler, harcama), `chat`, `xp` |
 | [renderer/starlogo.js](../renderer/starlogo.js) | Sol üstteki yıldız: oturumların durumunu sekiz noktada gösterir, tıklayınca bekleyen oturuma götürür |
 | [renderer/termlist.js](../renderer/termlist.js) | Terminal listesi: oturumları proje klasörüne göre gruplar, aynı dosyaya yazanları bulur |
+| [renderer/chatsearch.js](../renderer/chatsearch.js) | "Eski sohbetten devam et" penceresinin araması |
 | [renderer/profiles.js](../renderer/profiles.js) | Profiller: oturumun klasörüne göre profilini bulur, sekmelere giden anlık görüntüyü seçili profile göre süzer |
 | [renderer/orbit3d.js](../renderer/orbit3d.js) | 3D yörünge haritası (three.js) |
 | [renderer/orbits.mjs](../renderer/orbits.mjs) | Haritadaki yerleşim: iç yörüngeler ve duranların dış halkası |

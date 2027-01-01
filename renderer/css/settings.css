@@ -219,6 +219,72 @@
   gap: 8px;
 }
 
+/* "Eski sohbetten devam et" */
+.chats-box {
+  width: 560px;
+}
+.chats-list {
+  height: min(420px, 50vh); /* fixed: the box keeps its size while you search */
+  margin-top: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.old-chat {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.old-chat:hover:not(:disabled),
+.old-chat:focus-visible {
+  background: var(--glass-hover);
+  border-color: var(--edge);
+  outline: none;
+}
+.old-chat:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.oc-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.oc-top b,
+.oc-last {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oc-proj,
+.oc-ago {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+}
+.oc-ago {
+  margin-left: auto;
+}
+.oc-last {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.oc-none {
+  margin: auto;
+  color: var(--text-3);
+}
+
 /* ---------- toast ---------- */
 .toast {
   position: fixed;
