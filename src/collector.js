@@ -319,7 +319,7 @@ class Transcript {
   user(j, ts) {
     const m = j.message || {};
     if (Array.isArray(m.content)) for (const c of m.content) if (c.type === 'tool_result') this.pending.delete(c.tool_use_id);
-    if (j.isMeta || j.isSidechain) return;
+    if (j.isMeta || j.isSidechain || j.isCompactSummary) return; // the summary /compact writes is not something you typed
     this.mark(ts);
     this.prompt(promptText(m.content), ts);
   }

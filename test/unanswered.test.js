@@ -29,3 +29,9 @@ test('unanswered: an error notice is an answer, a subagent reply is not', () => 
   assert.strictEqual(after(user('go'), reply(text('API Error'), '<synthetic>')), false);
   assert.strictEqual(after(user('go'), { ...reply(text('sub')), isSidechain: true }), true);
 });
+
+test('unanswered: the summary /compact writes is not a prompt', () => {
+  const summary = user('This session is being continued from a previous conversation', { isCompactSummary: true });
+  assert.strictEqual(after(user('go'), reply(text('done')), summary), false, 'the queue goes on after a queued /compact');
+  assert.strictEqual(after(user('go'), summary), true, 'compacted before any reply');
+});
