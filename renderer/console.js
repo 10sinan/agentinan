@@ -347,7 +347,67 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('newForm').requestSubmit();
   });
 
-  // a session that was just moved here (Agentinan'a al): show its terminal as soon as it exists
+  // ---------- "Eski sohbetten devam et": the conversations that are not open anywhere ----------
+  const chatsModal = $('chatsModal');
+  const find = $('chatsFind');
+  const chatsErr = $('chatsErr');
+  let chats = null; // null while they are being read
+  let resuming = false;
+
+  function drawChats() {
+    const shown = window.searchChats(chats || [], find.value);
+    $('chatsList').innerHTML =
+      shown
+        .map(
+          (c) => `<button type="button" class="old-chat" data-id="${D.esc(c.id)}" title="${D.esc(c.cwd)}"${c.gone || resuming ? ' disabled' : ''}>
+            <span class="oc-top"><b>${D.esc(c.name)}</b>${c.name === c.project ? '' : `<span class="oc-proj">${D.esc(c.project)}</span>`}<span class="oc-ago">${D.ago(c.at)}</span></span>
+            <span class="oc-last">${c.gone ? 'Klasörü silinmiş, devam ettirilemez' : D.esc(c.lastPrompt)}</span>
+          </button>`,
+        )
+        .join('') || `<p class="oc-none">${!chats ? 'Okunuyor…' : chats.length ? 'Aramaya uyan sohbet yok.' : 'Kapanmış sohbet yok.'}</p>`;
+  }
+  async function openChats() {
+    closeModal();
+    const st = D.settings();
+    const prof = (st.profiles || []).find((p) => p.id === st.profile);
+    const where = prof ? `${prof.name} profilindeki kapanmış` : st.profile === window.profiles.GENEL ? 'Hiçbir profilde olmayan kapanmış' : 'Kapanmış';
+    $('chatsSub').textContent = `${where} sohbetler, en yenisi üstte.`;
+    chats = null;
+    resuming = false;
+    find.value = '';
+    chatsErr.textContent = '';
+    drawChats();
+    chatsModal.hidden = false;
+    find.focus();
+    const r = await api.closedChats();
+    if (!r || r.error) chatsErr.textContent = 'Okunamadı: ' + ((r && r.error) || 'bilinmeyen hata');
+    chats = window.profiles.filterSnapshot({ sessions: (r && r.data) || [] }, st.profiles, st.profile).sessions;
+    drawChats();
+  }
+  const closeChats = () => (chatsModal.hidden = true);
+  $('newOld').onclick = openChats;
+  $('chatsCancel').onclick = closeChats;
+  find.addEventListener('input', drawChats);
+  chatsModal.addEventListener('click', (e) => e.target === chatsModal && closeChats());
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && !chatsModal.hidden && closeChats());
+  $('chatsList').addEventListener('click', async (e) => {
+    const id = e.target.closest('.old-chat')?.dataset.id;
+    if (!id || resuming) return;
+    resuming = true;
+    chatsErr.textContent = '';
+    drawChats();
+    const r = await api.resumeChat(id);
+    resuming = false;
+    if (!r || r.error) {
+      chatsErr.textContent = 'Devam ettirilemedi: ' + ((r && r.error) || 'bilinmeyen hata');
+      return drawChats();
+    }
+    closeChats();
+    if (r.data.note === 'copy') D.toast('Sohbet başka bir yerde açıkmış; bir kopyası başlatıldı');
+    window.dispatchEvent(new CustomEvent('dash:opened', { detail: r.data.key }));
+  });
+
+  // a session that was just moved here (Agentinan'a al) or an old chat that goes on: show its terminal as soon as it exists
   window.addEventListener('dash:opened', (e) => {
     pendingKey = e.detail;
     current = e.detail;

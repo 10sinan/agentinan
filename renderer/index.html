@@ -361,10 +361,23 @@
         <textarea id="newPrompt" rows="3" placeholder="örn. bu projedeki testleri çalıştır ve hataları düzelt"></textarea>
         <div class="modal-err" id="newErr"></div>
         <div class="modal-actions">
+          <button type="button" class="btn ghost" id="newOld"><i data-icon="history"></i>Eski sohbetten devam et</button>
+          <span class="spacer"></span>
           <button type="button" class="btn ghost" id="newCancel">İptal</button>
           <button type="submit" class="btn primary" id="newGo">Başlat</button>
         </div>
       </form>
+    </div>
+
+    <div class="modal" id="chatsModal" hidden>
+      <div class="modal-box glass chats-box">
+        <h2>Eski sohbetten devam et</h2>
+        <p class="modal-sub" id="chatsSub"></p>
+        <input id="chatsFind" type="search" placeholder="Ad, klasör ya da son istekte ara" aria-label="Sohbetlerde ara" />
+        <div class="chats-list" id="chatsList"></div>
+        <div class="modal-err" id="chatsErr"></div>
+        <div class="modal-actions"><button type="button" class="btn ghost" id="chatsCancel">İptal</button></div>
+      </div>
     </div>
 
     <!-- what to do with a planet dropped on the sun or on another planet (app.js) -->
@@ -407,6 +420,7 @@
     <script src="app.js"></script>
     <script src="starlogo.js"></script>
     <script src="termlist.js"></script>
+    <script src="chatsearch.js"></script>
     <script src="console.js"></script>
     <script src="dock.js"></script>
     <script src="chat.js"></script>

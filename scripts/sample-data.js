@@ -472,6 +472,12 @@ if [ "$1" = -p ]; then
   printf '{"is_error":false,"total_cost_usd":0.013,"structured_output":{"reply":"%s","tasks":[%s]}}' "$DEMO_REPLY" "$tasks"
   exit 0
 fi
+# an old chat that goes on: registered under a process that lives as long as the demo, the app itself
+if [ "$1" = --bg ] && [ "$2" = --resume ]; then
+  printf '{"pid":%s,"sessionId":"%s","cwd":"%s","status":"idle","kind":"bg","jobId":"%s"}' "$PPID" "$3" "$PWD" "\${3:0:8}" > "$CLAUDE_CONFIG_DIR/sessions/$PPID.json"
+  echo "backgrounded · \${3:0:8}"
+  exit 0
+fi
 [ "$1" = attach ] || exit 0
 f="$HOME/.demo/screen-$2.txt"
 [ -f "$f" ] || exit 0

@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, Notification, shell, clipboard, Menu, dialo
 const fs = require('fs');
 const path = require('path');
 const { Collector, CLAUDE_DIR } = require('./collector');
+const { ClosedChats } = require('./closedchats');
 const { XpTracker } = require('./xp');
 const { XpLedger } = require('./xpledger');
 const { Terminals, claudeBin, childEnv } = require('./terminals');
@@ -203,6 +204,7 @@ function notify(title, body, sessionId) {
 }
 
 const collector = new Collector();
+const closedChats = new ClosedChats(path.join(CLAUDE_DIR, 'projects'));
 const toWindow = (ch, payload) => {
   if (win && !win.isDestroyed()) win.webContents.send(ch, payload);
 };
@@ -687,6 +689,29 @@ if (!app.requestSingleInstanceLock()) {
         for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 200));
         if (alive()) throw new Error('Oturum kapanmadı; taşınmadı');
         const r = await terminals.adopt(s.id, s.cwd);
+        setTimeout(poll, 800);
+        return r;
+      }),
+    );
+    // Conversations that are not open anywhere, and going on with one of them ("Eski sohbetten devam et").
+    const openIds = () => new Set((lastSnap?.sessions || []).map((s) => s.id));
+    ipcMain.handle(
+      'chats:closed',
+      wrap(() => {
+        poll(); // a session closed a moment ago is already in the list
+        return closedChats.list(openIds());
+      }),
+    );
+    ipcMain.handle(
+      'chats:resume',
+      wrap(async (id) => {
+        poll();
+        if (openIds().has(String(id))) throw new Error('Bu sohbet zaten açık');
+        const c = closedChats.list().find((x) => x.id === String(id)); // the folder comes from the transcript, not from the page
+        if (!c) throw new Error('Sohbet bulunamadı');
+        if (c.gone) throw new Error('Sohbetin klasörü silinmiş');
+        const r = await terminals.adopt(c.id, c.cwd);
+        if (r.kind === 'bg') bgForgotten.delete(r.key.slice(3)); // closed earlier in this run: it comes back under the same job id
         setTimeout(poll, 800);
         return r;
       }),

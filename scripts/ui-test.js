@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawn } = require('child_process');
-const { build, cleanup, appEnv, SESSIONS, ROOT, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
+const { build, cleanup, appEnv, SESSIONS, ROOT, HOME, CLAUDE, PROJECTS, DATA, REPO, ELECTRON } = require('./sample-data');
 const { score } = require('../src/xp');
 
 const MAP = !process.argv.includes('--no-map');
@@ -527,6 +527,51 @@ async function checks({ map, sessions, usta }) {
     pick('tumu');
     await until(() => names(D.snap().sessions) === all, 'all sessions in the snapshot');
   });
+  await check('an old chat is found, and goes on in the Terminal', async () => {
+    const rows = () => [...document.querySelectorAll('#chatsList .old-chat')];
+    const open = async () => {
+      window.openNewSession();
+      $('newOld').click();
+      await until(() => rows().length, 'the list of old chats');
+    };
+    const search = (q) => {
+      $('chatsFind').value = q;
+      $('chatsFind').dispatchEvent(new Event('input'));
+    };
+    await open();
+    equal(visible($('newModal')), false, 'the new session dialog');
+    equal(document.activeElement, $('chatsFind'), 'the keyboard is in the search');
+    const openNames = new Set(D.fullSnap().sessions.map((s) => s.id));
+    if (rows().some((r) => openNames.has(r.dataset.id))) throw new Error('an open session is listed as an old chat');
+    search('<b>ESKI');
+    equal(texts('#chatsList .oc-top b'), '<b>Eski</b> sohbet', 'found by its name, which is shown as text');
+    search('silinen');
+    equal(rows().length === 1 && rows()[0].disabled, true, 'a chat whose folder is gone is off');
+    search('böyle bir sohbet yok');
+    equal(rows().length, 0, 'rows');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    equal(visible($('chatsModal')), false, 'the dialog after Esc');
+
+    pick('shop');
+    await until(() => D.settings().profile === 'shop', 'the profile');
+    await open();
+    search('eski');
+    equal(rows().length, 0, "another profile's chats");
+    $('chatsCancel').click();
+    pick('tumu');
+    await until(() => D.settings().profile === 'tumu', 'Tümü');
+
+    await open();
+    search('eski');
+    rows()[0].click();
+    await until(() => !visible($('chatsModal')), 'the dialog closes');
+    equal(D.tab(), 'terminal', 'active tab');
+    await until(() => D.fullSnap().sessions.find((s) => s.id === D.selected())?.name === '<b>Eski</b> sohbet', 'the chat is open and selected');
+    await open();
+    search('eski');
+    equal(rows().length, 0, 'an open chat in the list');
+    $('chatsCancel').click();
+  });
   // last: the made-up session stays in the list as "Yeni oturum"
   await check('Terminal: Onayla is off while a new folder\'s trust question is open', async () => {
     window.dispatchEvent(new CustomEvent('dash:opened', { detail: 'own:1' }));
@@ -550,6 +595,16 @@ async function run() {
     { id: 'empty', name: 'Boş', color: '#9aa5b1', dirs: [path.join(PROJECTS, 'nothing-here')] },
   ];
   fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), profiles, profile: 'tumu' }));
+
+  // two closed chats: one that can go on, one whose folder is gone
+  const weather = path.join(PROJECTS, 'weather-app');
+  fs.writeFileSync(path.join(HOME, '.claude.json'), JSON.stringify({ projects: { [weather]: { hasTrustDialogAccepted: true } } }));
+  for (const [id, cwd, customTitle] of [['01dcha70-0000', weather, '<b>Eski</b> sohbet'], ['601e0000-0000', path.join(PROJECTS, 'silinen'), 'Taslak']]) {
+    const dir = path.join(CLAUDE, 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'));
+    fs.mkdirSync(dir, { recursive: true });
+    const records = [{ type: 'user', cwd, entrypoint: 'cli', timestamp: new Date(Date.now() - 86_400_000).toISOString(), message: { role: 'user', content: 'rüzgâr hızını ekle' } }, { type: 'custom-title', customTitle }];
+    fs.writeFileSync(path.join(dir, `${id}.jsonl`), records.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  }
 
   // "shell": the status of a session with a command running in the background
   const blog = SESSIONS.find((s) => s.project === 'blog');
