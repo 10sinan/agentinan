@@ -1,6 +1,7 @@
 // "Bitince gönder": commands waiting for a session to finish what it is doing. When a session Agentinan drives goes
 // from busy to its prompt, the first command in its queue is sent as a new prompt; the next one waits for the next finish.
-// A session that stops to ask something (waiting) gets nothing: the question comes first.
+// A session that stops to ask something (waiting) gets nothing: the question comes first. Nor does one the user stopped
+// with Esc: its queue goes on after the next turn that ends by itself.
 // While the plan's limit is used up nothing goes out; after the reset the sessions at their prompt get their next command.
 // The queues are kept in a file, so they survive a restart of Agentinan (resumed sessions keep their id).
 const fs = require('fs');
@@ -12,7 +13,7 @@ const MAX_ITEMS = 10; // per session
 const MAX_LEN = MAX_PROMPT; // per command, like the command box
 const MAX_SESSIONS = 50;
 const MAX_TRIES = 2; // to type one command
-const SETTLE_MS = 1000; // Claude Code writes the end of a turn (a limit error, say) to the transcript just after the status
+const SETTLE_MS = 1000; // Claude Code writes the end of a turn (a limit error, an Esc) to the transcript just after the status
 
 // Claude's turn is over and it can take a prompt. "shell" is Claude Code's status for a session whose turn has ended while
 // a command it started in the background (a dev server, say) still runs; that may never end, so it can't be waited for.
@@ -150,9 +151,10 @@ class CommandQueue {
       // limits no longer followed (or unreadable for a moment) is not a reset: wait for a finish, as without limits
       if (done || (limits?.enabled && this.paused.has(s.id))) this.owed.add(s.id);
       if (!this.owed.has(s.id)) continue;
-      if (limits?.enabled && now - (s.statusSince || 0) < SETTLE_MS) continue; // look for a limit error once more first
+      if (now - (s.statusSince || 0) < SETTLE_MS) continue; // look for a limit error or an Esc once more first
       this.owed.delete(s.id);
       this.paused.delete(s.id);
+      if (s.unanswered) continue; // stopped with Esc
       const text = list.shift();
       if (CLEAR.test(text)) this.clearing.add(s.id);
       out.push({ id: s.id, control: s.control, text });

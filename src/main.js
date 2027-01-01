@@ -540,7 +540,8 @@ if (!app.requestSingleInstanceLock()) {
       const s = lastSnap && lastSnap.sessions.find((x) => x.id === id);
       if (!s || !s.control) throw new Error('Bu oturuma komut gönderilemez');
       if (!promptLine(text)) throw new Error('Komut boş');
-      if (atPrompt(s.status) && !s.dormant && !cmdQueue.list(id).length) {
+      // after an Esc the queue waits for a finished turn: this command starts one, so it goes ahead of the queue
+      if (atPrompt(s.status) && !s.dormant && (s.unanswered || !cmdQueue.list(id).length)) {
         if (!terminals.sendLine(s.control, text)) throw new Error('Komut gönderilemedi');
         return { sent: true };
       }
