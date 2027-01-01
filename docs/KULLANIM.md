@@ -70,7 +70,7 @@ Bir gezegene tıklayınca o oturumun kartı açılır:
 ## Oturum başlatma ve komut verme
 
 - **Yeni oturum:** Üst çubuktaki **Yeni oturum** ile bir klasörde Claude başlatırsınız. Bunlar Claude Code'un arka plan oturumlarıdır (`claude --bg`): Agentinan kapansa da çalışmaya devam ederler, tekrar açınca yeniden bağlanılır.
-- **Terminal sekmesi:** Seçili oturumun terminali ve altında bir komut kutusu. Onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz.
+- **Terminal sekmesi:** Seçili oturumun terminali ve altında bir komut kutusu. Onay sorularını **✓ Onayla** ya da **✕ Reddet / Durdur** ile cevaplayabilirsiniz. İlk kez açılan bir klasörün güven sorusu terminalde cevaplanır; o sırada **Onayla** kapalıdır.
 - **Proje klasörleri:** Listede aynı projenin oturumları tek klasör altında durur; başlığa tıklayınca açılıp kapanır, kapattıklarınız hatırlanır. Tek oturumu olan proje tek satırdır. Claude Code worktree'leri ana projenin altındadır. Kapalı klasör de içinde sizi bekleyen varsa **bekliyor**, iki oturum son 15 dakikada aynı dosyaya yazdıysa uyarı işareti gösterir. Yanındaki **+**, **Yeni oturum** penceresini o klasörle açar.
 - **Uyuyan oturumlar:** Bilgisayar kapanınca ya da Claude Code uzun süre boşta kalan bir oturumu kapatınca oturum kaybolmaz; haritada soluk, **Uykuda** olarak kalır. Terminalini açınca ya da komut yazınca kaldığı yerden uyanır (`claude attach`). **Kapat** ya da **Sil** ile kapatılan oturum listeden çıkar.
 - **Güvenilmeyen klasör:** Daha önce hiç onaylanmamış bir klasör seçerseniz Claude'un "bu klasöre güveniyor musun" sorusu terminalde çıkar. Böyle bir oturum Agentinan kapanınca kapanır.
