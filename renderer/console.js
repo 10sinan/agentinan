@@ -222,6 +222,10 @@
     const t = ensure(key, retry === true);
     for (const x of terms.values()) x.el.style.display = x === t ? 'block' : 'none';
     const s = list.find((x) => x.control === key);
+    const own = key.startsWith('own:');
+    // Claude Code lists a session only after its folder's trust question is answered. That question starts on "No, exit",
+    // so Enter would close the session: it is answered in the terminal.
+    $('conApprove').disabled = own && !s;
     if (D.pickerOpen($('conTitle'))) return; // an open model menu would close on redraw
     $('conTitle').innerHTML = s
       ? `<i class="sdot ${D.statusClass(s.status)}"></i><b>${D.esc(s.name)}</b><span class="pill ${D.statusClass(s.status)}">${D.LABELS[s.status] || D.esc(s.status)}${
@@ -229,7 +233,6 @@
         }</span>${D.modelPicker(s)}`
       : `<i class="sdot busy"></i><b>Yeni oturum</b><span class="pill busy">Başlıyor…</span>`;
     // one line, whatever it says (.con-note): another height would resize Claude's pty
-    const own = key.startsWith('own:');
     const clash = !own && s && clashMap.get(s.id);
     const where = s ? s.cwd + ' · ' : '';
     const note = own

@@ -527,6 +527,15 @@ async function checks({ map, sessions, usta }) {
     pick('tumu');
     await until(() => names(D.snap().sessions) === all, 'all sessions in the snapshot');
   });
+  // last: the made-up session stays in the list as "Yeni oturum"
+  await check('Terminal: Onayla is off while a new folder\'s trust question is open', async () => {
+    window.dispatchEvent(new CustomEvent('dash:opened', { detail: 'own:1' }));
+    equal(visible($('conApprove')), true, 'the button is shown');
+    equal($('conApprove').disabled, true, 'Onayla off');
+    equal($('conReject').disabled, false, 'Reddet off');
+    D.select(D.snap().sessions.find((s) => s.name === waiting.name).id);
+    equal($('conApprove').disabled, false, 'Onayla off for a session that asks for permission');
+  });
   return results;
 }
 
