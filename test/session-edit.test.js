@@ -139,3 +139,17 @@ test('purgeSession: a session without a conversation, bad ids, and a transcript 
   assert.throws(() => c.purgeSession(SID, cwd, 'aaaa'), /bulunamadı/);
   assert.ok(fs.existsSync(job), 'nothing is deleted then');
 });
+
+test('jobOf: only the job whose record names the conversation, and never one that is open', () => {
+  const job = (name, sessionId) => {
+    fs.mkdirSync(path.join(home, 'jobs', name), { recursive: true });
+    fs.writeFileSync(path.join(home, 'jobs', name, 'state.json'), JSON.stringify({ sessionId }));
+  };
+  job('bbbb', 'bbbb-old');
+  job('cccc', 'cccc-after-clear'); // started as cccc-old
+  const c = new Collector();
+  assert.strictEqual(c.jobOf('bbbb-old'), 'bbbb');
+  assert.strictEqual(c.jobOf('bbbb-old', new Set(['bbbb'])), null);
+  assert.strictEqual(c.jobOf('cccc-old'), null);
+  assert.strictEqual(c.jobOf('unknown'), null);
+});
