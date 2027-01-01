@@ -547,6 +547,10 @@ async function checks({ map, sessions, usta }) {
     equal(texts('#chatsList .oc-top b'), '<b>Eski</b> sohbet', 'found by its name, which is shown as text');
     search('silinen');
     equal(rows().length === 1 && rows()[0].disabled, true, 'a chat whose folder is gone is off');
+    document.querySelector('#chatsList .oc-del').click(); // run() answers the question with its last button
+    await until(() => rows().length === 0, 'the chat is deleted');
+    equal($('chatsErr').textContent, '', 'the error line');
+    if ((await window.agentinan.closedChats()).data.some((c) => c.name === 'Taslak')) throw new Error('the deleted chat is still on disk');
     search('böyle bir sohbet yok');
     equal(rows().length, 0, 'rows');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -618,7 +622,10 @@ async function run() {
     AGENTINAN_SHOT: process.env.UI_SHOT ? path.resolve(process.env.UI_SHOT) : path.join(ROOT, 'ui-test.png'),
     AGENTINAN_EVAL: `(${checks})(${JSON.stringify({ map: MAP, sessions, usta })})`,
   });
-  const child = spawn(ELECTRON, ['.'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // a native dialog can't be clicked from the page
+  const answers = path.join(ROOT, 'answers.js');
+  fs.writeFileSync(answers, "require('electron').dialog.showMessageBox = async (_w, o) => ({ response: o.buttons.length - 1 });");
+  const child = spawn(ELECTRON, ['-r', answers, '.'], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   let err = '';
   child.stdout.on('data', (d) => (out += d));

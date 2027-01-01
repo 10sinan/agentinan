@@ -614,6 +614,19 @@ if (!app.requestSingleInstanceLock()) {
         return collector.chat(s.id, s.cwd, n);
       }),
     );
+    // Deletes everything a closed session left. Returns the names of what could not be removed.
+    const purge = (id, cwd, jobId) => {
+      pollXp(true); // its last events go to the XP ledger first
+      const spent = collector.spendOf(id, cwd);
+      const left = collector.purgeSession(id, cwd, jobId);
+      try {
+        spendLog.add(spent); // after the delete: were it to fail, the history would count the conversation twice
+      } catch (e) {
+        console.error('spending of a deleted conversation not saved', e);
+      }
+      cmdQueue.drop(id);
+      return left;
+    };
     // "Oturumu kapat" and "Sil": closes the session and deletes everything it left, or keeps its conversation.
     // Asked here, in the main process, so the page can't skip it. → { cancelled } | { kept } | { deleted, left }
     ipcMain.handle(
@@ -655,15 +668,7 @@ if (!app.requestSingleInstanceLock()) {
         };
         for (let i = 0; i < 30 && alive(); i++) await new Promise((r) => setTimeout(r, 200)); // it would rewrite the file while it lives
         if (alive()) throw new Error('Oturum kapanmadı; hiçbir şey silinmedi');
-        pollXp(true); // its last events go to the XP ledger first
-        const spent = collector.spendOf(s.id, s.cwd);
-        const left = collector.purgeSession(s.id, s.cwd, s.jobId);
-        try {
-          spendLog.add(spent); // after the delete: were it to fail, the history would count the conversation twice
-        } catch (e) {
-          console.error('spending of a deleted conversation not saved', e);
-        }
-        cmdQueue.drop(s.id);
+        const left = purge(s.id, s.cwd, s.jobId);
         setTimeout(poll, 300);
         return { deleted: true, left };
       }),
@@ -730,6 +735,33 @@ if (!app.requestSingleInstanceLock()) {
         if (r.kind === 'bg') bgForgotten.delete(r.key.slice(3)); // closed earlier in this run: it comes back under the same job id
         setTimeout(poll, 800);
         return r;
+      }),
+    );
+    // Asks in the main process, like session:delete. → { cancelled } | { deleted, left }
+    ipcMain.handle(
+      'chats:delete',
+      wrap(async (id) => {
+        const find = () => {
+          poll();
+          if (openIds().has(String(id))) throw new Error('Bu sohbet açık; önce oturumu kapat');
+          const c = closedChats.list().find((x) => x.id === String(id));
+          if (!c) throw new Error('Sohbet bulunamadı');
+          return c;
+        };
+        const c = find();
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'warning',
+          title: 'Sohbeti sil',
+          message: `"${c.name}" tamamen silinsin mi?`,
+          detail: `Sohbet, alt ajan kayıtları ve geçici dosyaları silinir. Çöp kutusuna gitmez, geri alınamaz.\nProje klasörüne dokunulmaz: ${c.cwd}`,
+          buttons: ['Vazgeç', 'Sil'],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        if (response !== 1) return { cancelled: true };
+        find(); // it may have been opened while the question was on screen
+        const openJobs = new Set(lastSnap.sessions.map((s) => s.jobId).filter(Boolean));
+        return { deleted: true, left: purge(c.id, c.cwd, collector.jobOf(c.id, openJobs)) };
       }),
     );
     ipcMain.handle('term:attach', (_e, key) => {

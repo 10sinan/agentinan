@@ -451,6 +451,17 @@ class Collector {
     return left;
   }
 
+  // The job folder of a closed conversation, or null. After /clear one job goes on under another conversation, so the
+  // folder counts only when its own record names this one and no open session (`openJobs`) uses it.
+  jobOf(sid, openJobs = new Set()) {
+    const dir = path.join(CLAUDE_DIR, 'jobs');
+    let names = [];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {}
+    return names.find((n) => ID_RE.test(n) && !openJobs.has(n) && readJSON(path.join(dir, n, 'state.json'))?.sessionId === sid) || null;
+  }
+
   // What a conversation and its subagents cost, as src/spendlog.js rows. Replies that are also in another transcript of
   // the project (a fork or a resumed copy, which starts with them) are left out: history() still counts them there.
   spendOf(sid, cwd) {

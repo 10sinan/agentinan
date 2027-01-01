@@ -345,10 +345,10 @@
     $('chatsList').innerHTML =
       shown
         .map(
-          (c) => `<button type="button" class="old-chat" data-id="${D.esc(c.id)}" title="${D.esc(c.cwd)}"${c.gone || resuming ? ' disabled' : ''}>
+          (c) => `<div class="oc-row"><button type="button" class="old-chat" data-id="${D.esc(c.id)}" title="${D.esc(c.cwd)}"${c.gone || resuming ? ' disabled' : ''}>
             <span class="oc-top"><b>${D.esc(c.name)}</b>${c.name === c.project ? '' : `<span class="oc-proj">${D.esc(c.project)}</span>`}<span class="oc-ago">${D.ago(c.at)}</span></span>
             <span class="oc-last">${c.gone ? 'Klasörü silinmiş, devam ettirilemez' : D.esc(c.lastPrompt)}</span>
-          </button>`,
+          </button><button type="button" class="btn sm ghost icon-only oc-del" data-del="${D.esc(c.id)}" title="Sohbeti tamamen sil (önce sorar)" aria-label="${D.esc(c.name)} sohbetini sil"${resuming ? ' disabled' : ''}>${icon('trash')}</button></div>`,
         )
         .join('') || `<p class="oc-none">${!chats ? 'Okunuyor…' : chats.length ? 'Aramaya uyan sohbet yok.' : 'Kapanmış sohbet yok.'}</p>`;
   }
@@ -376,7 +376,21 @@
   find.addEventListener('input', drawChats);
   chatsModal.addEventListener('click', (e) => e.target === chatsModal && closeChats());
   document.addEventListener('keydown', (e) => e.key === 'Escape' && !chatsModal.hidden && closeChats());
+  async function deleteChat(id) {
+    chatsErr.textContent = '';
+    const r = await api.deleteChat(id);
+    const done = r && r.data;
+    if (!done) chatsErr.textContent = 'Silinemedi: ' + ((r && r.error) || 'bilinmeyen hata');
+    if (!done || !done.deleted) return;
+    D.forgetNote(id);
+    chats = (chats || []).filter((c) => c.id !== id);
+    drawChats();
+    D.toast(done.left.length ? `Silindi, ama şunlar kaldı: ${done.left.join(', ')}` : 'Sohbet tamamen silindi');
+    find.focus();
+  }
   $('chatsList').addEventListener('click', async (e) => {
+    const del = e.target.closest('.oc-del')?.dataset.del;
+    if (del) return deleteChat(del);
     const id = e.target.closest('.old-chat')?.dataset.id;
     if (!id || resuming) return;
     resuming = true;

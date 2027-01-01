@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('agentinan', {
   adoptSession: (id) => ipcRenderer.invoke('session:adopt', id),
   closedChats: () => ipcRenderer.invoke('chats:closed'), // → { data: [{ id, name, project, cwd, lastPrompt, at, gone }] } or { error }
   resumeChat: (id) => ipcRenderer.invoke('chats:resume', id), // → { data: { key, kind, note } } or { error }
+  deleteChat: (id) => ipcRenderer.invoke('chats:delete', id), // asks first → { data: { cancelled } | { deleted, left } } or { error }
   attach: (key) => ipcRenderer.invoke('term:attach', key),
   input: (key, data) => ipcRenderer.send('term:input', { key, data }),
   sendLine: (key, text) => ipcRenderer.send('term:line', { key, text }),

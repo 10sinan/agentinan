@@ -231,8 +231,19 @@
   flex-direction: column;
   gap: 4px;
 }
-.old-chat {
+.oc-row {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.oc-del {
+  flex: none;
+  color: var(--text-3);
+}
+.old-chat {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;

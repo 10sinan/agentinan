@@ -1125,6 +1125,7 @@ window.dash = {
   snap: () => snap,
   fullSnap: () => full,
   closeSession,
+  forgetNote: (id) => setNote(id, ''),
   reveal,
   showProfileOf,
   profileDir,
