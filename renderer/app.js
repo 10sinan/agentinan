@@ -530,7 +530,7 @@ function renderMapCard() {
       <button class="btn sm ghost${noteOpen ? ' on' : ''}${noteOf(s.id) ? ' has-note' : ''}" data-act="note" title="Bu oturum için not: aklına gelen sonraki adımlar">${icon('pencil')}Not</button>
       <button class="btn sm ghost" data-act="resume" title="cd … && claude --resume komutunu kopyala">${icon('copy')}--resume</button>
       <span class="spacer"></span>
-      ${delButton(s)}
+      ${delButton()}
     </div>`;
   const body = el.querySelector('.mc-more-body');
   if (body) body.scrollTop = scroll;
@@ -572,31 +572,16 @@ document.addEventListener('change', (e) => {
   if (e.target.matches?.('.model-pick')) changeModel(e.target.dataset.sid, e.target.value);
 });
 
-// Deleting asks twice: the first press arms the button for a few seconds.
-let delArmed = null;
-let delTimer = null;
-function delButton(s) {
-  const on = delArmed === s.id;
-  return `<button class="btn sm ${on ? 'danger' : 'ghost mc-del'}" data-act="delete" title="Oturumu kapatır ve sohbeti çöp kutusuna taşır">${icon('trash')}${on ? 'Emin misin? Tekrar bas' : 'Sil'}</button>`;
-}
-async function askDelete(s) {
-  if (delArmed !== s.id) {
-    delArmed = s.id;
-    clearTimeout(delTimer);
-    delTimer = setTimeout(() => {
-      delArmed = null;
-      renderMapCard();
-    }, 3500);
-    renderMapCard();
-    return;
-  }
-  clearTimeout(delTimer);
-  delArmed = null;
-  const r = await api.deleteSession(s.id); // the main process shows the confirmation dialog
-  if (r && r.error) toast('Silinemedi: ' + r.error);
-  else if (r && r.data && r.data.cancelled) toast('Vazgeçildi');
-  else {
-    toast('Sohbet çöp kutusuna taşındı');
+const delButton = () => `<button class="btn sm ghost mc-del" data-act="delete" title="Oturumu kapatır ve sohbeti tamamen siler (önce sorar)">${icon('trash')}Sil</button>`;
+// "Oturumu kapat" and "Sil": the main process asks whether the conversation is deleted or kept.
+async function closeSession(s) {
+  const r = await api.deleteSession(s.id);
+  const done = r && r.data;
+  if (!done) toast('Olmadı: ' + ((r && r.error) || 'bilinmeyen hata'));
+  else if (done.kept) toast(`${s.name} kapatıldı, sohbeti duruyor`);
+  else if (done.deleted) {
+    toast(done.left.length ? `Silindi, ama şunlar kaldı: ${done.left.join(', ')}` : `${s.name} tamamen silindi`);
+    setNote(s.id, '');
     if (selected === s.id) select(null);
   }
   api.refresh();
@@ -638,7 +623,7 @@ window.addEventListener('dash:drop', (e) => {
       ${off ? `<p class="drop-note">${icon('eye')}Bu oturum Agentinan dışında açıldı; ona buradan komut gönderilemez.</p>` : ''}
       <div class="drop-choices">
         <button class="drop-choice" data-act="esc" ${off ? 'disabled' : ''}>${icon('minus')}<b>Durdur</b><span>Claude'a Esc gönderir: yaptığı işi keser, oturum açık kalır.</span></button>
-        <button class="drop-choice danger" data-act="stop" ${off ? 'disabled' : ''}>${icon('power')}<b>Oturumu kapat</b><span>Oturum sonlanır. Sohbet silinmez; <code>claude --resume</code> ile devam edilebilir.</span></button>
+        <button class="drop-choice danger" data-act="stop" ${off ? 'disabled' : ''}>${icon('power')}<b>Oturumu kapat</b><span>Oturum sonlanır, sohbeti ve geçici dosyaları tamamen silinir. Önce sorar; istersen sohbeti saklar.</span></button>
       </div>
       <div class="modal-actions"><button class="btn ghost" data-act="cancel">İptal</button></div>`;
   } else {
@@ -671,10 +656,7 @@ dropModal.addEventListener('click', (e) => {
     api.input(a.control, '\x1b');
     toast(`${a.name}: Esc gönderildi`);
   }
-  if (act === 'stop' && a?.control) {
-    api.stopSession(a.control);
-    toast(`${a.name} kapatılıyor`);
-  }
+  if (act === 'stop' && a?.control) closeSession(a);
   if (act === 'send') {
     const b = snap.sessions.find((s) => s.id === dropCtx.b);
     const text = oneLine($('dropText').value); // one line: a newline would act as Enter half way through
@@ -726,7 +708,7 @@ $('mapCard').addEventListener('click', (e) => {
   if (act === 'galaxy' && s) openGalaxy(s);
   if (act === 'close') select(null);
   if (act === 'rename' && s) openRename(s);
-  if (act === 'delete' && s) askDelete(s);
+  if (act === 'delete' && s) closeSession(s);
   if (act === 'adopt' && s) adopt(s);
 });
 // a command typed on the planet's card goes straight to that session
@@ -1142,6 +1124,7 @@ window.dash = {
   toast,
   snap: () => snap,
   fullSnap: () => full,
+  closeSession,
   reveal,
   showProfileOf,
   profileDir,

@@ -107,25 +107,35 @@ test('snapshot ignores session files with a bad pid or id and cleans status and 
   assert.strictEqual(ok.jobId, 'job_1-a');
 });
 
-test('deletePlan names the file and counts subagent transcripts without touching anything', () => {
-  fresh(prompt + "\n");
-  const plan = new Collector().deletePlan(SID, cwd);
-  assert.strictEqual(plan.name, SID + ".jsonl");
-  assert.strictEqual(plan.subagents, 1);
-  assert.ok(fs.existsSync(file));
-  assert.throws(() => new Collector().deletePlan("../x", cwd), /Geçersiz/);
+test('purgeSession removes everything a session left, and nothing of another one', () => {
+  fresh(prompt + '\n');
+  const OTHER = '99999999-2222-3333-4444-555555555555';
+  const put = (...p) => {
+    const f = path.join(home, ...p);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, 'x');
+    return f;
+  };
+  const mine = [put('file-history', SID, 'a@v1'), put('session-env', SID, 'e.sh'), put('tasks', SID, '1.json'), put('jobs', '11111111', 'tmp', 'big.bin')];
+  const others = [put('file-history', OTHER, 'a@v1'), put('jobs', '99999999', 'state.json'), put('precious', 'code.js')];
+  fs.symlinkSync(path.join(home, 'precious'), path.join(home, 'jobs', '11111111', 'tmp', 'link'));
+  assert.deepStrictEqual(new Collector().purgeSession(SID, cwd, '11111111'), []);
+  for (const f of [file, path.join(projDir, SID), ...mine.map((f) => path.dirname(f)), path.join(home, 'jobs', '11111111')]) assert.ok(!fs.existsSync(f), f);
+  for (const f of others) assert.ok(fs.existsSync(f), f);
 });
 
-test('trashSession hands the transcript and its folder to the trash function instead of deleting them', async () => {
-  fresh(prompt + "\n");
-  const moved = [];
-  await new Collector().trashSession(SID, cwd, async (p) => moved.push(p));
-  assert.deepStrictEqual(moved.map((p) => path.basename(p)), [SID + ".jsonl", SID]);
-  assert.ok(fs.existsSync(file)); // the fake trash left them: we never rm anything ourselves
-});
-
-test('trashSession deletes nothing when the trash refuses', async () => {
-  fresh(prompt + "\n");
-  await assert.rejects(new Collector().trashSession(SID, cwd, async () => { throw new Error("no trash"); }), /no trash/);
-  assert.ok(fs.existsSync(file));
+test('purgeSession: a session without a conversation, bad ids, and a transcript that leads outside', () => {
+  fresh(prompt + '\n');
+  const c = new Collector();
+  for (const [id, job] of [['../x', null], [SID, '../..'], [SID, '']]) assert.throws(() => c.purgeSession(id, cwd, job), /Geçersiz/);
+  const job = path.join(home, 'jobs', 'aaaa');
+  fs.mkdirSync(job, { recursive: true });
+  assert.deepStrictEqual(c.purgeSession('never-typed', cwd, 'aaaa'), []);
+  assert.ok(!fs.existsSync(job));
+  fs.mkdirSync(job);
+  fs.writeFileSync(path.join(home, 'victim2.jsonl'), 'keep');
+  fs.rmSync(file);
+  fs.symlinkSync(path.join(home, 'victim2.jsonl'), file);
+  assert.throws(() => c.purgeSession(SID, cwd, 'aaaa'), /bulunamadı/);
+  assert.ok(fs.existsSync(job), 'nothing is deleted then');
 });

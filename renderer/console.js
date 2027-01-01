@@ -291,24 +291,10 @@
   $('conApprove').onclick = () => current && api.input(current, '\r');
   $('conReject').onclick = () => current && api.input(current, '\x1b');
 
-  const stopBtn = $('conStop');
-  const stopLabel = stopBtn.querySelector('span');
-  let armed = null;
-  stopBtn.onclick = () => {
-    if (!current) return;
-    if (!armed) {
-      stopLabel.textContent = 'Emin misin? Tekrar bas';
-      armed = setTimeout(() => {
-        armed = null;
-        stopLabel.textContent = 'Oturumu kapat';
-      }, 3000);
-      return;
-    }
-    clearTimeout(armed);
-    armed = null;
-    stopLabel.textContent = 'Oturumu kapat';
-    api.stopSession(current);
-    D.toast('Oturum kapatılıyor');
+  $('conStop').onclick = () => {
+    const s = D.fullSnap().sessions.find((x) => x.control === current);
+    if (s) D.closeSession(s);
+    else if (current) api.stopSession(current); // still on the trust question: there is no conversation yet
   };
 
   // ---------- new session dialog ----------
